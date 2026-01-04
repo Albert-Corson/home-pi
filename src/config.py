@@ -23,7 +23,7 @@ class Config:
     AUDIO_PERIOD_SIZE = int(os.getenv("AUDIO_PERIOD_SIZE", "960"))  # 20ms @ 48kHz
 
     # ALSA device for audio capture
-    ALSA_DEVICE = os.getenv("ALSA_DEVICE", "hw:Loopback,1,0")
+    ALSA_DEVICE = os.getenv("ALSA_DEVICE", "plughw:Loopback,1,0")
 
     # Buffer configuration (4 frames = 80ms latency, ~15KB memory)
     BUFFER_FRAMES = int(os.getenv("BUFFER_FRAMES", "4"))

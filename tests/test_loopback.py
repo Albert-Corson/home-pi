@@ -25,7 +25,7 @@ except ImportError:
     sys.exit(1)
 
 
-def test_loopback(device="hw:Loopback,1,0", duration=10):
+def test_loopback(device="plughw:Loopback,1,0", duration=10):
     """
     Test ALSA loopback capture.
 
@@ -134,7 +134,7 @@ def test_loopback(device="hw:Loopback,1,0", duration=10):
 
 if __name__ == "__main__":
     # Parse command line arguments
-    device = "hw:Loopback,1,0"
+    device = "plughw:Loopback,1,0"
     duration = 10
 
     if len(sys.argv) > 1:
