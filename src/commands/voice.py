@@ -52,17 +52,22 @@ class VoiceCommands(commands.Cog):
             # Connect to voice channel (or move if already connected)
             if ctx.voice_client:
                 await ctx.voice_client.move_to(channel)
+                voice_client = ctx.voice_client
                 logger.info(f"Moved to {channel.name}")
             else:
-                await channel.connect()
+                voice_client = await channel.connect()
                 logger.info(f"Connected to {channel.name}")
+
+            # Ensure we have a valid voice client
+            if not voice_client or not voice_client.is_connected():
+                raise Exception("Failed to establish voice connection")
 
             # Create ALSA capture and audio source
             capture = ALSACapture()
             self.audio_source = ALSASource(capture)
 
             # Start playing audio
-            ctx.voice_client.play(
+            voice_client.play(
                 self.audio_source,
                 after=lambda e: logger.error(f"Playback error: {e}") if e else None,
             )
