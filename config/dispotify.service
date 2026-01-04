@@ -7,16 +7,16 @@ Requires=raspotify.service
 
 [Service]
 Type=simple
-User=pi
-Group=pi
-WorkingDirectory=/home/pi/dispotify
+User=acorson
+Group=acorson
+WorkingDirectory=/home/acorson/dispotify.instance
 
 # Environment
 Environment="PYTHONUNBUFFERED=1"
-EnvironmentFile=/home/pi/dispotify/.env
+EnvironmentFile=/home/acorson/dispotify.instance/.env
 
 # Start command
-ExecStart=/home/pi/dispotify/venv/bin/python /home/pi/dispotify/bot.py
+ExecStart=/home/acorson/dispotify.instance/venv/bin/python /home/acorson/dispotify.instance/bot.py
 
 # Resource limits (critical for Pi Zero 2 W with 512MB RAM)
 # Limit memory to 128MB (leaves plenty for system, Pi-hole, Raspotify)
@@ -35,7 +35,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/pi/dispotify/logs
+ReadWritePaths=/home/acorson/dispotify.instance/logs
 
 # Logging
 StandardOutput=journal
