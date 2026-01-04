@@ -66,28 +66,24 @@ class VoiceCommands(commands.Cog):
             return
 
         try:
-            # Check if we have an existing voice client
+            # IMPORTANT: Always force disconnect any existing voice client first
+            # This prevents "Session is no longer valid" (error 4006) from stale connections
             if ctx.voice_client:
-                logger.info(f"Existing voice client found: connected={ctx.voice_client.is_connected()}")
-
-                # If existing client is not connected, disconnect it first
-                if not ctx.voice_client.is_connected():
-                    logger.warning("Existing voice client not connected, disconnecting stale client")
+                logger.info(f"Existing voice client found, forcing disconnect to clear state")
+                try:
                     await ctx.voice_client.disconnect(force=True)
-                    # Now connect fresh
-                    logger.info(f"Connecting to {channel.name}")
-                    voice_client = await channel.connect()
-                    logger.info(f"Connected to {channel.name}")
-                else:
-                    # Move to the new channel
-                    logger.info(f"Moving to {channel.name}")
-                    await ctx.voice_client.move_to(channel)
-                    voice_client = ctx.voice_client
-                    logger.info(f"Moved to {channel.name}")
-            else:
-                logger.info(f"No voice client, connecting to {channel.name}")
-                voice_client = await channel.connect()
-                logger.info(f"Connected to {channel.name}")
+                    logger.info("Old voice client disconnected")
+                except Exception as e:
+                    logger.warning(f"Error disconnecting old client: {e}")
+
+                # Wait a moment for Discord to process the disconnect
+                import asyncio
+                await asyncio.sleep(0.5)
+
+            # Now connect fresh with clean session
+            logger.info(f"Connecting to {channel.name} with clean session")
+            voice_client = await channel.connect(timeout=30.0, reconnect=False)
+            logger.info(f"Connected to {channel.name}")
 
             # Log voice client state for debugging
             logger.info(f"Voice client state: connected={voice_client.is_connected()}, "
