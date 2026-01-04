@@ -48,6 +48,23 @@ class VoiceCommands(commands.Cog):
         channel = ctx.author.voice.channel
         logger.info(f"Join command from {ctx.author} in {channel.name}")
 
+        # Check bot permissions in the voice channel
+        permissions = channel.permissions_for(ctx.guild.me)
+        logger.info(f"Bot permissions in {channel.name}: "
+                   f"connect={permissions.connect}, "
+                   f"speak={permissions.speak}, "
+                   f"use_voice_activation={permissions.use_voice_activation}")
+
+        if not permissions.connect:
+            await ctx.send(f"❌ I don't have permission to connect to **{channel.name}**!")
+            logger.error(f"Missing 'Connect' permission in {channel.name}")
+            return
+
+        if not permissions.speak:
+            await ctx.send(f"❌ I don't have permission to speak in **{channel.name}**!")
+            logger.error(f"Missing 'Speak' permission in {channel.name}")
+            return
+
         try:
             # Check if we have an existing voice client
             if ctx.voice_client:
@@ -192,9 +209,15 @@ CPU: {cpu_percent:.1f}%
         if member != self.bot.user:
             return
 
+        # Log detailed state info for debugging
+        logger.debug(f"Voice state update - Before: {before.channel}, After: {after.channel}")
+        logger.debug(f"Before deaf={before.deaf}, mute={before.mute}, self_deaf={before.self_deaf}, self_mute={before.self_mute}")
+        logger.debug(f"After deaf={after.deaf}, mute={after.mute}, self_deaf={after.self_deaf}, self_mute={after.self_mute}")
+
         # Bot was disconnected
         if before.channel and not after.channel:
             logger.warning(f"Bot was disconnected from {before.channel.name}")
+            logger.warning(f"Disconnect details - deaf={before.deaf}, mute={before.mute}, suppress={before.suppress}")
             if self.audio_source:
                 self.audio_source.cleanup()
                 self.audio_source = None
