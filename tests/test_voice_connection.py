@@ -33,11 +33,27 @@ async def on_ready():
     print(f"✓ Bot connected: {bot.user}")
     print(f"Discord.py version: {discord.__version__}")
 
-    # Check opus
+    # Load opus
+    if not discord.opus.is_loaded():
+        print("Loading opus library...")
+        opus_paths = [
+            '/usr/lib/aarch64-linux-gnu/libopus.so.0',
+            '/usr/lib/arm-linux-gnueabihf/libopus.so.0',
+            'libopus.so.0',
+        ]
+        for path in opus_paths:
+            try:
+                discord.opus.load_opus(path)
+                if discord.opus.is_loaded():
+                    print(f"✓ Opus loaded from: {path}")
+                    break
+            except:
+                continue
+
     if discord.opus.is_loaded():
-        print("✓ Opus loaded")
+        print("✓ Opus is loaded")
     else:
-        print("✗ Opus NOT loaded")
+        print("✗ Opus NOT loaded - voice may not work")
 
 @bot.command()
 async def testjoin(ctx):
@@ -58,6 +74,31 @@ async def testjoin(ctx):
 
         if hasattr(voice_client, 'endpoint'):
             print(f"✓ endpoint: {voice_client.endpoint}")
+
+        # Debug UDP connection
+        if hasattr(voice_client, 'ws'):
+            print(f"✓ ws exists: {voice_client.ws is not None}")
+            if voice_client.ws:
+                print(f"  ws.open: {voice_client.ws.open if hasattr(voice_client.ws, 'open') else 'N/A'}")
+
+        if hasattr(voice_client, 'socket'):
+            print(f"✓ socket exists: {voice_client.socket is not None}")
+
+        # Check if we can get the local endpoint
+        import socket as sock
+        hostname = sock.gethostname()
+        local_ip = sock.gethostbyname(hostname)
+        print(f"✓ Pi hostname: {hostname}")
+        print(f"✓ Pi local IP (via gethostbyname): {local_ip}")
+
+        # Get all IPs
+        import subprocess
+        try:
+            result = subprocess.run(['hostname', '-I'], capture_output=True, text=True)
+            all_ips = result.stdout.strip()
+            print(f"✓ Pi all IPs (hostname -I): {all_ips}")
+        except:
+            pass
 
         if voice_client.is_connected():
             await ctx.send("✅ SUCCESS: Bot connected to voice!")
