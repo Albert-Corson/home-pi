@@ -1,0 +1,49 @@
+[Unit]
+Description=Dispotify - Discord Raspotify Audio Streaming Bot
+Documentation=https://github.com/yourusername/dispotify
+After=network-online.target raspotify.service
+Wants=network-online.target
+Requires=raspotify.service
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/dispotify
+
+# Environment
+Environment="PYTHONUNBUFFERED=1"
+EnvironmentFile=/home/pi/dispotify/.env
+
+# Start command
+ExecStart=/home/pi/dispotify/venv/bin/python /home/pi/dispotify/bot.py
+
+# Resource limits (critical for Pi Zero 2 W with 512MB RAM)
+# Limit memory to 128MB (leaves plenty for system, Pi-hole, Raspotify)
+MemoryMax=128M
+# Limit CPU to 50% (2 cores worth on quad-core system)
+CPUQuota=50%
+
+# Restart policy
+Restart=on-failure
+RestartSec=10s
+StartLimitInterval=300
+StartLimitBurst=5
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/pi/dispotify/logs
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=dispotify
+
+# Nice level (lower priority than system services)
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

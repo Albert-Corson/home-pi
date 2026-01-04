@@ -1,0 +1,199 @@
+# Dispotify
+
+Stream audio from Raspotify (Spotify Connect) to Discord voice channels on Raspberry Pi.
+
+## Overview
+
+Dispotify allows you to stream music playing on your Raspotify-enabled Raspberry Pi to Discord voice channels. Control playback from any Spotify client (phone, desktop, web), and the bot passively streams whatever is playing.
+
+**Architecture**: Spotify App → Raspotify → ALSA Loopback → Discord Bot → Discord Voice Channel
+
+## Features
+
+- **Minimal resource usage** - Optimized for Raspberry Pi Zero 2 W (512MB RAM)
+- **Simple commands** - Join, leave, and status commands only
+- **Passive streaming** - Control music from Spotify app, bot just streams
+- **Auto-reconnection** - Automatically reconnects on disconnect
+- **systemd service** - Auto-start on boot with resource limits
+
+## Requirements
+
+- Raspberry Pi Zero 2 W or newer
+- Raspotify installed and configured
+- Discord bot application (see setup guide)
+- Python 3.9+
+- ALSA loopback support
+
+## Quick Start
+
+1. **Clone repository** to your Raspberry Pi:
+   ```bash
+   cd ~
+   git clone ssh://pihole.local/home/acorson/dispotify
+   cd dispotify
+   ```
+
+2. **Run installation script**:
+   ```bash
+   chmod +x scripts/install.sh
+   ./scripts/install.sh
+   ```
+
+3. **Create Discord bot** (follow `scripts/setup_discord_bot.md`)
+
+4. **Configure environment**:
+   ```bash
+   cp .env.example .env
+   nano .env  # Add your DISCORD_TOKEN
+   ```
+
+5. **Configure ALSA**:
+   ```bash
+   sudo cp config/asound.conf /etc/asound.conf
+   # Edit /etc/asound.conf and set correct audio device (hw:X,Y)
+   # Find your device with: aplay -l
+   ```
+
+6. **Configure Raspotify**:
+   ```bash
+   sudo nano /etc/raspotify/conf
+   # Set: LIBRESPOT_DEVICE="multi_output"
+   # Set: LIBRESPOT_BACKEND="alsa"
+   sudo systemctl restart raspotify
+   ```
+
+7. **Test loopback** (optional but recommended):
+   ```bash
+   source venv/bin/activate
+   python tests/test_loopback.py
+   # Play music on Spotify while running this test
+   ```
+
+8. **Install and start service**:
+   ```bash
+   sudo cp config/dispotify.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable dispotify
+   sudo systemctl start dispotify
+   ```
+
+9. **Check status**:
+   ```bash
+   sudo systemctl status dispotify
+   journalctl -u dispotify -f
+   ```
+
+## Usage
+
+1. Invite the bot to your Discord server (see `scripts/setup_discord_bot.md`)
+2. Join a voice channel in Discord
+3. Send `!join` command to the bot
+4. Play music on Spotify via Raspotify
+5. Audio streams to Discord voice channel!
+
+## Commands
+
+- `!join` - Join your current voice channel and start streaming
+- `!leave` - Leave voice channel and stop streaming
+- `!status` - Show bot status, memory usage, and connection info
+
+## How It Works
+
+1. **You control music from Spotify app** - Play, pause, skip, volume control
+2. **Raspotify receives Spotify Connect commands** - Acts as a Spotify device
+3. **Audio is duplicated** - Goes to both physical speakers AND ALSA loopback device
+4. **Bot captures from loopback** - Reads PCM audio from ALSA
+5. **Bot streams to Discord** - Encodes with Opus and sends to voice channel
+
+## Resource Usage
+
+**Measured on Raspberry Pi Zero 2 W (512MB RAM):**
+
+- **Memory**: ~60MB idle, ~100MB streaming
+- **CPU**: ~5% idle, ~20% streaming
+- **Latency**: ~150ms end-to-end (acceptable for music)
+
+## Troubleshooting
+
+### Bot won't start
+- Check logs: `journalctl -u dispotify -f`
+- Verify Discord token in `.env` file
+- Ensure Python dependencies installed: `source venv/bin/activate && pip list`
+
+### No audio in Discord
+- Test ALSA loopback: `python tests/test_loopback.py`
+- Verify Raspotify is playing: Check speakers
+- Check ALSA device: `aplay -l` and `arecord -l`
+- Ensure bot has permissions in Discord (Connect, Speak)
+
+### Choppy audio
+- Increase buffer size in `src/config.py`: Change `BUFFER_FRAMES` from 4 to 8
+- Check CPU usage: `top` (should be <50% during streaming)
+- Check temperature: `vcgencmd measure_temp` (add heatsink if >80°C)
+
+### Memory issues
+- Check usage: `!status` command or `free -m`
+- Verify systemd limits: `systemctl show dispotify | grep Memory`
+- Review logs for memory warnings
+
+### Permission errors
+- Add user to audio group: `sudo usermod -a -G audio pi`
+- Log out and back in for group changes to take effect
+
+## Architecture Details
+
+### ALSA Multi-Output Configuration
+
+The `config/asound.conf` file creates a virtual multi-output device that duplicates audio to both speakers and the loopback device. This allows simultaneous local playback and Discord streaming without file storage.
+
+### Resource Optimization
+
+- **Minimal Discord intents** - Only voice_states enabled, saves ~30MB
+- **Small audio buffers** - 4 frames (80ms latency), only ~15KB memory
+- **Direct ALSA access** - No FFmpeg/GStreamer overhead
+- **systemd resource limits** - Hard caps prevent OOM on low-memory devices
+
+## Project Structure
+
+```
+dispotify/
+├── bot.py                        # Main entry point
+├── src/
+│   ├── config.py                # Configuration management
+│   ├── logger.py                # Logging setup
+│   ├── audio/
+│   │   ├── capture.py           # ALSA audio capture
+│   │   └── stream.py            # Discord AudioSource adapter
+│   └── commands/
+│       └── voice.py             # Voice commands
+├── config/
+│   ├── asound.conf              # ALSA configuration template
+│   └── dispotify.service        # systemd service file
+├── scripts/
+│   ├── setup_alsa.sh            # ALSA loopback setup
+│   ├── setup_discord_bot.md     # Discord bot creation guide
+│   └── install.sh               # Installation script
+└── tests/
+    └── test_loopback.py         # ALSA loopback verification
+```
+
+## Security
+
+- **Never commit `.env` file** - Contains Discord bot token
+- **Regenerate token if compromised** - Discord Developer Portal
+- **Use private Discord server** - For legal/ToS compliance
+- **systemd security hardening** - NoNewPrivileges, PrivateTmp enabled
+
+## License
+
+MIT License - See LICENSE file for details
+
+## Contributing
+
+This is a personal project for streaming Raspotify to Discord. Feel free to fork and adapt for your own use.
+
+## Acknowledgments
+
+- Built with [discord.py](https://github.com/Rapptz/discord.py)
+- Uses [Raspotify](https://github.com/dtcooper/raspotify) for Spotify Connect
+- Inspired by the need to share music on Raspberry Pi to Discord

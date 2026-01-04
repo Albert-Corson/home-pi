@@ -1,0 +1,11 @@
+# Discord library with voice support
+discord.py[voice]==2.3.2
+
+# ALSA audio interface (lightweight, direct ALSA access)
+pyalsaaudio==0.10.0
+
+# Environment variable management
+python-dotenv==1.0.0
+
+# System monitoring for status command
+psutil==5.9.6
