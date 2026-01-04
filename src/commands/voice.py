@@ -49,24 +49,48 @@ class VoiceCommands(commands.Cog):
         logger.info(f"Join command from {ctx.author} in {channel.name}")
 
         try:
-            # Connect to voice channel (or move if already connected)
+            # Check if we have an existing voice client
             if ctx.voice_client:
-                await ctx.voice_client.move_to(channel)
-                voice_client = ctx.voice_client
-                logger.info(f"Moved to {channel.name}")
+                logger.info(f"Existing voice client found: connected={ctx.voice_client.is_connected()}")
+
+                # If existing client is not connected, disconnect it first
+                if not ctx.voice_client.is_connected():
+                    logger.warning("Existing voice client not connected, disconnecting stale client")
+                    await ctx.voice_client.disconnect(force=True)
+                    # Now connect fresh
+                    logger.info(f"Connecting to {channel.name}")
+                    voice_client = await channel.connect()
+                    logger.info(f"Connected to {channel.name}")
+                else:
+                    # Move to the new channel
+                    logger.info(f"Moving to {channel.name}")
+                    await ctx.voice_client.move_to(channel)
+                    voice_client = ctx.voice_client
+                    logger.info(f"Moved to {channel.name}")
             else:
+                logger.info(f"No voice client, connecting to {channel.name}")
                 voice_client = await channel.connect()
                 logger.info(f"Connected to {channel.name}")
 
+            # Log voice client state for debugging
+            logger.info(f"Voice client state: connected={voice_client.is_connected()}, "
+                       f"channel={voice_client.channel.name if voice_client.channel else 'None'}")
+
             # Ensure we have a valid voice client
-            if not voice_client or not voice_client.is_connected():
-                raise Exception("Failed to establish voice connection")
+            if not voice_client:
+                raise Exception("Voice client is None after connection attempt")
+
+            if not voice_client.is_connected():
+                logger.error(f"Voice client not connected. State: {voice_client}")
+                raise Exception("Voice client reports as not connected")
 
             # Create ALSA capture and audio source
+            logger.info("Creating ALSA capture and audio source")
             capture = ALSACapture()
             self.audio_source = ALSASource(capture)
 
             # Start playing audio
+            logger.info("Starting audio playback")
             voice_client.play(
                 self.audio_source,
                 after=lambda e: logger.error(f"Playback error: {e}") if e else None,
@@ -76,7 +100,7 @@ class VoiceCommands(commands.Cog):
                 f"✅ Joined **{channel.name}** - streaming Raspotify audio!\n"
                 f"Control playback from your Spotify app."
             )
-            logger.info("Audio streaming started")
+            logger.info("Audio streaming started successfully")
 
         except Exception as e:
             error_msg = f"Failed to join voice channel: {e}"
