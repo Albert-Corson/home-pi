@@ -167,8 +167,40 @@ def main():
     """Main entry point"""
     logger.info("Starting Dispotify bot...")
     logger.info(f"Python version: {sys.version}")
+    logger.info(f"Discord.py version: {discord.__version__}")
     logger.info(f"ALSA device: {Config.ALSA_DEVICE}")
     logger.info(f"Audio: {Config.AUDIO_SAMPLE_RATE}Hz, {Config.AUDIO_CHANNELS}ch")
+
+    # Load opus library for voice support
+    if not discord.opus.is_loaded():
+        logger.warning("Opus library not loaded, attempting to load...")
+        try:
+            # Try common opus library paths on Raspberry Pi
+            opus_paths = [
+                '/usr/lib/aarch64-linux-gnu/libopus.so.0',
+                '/usr/lib/arm-linux-gnueabihf/libopus.so.0',
+                '/usr/lib/libopus.so.0',
+                'libopus.so.0',
+                'opus',
+            ]
+            for path in opus_paths:
+                try:
+                    discord.opus.load_opus(path)
+                    if discord.opus.is_loaded():
+                        logger.info(f"✓ Opus loaded from: {path}")
+                        break
+                except Exception:
+                    continue
+
+            if not discord.opus.is_loaded():
+                logger.error("✗ Failed to load opus library!")
+                logger.error("Install with: sudo apt-get install libopus0")
+                sys.exit(1)
+        except Exception as e:
+            logger.error(f"Error loading opus: {e}")
+            sys.exit(1)
+    else:
+        logger.info("✓ Opus library already loaded")
 
     try:
         # Run bot
