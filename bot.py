@@ -34,7 +34,7 @@ def create_bot():
     """
     # Configure minimal intents for resource efficiency
     intents = discord.Intents.default()
-    intents.message_content = False  # Don't cache message content
+    intents.message_content = True  # Required to read messages in server channels
     intents.members = False  # Don't cache member lists
     intents.presences = False  # Don't track presences
     intents.voice_states = True  # Required for voice (default enabled)
