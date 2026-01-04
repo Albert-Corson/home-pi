@@ -11,7 +11,15 @@ import discord
 from discord.ext import commands
 import os
 import sys
+import logging
 from dotenv import load_dotenv
+
+# Enable discord.py debug logging
+logging.basicConfig(level=logging.DEBUG)
+discord_logger = logging.getLogger('discord')
+discord_logger.setLevel(logging.DEBUG)
+voice_logger = logging.getLogger('discord.voice_client')
+voice_logger.setLevel(logging.DEBUG)
 
 # Load environment
 load_dotenv()
@@ -67,7 +75,8 @@ async def testjoin(ctx):
 
     try:
         # Connect without playing anything
-        voice_client = await channel.connect()
+        print("Calling channel.connect()...")
+        voice_client = await channel.connect(timeout=30.0, reconnect=False)
         print(f"✓ connect() returned: {voice_client}")
         print(f"✓ is_connected(): {voice_client.is_connected()}")
         print(f"✓ channel: {voice_client.channel}")
@@ -83,6 +92,12 @@ async def testjoin(ctx):
 
         if hasattr(voice_client, 'socket'):
             print(f"✓ socket exists: {voice_client.socket is not None}")
+            if voice_client.socket:
+                try:
+                    print(f"  socket type: {type(voice_client.socket)}")
+                    print(f"  socket address: {voice_client.socket.getsockname() if hasattr(voice_client.socket, 'getsockname') else 'N/A'}")
+                except Exception as e:
+                    print(f"  socket error: {e}")
 
         # Check if we can get the local endpoint
         import socket as sock
