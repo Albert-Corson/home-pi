@@ -93,13 +93,26 @@ class VoiceCommands(commands.Cog):
             logger.info(f"Voice client state: connected={voice_client.is_connected()}, "
                        f"channel={voice_client.channel.name if voice_client.channel else 'None'}")
 
+            # Log internal voice client state for debugging
+            if hasattr(voice_client, 'ws') and voice_client.ws:
+                logger.info(f"Voice WS connected: {voice_client.ws.open}")
+            if hasattr(voice_client, 'socket') and voice_client.socket:
+                logger.info(f"Voice UDP socket: {voice_client.socket}")
+
+            # Log endpoint information
+            if hasattr(voice_client, 'endpoint'):
+                logger.info(f"Voice endpoint: {voice_client.endpoint}")
+
             # Ensure we have a valid voice client
             if not voice_client:
                 raise Exception("Voice client is None after connection attempt")
 
             if not voice_client.is_connected():
-                logger.error(f"Voice client not connected. State: {voice_client}")
-                raise Exception("Voice client reports as not connected")
+                logger.error(f"Voice client not connected after connection attempt")
+                logger.error(f"This usually means UDP voice connection failed (firewall/NAT issue)")
+                logger.error(f"Voice client details: ws={hasattr(voice_client, 'ws')}, "
+                           f"socket={hasattr(voice_client, 'socket')}")
+                raise Exception("Voice client reports as not connected - likely UDP/firewall issue")
 
             # Create ALSA capture and audio source
             logger.info("Creating ALSA capture and audio source")
