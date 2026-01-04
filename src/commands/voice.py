@@ -182,10 +182,17 @@ class VoiceCommands(commands.Cog):
         """
         logger.debug(f"Status command from {ctx.author}")
 
-        # Get process info
+        # Get system-wide metrics
+        system_cpu = psutil.cpu_percent(interval=0.1)
+        system_memory = psutil.virtual_memory()
+        system_memory_used_mb = system_memory.used / 1024 / 1024
+        system_memory_total_mb = system_memory.total / 1024 / 1024
+        system_memory_percent = system_memory.percent
+
+        # Get bot process info
         process = psutil.Process(os.getpid())
-        memory_mb = process.memory_info().rss / 1024 / 1024
-        cpu_percent = process.cpu_percent(interval=0.1)
+        bot_memory_mb = process.memory_info().rss / 1024 / 1024
+        bot_cpu_percent = process.cpu_percent(interval=0.1)
 
         # Build status message
         voice_status = "Connected" if ctx.voice_client else "Disconnected"
@@ -200,41 +207,108 @@ class VoiceCommands(commands.Cog):
 
         status_msg = f"""
 **🎵 Dispotify Status**
+
 Voice Channel: {channel_name}
 Connection: {voice_status}
 Streaming: {'🟢 Yes' if streaming_status else '🔴 No'}
-Memory: {memory_mb:.1f} MB
-CPU: {cpu_percent:.1f}%
+
+**📊 System Resources (Raspberry Pi):**
+CPU: {system_cpu:.1f}%
+RAM: {system_memory_used_mb:.0f} MB / {system_memory_total_mb:.0f} MB ({system_memory_percent:.1f}%)
+
+**🤖 Bot Resources:**
+CPU: {bot_cpu_percent:.1f}%
+RAM: {bot_memory_mb:.1f} MB
         """
 
         await ctx.send(status_msg.strip())
-        logger.debug(f"Status: Memory={memory_mb:.1f}MB, CPU={cpu_percent:.1f}%")
+        logger.debug(f"Status: System CPU={system_cpu:.1f}%, System RAM={system_memory_percent:.1f}%, "
+                    f"Bot CPU={bot_cpu_percent:.1f}%, Bot RAM={bot_memory_mb:.1f}MB")
+
+    def _count_human_members(self, channel):
+        """
+        Count number of human (non-bot) members in a voice channel.
+
+        Args:
+            channel: VoiceChannel to check
+
+        Returns:
+            int: Number of human members (excludes bots)
+        """
+        if not channel:
+            return 0
+        return sum(1 for member in channel.members if not member.bot)
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
         """
-        Handle voice state updates for auto-reconnection.
+        Handle voice state updates for bot state tracking and auto-leave.
 
-        Detects when bot is disconnected or moved and logs the event.
-        Future enhancement: implement auto-reconnect logic here.
+        Monitors:
+        1. Bot's own state changes (disconnect, move)
+        2. Users joining/leaving channels where bot is connected
+        3. Triggers auto-leave when bot is alone in a channel
+
+        Args:
+            member: Member whose voice state changed
+            before: VoiceState before the change
+            after: VoiceState after the change
         """
-        # Only handle updates for the bot itself
-        if member != self.bot.user:
+        from ..config import Config
+
+        # Handle bot's own state changes
+        if member == self.bot.user:
+            # Log detailed state info for debugging
+            logger.debug(f"Voice state update - Before: {before.channel}, After: {after.channel}")
+            logger.debug(f"Before deaf={before.deaf}, mute={before.mute}, self_deaf={before.self_deaf}, self_mute={before.self_mute}")
+            logger.debug(f"After deaf={after.deaf}, mute={after.mute}, self_deaf={after.self_deaf}, self_mute={after.self_mute}")
+
+            # Bot was disconnected
+            if before.channel and not after.channel:
+                logger.warning(f"Bot was disconnected from {before.channel.name}")
+                logger.warning(f"Disconnect details - deaf={before.deaf}, mute={before.mute}, suppress={before.suppress}")
+                if self.audio_source:
+                    self.audio_source.cleanup()
+                    self.audio_source = None
+
+            # Bot was moved to different channel
+            elif before.channel and after.channel and before.channel != after.channel:
+                logger.info(f"Bot moved from {before.channel.name} to {after.channel.name}")
+
+            return  # Done processing bot's own state
+
+        # Handle other users' state changes (only if auto-leave enabled)
+        if not Config.AUTO_LEAVE_ENABLED:
             return
 
-        # Log detailed state info for debugging
-        logger.debug(f"Voice state update - Before: {before.channel}, After: {after.channel}")
-        logger.debug(f"Before deaf={before.deaf}, mute={before.mute}, self_deaf={before.self_deaf}, self_mute={before.self_mute}")
-        logger.debug(f"After deaf={after.deaf}, mute={after.mute}, self_deaf={after.self_deaf}, self_mute={after.self_mute}")
+        # Check if bot is connected to a voice channel in this guild
+        voice_client = member.guild.voice_client
+        if not voice_client or not voice_client.is_connected():
+            return  # Bot not in voice, nothing to do
 
-        # Bot was disconnected
-        if before.channel and not after.channel:
-            logger.warning(f"Bot was disconnected from {before.channel.name}")
-            logger.warning(f"Disconnect details - deaf={before.deaf}, mute={before.mute}, suppress={before.suppress}")
-            if self.audio_source:
-                self.audio_source.cleanup()
-                self.audio_source = None
+        bot_channel = voice_client.channel
 
-        # Bot was moved to different channel
-        elif before.channel and after.channel and before.channel != after.channel:
-            logger.info(f"Bot moved from {before.channel.name} to {after.channel.name}")
+        # Detect if a human user left the bot's channel
+        user_left_bot_channel = (before.channel == bot_channel and after.channel != bot_channel)
+
+        if user_left_bot_channel and not member.bot:
+            logger.debug(f"Human user {member.name} left {bot_channel.name}")
+
+            # Count remaining humans
+            human_count = self._count_human_members(bot_channel)
+            logger.debug(f"{human_count} human(s) remaining in {bot_channel.name}")
+
+            if human_count == 0:
+                logger.info(f"Bot is now alone in {bot_channel.name}, auto-leaving")
+
+                # Stop playback and cleanup audio source
+                if voice_client.is_playing():
+                    voice_client.stop()
+
+                if self.audio_source:
+                    self.audio_source.cleanup()
+                    self.audio_source = None
+
+                # Disconnect from voice
+                await voice_client.disconnect()
+                logger.info(f"Auto-left {bot_channel.name} successfully")

@@ -34,6 +34,9 @@ class Config:
     # Resource limits
     MAX_MEMORY_MB = int(os.getenv("MAX_MEMORY_MB", "100"))
 
+    # Auto-leave configuration
+    AUTO_LEAVE_ENABLED = os.getenv("AUTO_LEAVE_ENABLED", "true").lower() == "true"
+
     @classmethod
     def validate(cls):
         """Validate configuration settings"""
