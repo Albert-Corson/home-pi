@@ -285,9 +285,9 @@ RAM: {bot_memory_mb:.1f} MB
             buffer_pct = 100 * buffer_level / max(1, buffer_max)
 
             # Determine buffer health status
-            if buffer_pct > 50:
+            if buffer_pct >= 50:
                 buffer_status = "🟢 Excellent"
-            elif buffer_pct > 25:
+            elif buffer_pct >= 25:
                 buffer_status = "🟡 Warning"
             else:
                 buffer_status = "🔴 Poor"
