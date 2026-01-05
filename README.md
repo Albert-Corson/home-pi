@@ -13,6 +13,8 @@ Dispotify allows you to stream music playing on your Raspotify-enabled Raspberry
 - **Minimal resource usage** - Optimized for Raspberry Pi Zero 2 W (512MB RAM)
 - **Simple commands** - Join, leave, and status commands only
 - **Passive streaming** - Control music from Spotify app, bot just streams
+- **Buffered audio streaming** - Intelligent buffering prevents dropouts from timing jitter
+- **Audio health monitoring** - Real-time buffer and underrun statistics via `!status`
 - **Auto-reconnection** - Automatically reconnects on disconnect
 - **systemd service** - Auto-start on boot with resource limits
 
@@ -95,23 +97,24 @@ Dispotify allows you to stream music playing on your Raspotify-enabled Raspberry
 
 - `!join` - Join your current voice channel and start streaming
 - `!leave` - Leave voice channel and stop streaming
-- `!status` - Show bot status, memory usage, and connection info
+- `!status` - Show bot status, CPU/memory usage, and audio buffer health
 
 ## How It Works
 
 1. **You control music from Spotify app** - Play, pause, skip, volume control
 2. **Raspotify receives Spotify Connect commands** - Acts as a Spotify device
 3. **Audio is duplicated** - Goes to both physical speakers AND ALSA loopback device
-4. **Bot captures from loopback** - Reads PCM audio from ALSA
-5. **Bot streams to Discord** - Encodes with Opus and sends to voice channel
+4. **Bot captures from loopback** - Reads PCM audio from ALSA in 20ms frames
+5. **Audio is buffered** - 8-frame buffer (160ms) smooths timing jitter and prevents dropouts
+6. **Bot streams to Discord** - Encodes with Opus and sends to voice channel
 
 ## Resource Usage
 
 **Measured on Raspberry Pi Zero 2 W (512MB RAM):**
 
-- **Memory**: ~60MB idle, ~100MB streaming
+- **Memory**: ~60MB idle, ~90MB streaming
 - **CPU**: ~5% idle, ~20% streaming
-- **Latency**: ~150ms end-to-end (acceptable for music)
+- **Latency**: ~160ms end-to-end (includes 160ms buffer, acceptable for music)
 
 ## Troubleshooting
 
@@ -151,10 +154,23 @@ Dispotify allows you to stream music playing on your Raspotify-enabled Raspberry
 
 The `config/asound.conf` file creates a virtual multi-output device that duplicates audio to both speakers and the loopback device. This allows simultaneous local playback and Discord streaming without file storage.
 
+### Audio Buffering Architecture
+
+Dispotify uses a two-level buffering system to prevent audio dropouts:
+
+1. **ALSA Hardware Buffer** - Kernel-level ring buffer in the loopback device
+2. **Application Buffer** - Configurable frame buffer (default 8 frames = 160ms) that absorbs timing jitter
+
+The application buffer tracks two types of underruns:
+- **ALSA Underruns** - Hardware/kernel timing issues (acceptable if <5%)
+- **Buffer Underruns** - Application buffer exhausted (should be 0 in normal operation)
+
+Use `!status` command to monitor buffer health in real-time.
+
 ### Resource Optimization
 
 - **Minimal Discord intents** - Only voice_states enabled, saves ~30MB
-- **Small audio buffers** - 4 frames (80ms latency), only ~15KB memory
+- **Configurable audio buffers** - Default 8 frames (160ms latency), ~30KB memory
 - **Direct ALSA access** - No FFmpeg/GStreamer overhead
 - **systemd resource limits** - Hard caps prevent OOM on low-memory devices
 
