@@ -40,6 +40,10 @@ class ALSACapture:
         # Calculate frame size in bytes (period_size * channels * 2 bytes per sample)
         self.frame_size = self.period_size * self.channels * 2
 
+        # Track underruns and frames read for diagnostics
+        self.alsa_underruns = 0
+        self.frames_read = 0
+
         logger.info(f"Initializing ALSA capture from device: {self.device}")
         logger.info(
             f"Audio config: {self.rate}Hz, {self.channels}ch, "
@@ -86,9 +90,19 @@ class ALSACapture:
 
             if length > 0:
                 # Successfully read audio data
+                self.frames_read += 1
                 return data
             elif length == 0:
                 # No data available (underrun), return silence
+                self.alsa_underruns += 1
+                # Log warning every 100 underruns with percentage
+                if self.alsa_underruns % 100 == 0:
+                    total_attempts = self.frames_read + self.alsa_underruns
+                    underrun_pct = 100 * self.alsa_underruns / max(1, total_attempts)
+                    logger.warning(
+                        f"ALSA underruns: {self.alsa_underruns}/{total_attempts} "
+                        f"({underrun_pct:.1f}%)"
+                    )
                 return b"\x00" * self.frame_size
             else:
                 # Negative length indicates error
@@ -105,9 +119,21 @@ class ALSACapture:
         try:
             if hasattr(self, "pcm"):
                 self.pcm.close()
-                logger.info("ALSA capture closed")
+                total_attempts = self.frames_read + self.alsa_underruns
+                if total_attempts > 0:
+                    underrun_pct = 100 * self.alsa_underruns / total_attempts
+                    logger.info(
+                        f"ALSA capture closed: {self.frames_read} frames read, "
+                        f"{self.alsa_underruns} underruns ({underrun_pct:.1f}%)"
+                    )
+                else:
+                    logger.info("ALSA capture closed")
         except Exception as e:
             logger.error(f"Error closing ALSA device: {e}")
+        finally:
+            # Reset counters
+            self.frames_read = 0
+            self.alsa_underruns = 0
 
     def __enter__(self):
         """Context manager enter"""

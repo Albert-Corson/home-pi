@@ -29,9 +29,9 @@ class Config:
     BUFFER_FRAMES = int(os.getenv("BUFFER_FRAMES", "8"))
 
     # Discord Opus encoder configuration
-    OPUS_BITRATE = int(os.getenv("OPUS_BITRATE", "256"))
+    OPUS_BITRATE = int(os.getenv("OPUS_BITRATE", "96"))  # Default 96 kbps for non-boosted servers
     OPUS_SIGNAL_TYPE = os.getenv("OPUS_SIGNAL_TYPE", "music")
-    OPUS_PACKET_LOSS = float(os.getenv("OPUS_PACKET_LOSS", "0.05"))
+    OPUS_PACKET_LOSS = float(os.getenv("OPUS_PACKET_LOSS", "0.01"))  # Default 1% for stable networks
     OPUS_AUTO_BITRATE = os.getenv("OPUS_AUTO_BITRATE", "true").lower() == "true"
 
     # Logging

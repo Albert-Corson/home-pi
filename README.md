@@ -126,9 +126,14 @@ Dispotify allows you to stream music playing on your Raspotify-enabled Raspberry
 - Check ALSA device: `aplay -l` and `arecord -l`
 - Ensure bot has permissions in Discord (Connect, Speak)
 
-### Choppy audio
-- Increase buffer size in `src/config.py`: Change `BUFFER_FRAMES` from 4 to 8
-- Check CPU usage: `top` (should be <50% during streaming)
+### Choppy audio / dropouts
+- Default buffer: `BUFFER_FRAMES=8` (160ms latency, good for most setups)
+- For more stability: Increase to `BUFFER_FRAMES=16` in `.env` (320ms latency)
+- For lower latency: Decrease to `BUFFER_FRAMES=4` in `.env` (80ms latency)
+- Monitor health: Use `!status` command to see buffer level and underrun counts
+- High ALSA underruns = hardware timing issues, increase buffer size
+- High buffer underruns = system overloaded or network issues
+- Check CPU usage: `!status` command (should be <50% during streaming)
 - Check temperature: `vcgencmd measure_temp` (add heatsink if >80°C)
 
 ### Memory issues

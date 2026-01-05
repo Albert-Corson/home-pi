@@ -60,6 +60,14 @@ class VoiceCommands(commands.Cog):
         # Use configured bitrate, but cap at server's max
         selected_bitrate = min(Config.OPUS_BITRATE, max_bitrate)
 
+        # Warn if configured bitrate exceeds server capability
+        if Config.OPUS_BITRATE > max_bitrate:
+            logger.warning(
+                f"Configured bitrate {Config.OPUS_BITRATE} kbps exceeds server limit "
+                f"{max_bitrate} kbps (tier {server_tier})"
+            )
+            logger.warning(f"Using capped bitrate: {selected_bitrate} kbps")
+
         logger.info(f"Server boost tier {server_tier}: max {max_bitrate} kbps, using {selected_bitrate} kbps")
 
         return selected_bitrate
@@ -267,6 +275,31 @@ RAM: {system_memory_used_mb:.0f} MB / {system_memory_total_mb:.0f} MB ({system_m
 CPU: {bot_cpu_percent:.1f}%
 RAM: {bot_memory_mb:.1f} MB
         """
+
+        # Add buffer health if audio source is active
+        if self.audio_source:
+            from ..config import Config
+
+            buffer_level = len(self.audio_source.buffer)
+            buffer_max = Config.BUFFER_FRAMES
+            buffer_pct = 100 * buffer_level / max(1, buffer_max)
+
+            # Determine buffer health status
+            if buffer_pct > 50:
+                buffer_status = "🟢 Excellent"
+            elif buffer_pct > 25:
+                buffer_status = "🟡 Warning"
+            else:
+                buffer_status = "🔴 Poor"
+
+            status_msg += f"""
+
+**🎧 Audio Buffer Health:**
+Level: {buffer_level}/{buffer_max} frames ({buffer_pct:.0f}%) - {buffer_status}
+Buffer Underruns: {self.audio_source.buffer_underruns}
+ALSA Underruns: {self.audio_source.capture.alsa_underruns}
+Frames Streamed: {self.audio_source.frames_read}
+"""
 
         await ctx.send(status_msg.strip())
         logger.debug(f"Status: System CPU={system_cpu:.1f}%, System RAM={system_memory_percent:.1f}%, "
