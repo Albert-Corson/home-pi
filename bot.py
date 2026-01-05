@@ -86,9 +86,6 @@ async def shutdown():
     except Exception as e:
         logger.error(f"Error during shutdown: {e}")
 
-    finally:
-        sys.exit(0)
-
 
 # Register signal handlers
 signal.signal(signal.SIGINT, signal_handler)
