@@ -26,7 +26,13 @@ class Config:
     ALSA_DEVICE = os.getenv("ALSA_DEVICE", "plughw:Loopback,1,0")
 
     # Buffer configuration (4 frames = 80ms latency, ~15KB memory)
-    BUFFER_FRAMES = int(os.getenv("BUFFER_FRAMES", "4"))
+    BUFFER_FRAMES = int(os.getenv("BUFFER_FRAMES", "8"))
+
+    # Discord Opus encoder configuration
+    OPUS_BITRATE = int(os.getenv("OPUS_BITRATE", "256"))
+    OPUS_SIGNAL_TYPE = os.getenv("OPUS_SIGNAL_TYPE", "music")
+    OPUS_PACKET_LOSS = float(os.getenv("OPUS_PACKET_LOSS", "0.05"))
+    OPUS_AUTO_BITRATE = os.getenv("OPUS_AUTO_BITRATE", "true").lower() == "true"
 
     # Logging
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
@@ -50,6 +56,15 @@ class Config:
             raise ValueError(
                 "AUDIO_PERIOD_SIZE should be 960 (20ms @ 48kHz) for Discord"
             )
+
+        if not 16 <= cls.OPUS_BITRATE <= 512:
+            raise ValueError("OPUS_BITRATE must be between 16 and 512 kbps")
+
+        if cls.OPUS_SIGNAL_TYPE not in ['auto', 'voice', 'music']:
+            raise ValueError("OPUS_SIGNAL_TYPE must be 'auto', 'voice', or 'music'")
+
+        if not 0.0 <= cls.OPUS_PACKET_LOSS <= 1.0:
+            raise ValueError("OPUS_PACKET_LOSS must be between 0.0 and 1.0")
 
         return True
 

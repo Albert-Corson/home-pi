@@ -29,6 +29,41 @@ class VoiceCommands(commands.Cog):
         self.audio_source = None
         logger.info("Voice commands cog initialized")
 
+    def _select_optimal_bitrate(self, guild):
+        """
+        Select optimal bitrate based on Discord server boost level.
+
+        Args:
+            guild: Discord Guild object
+
+        Returns:
+            int: Optimal bitrate in kbps
+        """
+        from ..config import Config
+
+        if not Config.OPUS_AUTO_BITRATE:
+            # Manual mode: use configured bitrate
+            return Config.OPUS_BITRATE
+
+        # Auto mode: detect server boost tier and select appropriate bitrate
+        # premium_tier: 0 (none), 1 (tier 1), 2 (tier 2), 3 (tier 3)
+        tier_bitrate_map = {
+            0: 96,   # Non-boosted: 96 kbps max
+            1: 128,  # Tier 1: 128 kbps max
+            2: 256,  # Tier 2: 256 kbps max
+            3: 384,  # Tier 3: 384 kbps max
+        }
+
+        server_tier = guild.premium_tier
+        max_bitrate = tier_bitrate_map.get(server_tier, 96)
+
+        # Use configured bitrate, but cap at server's max
+        selected_bitrate = min(Config.OPUS_BITRATE, max_bitrate)
+
+        logger.info(f"Server boost tier {server_tier}: max {max_bitrate} kbps, using {selected_bitrate} kbps")
+
+        return selected_bitrate
+
     @commands.command(name="join")
     async def join(self, ctx):
         """
@@ -119,15 +154,27 @@ class VoiceCommands(commands.Cog):
             capture = ALSACapture()
             self.audio_source = ALSASource(capture)
 
-            # Start playing audio
-            logger.info("Starting audio playback")
+            # Select optimal bitrate based on server boost level
+            from ..config import Config
+            bitrate = self._select_optimal_bitrate(ctx.guild)
+
+            # Start playing audio with high-quality encoder settings
+            logger.info(f"Starting playback: {bitrate} kbps, {Config.OPUS_SIGNAL_TYPE} mode")
+            logger.info(f"Encoder config: bandwidth=full, fec=True, packet_loss={Config.OPUS_PACKET_LOSS}")
             voice_client.play(
                 self.audio_source,
                 after=lambda e: logger.error(f"Playback error: {e}") if e else None,
+                bitrate=bitrate,                           # Auto-selected based on server boost
+                application='audio',                        # Audio mode (not VOIP)
+                signal_type=Config.OPUS_SIGNAL_TYPE,       # Music-optimized
+                bandwidth='full',                           # Full 20 kHz bandwidth
+                fec=True,                                   # Forward error correction
+                expected_packet_loss=Config.OPUS_PACKET_LOSS,  # Low packet loss expectation
             )
 
             await ctx.send(
                 f"✅ Joined **{channel.name}** - streaming Raspotify audio!\n"
+                f"🎵 Audio quality: **{bitrate} kbps** Opus ({Config.OPUS_SIGNAL_TYPE} mode)\n"
                 f"Control playback from your Spotify app."
             )
             logger.info("Audio streaming started successfully")
