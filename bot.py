@@ -110,6 +110,14 @@ async def on_ready():
     await bot.add_cog(VoiceCommands(bot))
     logger.info("Voice commands loaded")
 
+    # Add Spotify commands cog (if configured)
+    if Config.SPOTIFY_CLIENT_ID and Config.SPOTIFY_CLIENT_SECRET:
+        from src.commands import SpotifyCommands
+        await bot.add_cog(SpotifyCommands(bot))
+        logger.info("Spotify commands loaded")
+    else:
+        logger.info("Spotify not configured, skipping Spotify commands")
+
     # Log first guild info
     if bot.guilds:
         guild = bot.guilds[0]

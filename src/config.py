@@ -37,6 +37,13 @@ class Config:
     # Auto-leave configuration
     AUTO_LEAVE_ENABLED = os.getenv("AUTO_LEAVE_ENABLED", "true").lower() == "true"
 
+    # Spotify Configuration
+    SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID")
+    SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET")
+    SPOTIFY_REDIRECT_URI = os.getenv("SPOTIFY_REDIRECT_URI", "http://localhost:8888/callback")
+    SPOTIFY_DEVICE_NAME = os.getenv("SPOTIFY_DEVICE_NAME", "raspotify")
+    SPOTIFY_CACHE_PATH = os.getenv("SPOTIFY_CACHE_PATH", ".spotify_cache")
+
     @classmethod
     def validate(cls):
         """Validate configuration settings"""

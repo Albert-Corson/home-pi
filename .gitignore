@@ -1,6 +1,9 @@
 # Environment variables
 .env
 
+# Spotify token cache
+.spotify_cache
+
 # Python
 __pycache__/
 *.py[cod]
