@@ -1,5 +1,5 @@
 # Discord library with voice support
-discord.py[voice]==2.3.2
+discord.py[voice]==2.7.1
 
 # ALSA audio interface (lightweight, direct ALSA access)
 pyalsaaudio==0.10.0
