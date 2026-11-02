@@ -99,6 +99,30 @@ Dispotify allows you to stream music playing on your Raspotify-enabled Raspberry
 - `!leave` - Leave voice channel and stop streaming
 - `!status` - Show bot status, CPU/memory usage, and audio buffer health
 
+## Bluetooth Receiver (Projector Audio)
+
+The Pi can also act as a Bluetooth speaker (A2DP sink): audio from a Bluetooth source such as a video projector is played on the wired speakers.
+
+```bash
+# Find the card name of the wired speakers (word after "card N:")
+aplay -l
+
+# Install and configure (BlueALSA sink + output to the speakers)
+./scripts/setup_bluetooth_receiver.sh <speaker_card> [bluetooth_name]
+
+# Open a 2-minute pairing window, then pick the Pi in the projector's Bluetooth menu
+./scripts/pair_bluetooth.sh
+```
+
+The Pi is only discoverable during the pairing window; paired devices are trusted and reconnect automatically. Received audio goes to the `projector_out` ALSA device (`/etc/alsa/conf.d/60-projector.conf`), which uses `dmix` so it can share the speakers. It is not sent to Discord.
+
+Logs: `journalctl -u bluealsa -u bluealsa-aplay -f`
+
+Notes (Pi Zero 2 W):
+- Wi-Fi and Bluetooth share one chip. With Wi-Fi power saving on, Bluetooth freezes a few seconds into streaming (`dmesg` shows `hci0: command tx timeout`), so the setup script turns it off. To recover a frozen chip: `sudo modprobe -r hci_uart && sudo modprobe hci_uart`, then restart `bluetooth bluealsa bluealsa-aplay`.
+- A paired source such as a projector reconnects by itself when it powers on.
+- If the sound becomes choppy, disconnect and reconnect from the source. Keeping the Pi away from the Wi-Fi router helps.
+
 ## How It Works
 
 1. **You control music from Spotify app** - Play, pause, skip, volume control
