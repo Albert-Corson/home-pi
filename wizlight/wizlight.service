@@ -1,0 +1,24 @@
+[Unit]
+Description=WiZ light control (web app, daylight schedule, projector dimming)
+Wants=network-online.target
+After=network-online.target bluetooth.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/wizlight/wizlight.py
+Restart=always
+RestartSec=5
+# System user created by install.sh (DynamicUser can't connect to the system D-Bus),
+# in the bluetooth group to read the projector's connection state from BlueZ
+User=wizlight
+Group=wizlight
+SupplementaryGroups=bluetooth
+StateDirectory=wizlight
+Environment=PYTHONUNBUFFERED=1
+MemoryMax=50M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

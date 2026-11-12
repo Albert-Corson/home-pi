@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16130f">
+<title>Light</title>
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --card: #ffffff;
+    --text: #1f1b16;
+    --muted: #7a7166;
+    --line: #e7e1d8;
+    --accent: #e8913a;
+    --accent-text: #ffffff;
+    --off: #d9d3ca;
+    --bad: #c4462f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16130f;
+      --card: #221e19;
+      --text: #f1ebe2;
+      --muted: #a39887;
+      --line: #342e27;
+      --accent: #f0a050;
+      --accent-text: #1a140d;
+      --off: #3d362e;
+      --bad: #ef7d64;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+  h1 { font-size: 28px; margin: 0; }
+  h2 { font-size: 17px; margin: 0; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .bad { color: var(--bad); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .power {
+    width: 100%;
+    border: 0;
+    border-radius: 14px;
+    padding: 18px;
+    font-size: 18px;
+    font-weight: 600;
+    background: var(--off);
+    color: var(--text);
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .power.on { background: var(--glow, var(--accent)); color: #1a140d; }
+  label.field { display: block; margin-top: 18px; }
+  label.field .row { margin-bottom: 8px; font-size: 15px; }
+  input[type=range] { width: 100%; height: 32px; margin: 0; accent-color: var(--accent); }
+  #temp { accent-color: #c9a46a; }
+  .temp-track {
+    height: 6px; border-radius: 3px; margin-top: -4px;
+    background: linear-gradient(90deg, #ffb35c, #fff1dc, #cfe2ff);
+  }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .swatch {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 2px solid var(--line); cursor: pointer; padding: 0;
+  }
+  input[type=color] {
+    width: 38px; height: 38px; border: 2px solid var(--line); border-radius: 50%;
+    padding: 0; background: none; cursor: pointer; overflow: hidden;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+  .chip {
+    border: 1px solid var(--line); background: transparent; color: var(--text);
+    border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer;
+  }
+  .switch { position: relative; width: 50px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span {
+    position: absolute; inset: 0; border-radius: 15px; background: var(--off);
+    transition: background .2s; cursor: pointer;
+  }
+  .switch span::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+    border-radius: 50%; background: #fff; transition: transform .2s;
+  }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(20px); }
+  .status { font-size: 20px; font-weight: 600; margin: 14px 0 4px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 14px 0 0; font-size: 15px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; text-align: right; }
+  .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .settings label { font-size: 13px; color: var(--muted); }
+  .settings label.wide { grid-column: 1 / -1; }
+  .settings input {
+    display: block; width: 100%; margin-top: 4px; font: inherit; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+  }
+  button.link {
+    border: 0; background: none; padding: 0 0 0 6px; font: inherit;
+    color: var(--accent); cursor: pointer;
+  }
+  button.link:disabled { color: var(--muted); cursor: default; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 16px; }
+  ul.events { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; }
+  ul.events li { padding: 8px 0; border-top: 1px solid var(--line); }
+  ul.events time { color: var(--muted); margin-right: 6px; }
+  .toast {
+    position: fixed; left: 16px; right: 16px; bottom: 20px; margin: 0 auto; max-width: 448px;
+    background: var(--bad); color: #fff; padding: 12px 16px; border-radius: 12px;
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Light</h1>
+    <span class="muted" id="conn">Connecting…</span>
+  </header>
+
+  <section class="card">
+    <button class="power" id="power">…</button>
+
+    <label class="field">
+      <div class="row"><span>Brightness</span><span class="muted" id="dimmingVal"></span></div>
+      <input type="range" id="dimming" min="10" max="100" step="1">
+    </label>
+
+    <label class="field">
+      <div class="row"><span>White</span><span class="muted" id="tempVal"></span></div>
+      <input type="range" id="temp" min="2200" max="6500" step="100">
+      <div class="temp-track"></div>
+    </label>
+
+    <div class="field" style="margin-top:18px">
+      <div class="row"><span>Colour</span><span class="muted" id="modeVal"></span></div>
+      <div class="swatches" id="swatches">
+        <button class="chip" id="warm">Warm white</button>
+        <input type="color" id="color" value="#ff8040" aria-label="Pick a colour">
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <h2>Automatic turn-on</h2>
+      <label class="switch"><input type="checkbox" id="enabled"><span></span></label>
+    </div>
+    <div class="status" id="schedStatus">…</div>
+    <div class="muted" id="schedDetail"></div>
+    <dl>
+      <dt>Daylight outside</dt><dd id="light">…</dd>
+      <dt>Next turn-on</dt><dd id="nextOn">…</dd>
+      <dt>Projector</dt><dd id="projector">…</dd>
+      <dt>Weather</dt>
+      <dd><span id="weather">…</span> <button class="link" id="refreshWeather">Refresh</button></dd>
+    </dl>
+
+    <details>
+      <summary>Settings</summary>
+      <div class="settings">
+        <label class="wide">Dark below (W/m² of sunlight outside)
+          <input type="number" id="threshold" min="1" max="1000" step="5" inputmode="numeric">
+        </label>
+        <label>Only after <input type="time" id="windowStart"></label>
+        <label>Only before <input type="time" id="windowEnd"></label>
+      </div>
+      <p class="muted">Lower the threshold if the light comes on while the room is still bright enough; raise it if it comes on too late.</p>
+    </details>
+
+    <details>
+      <summary>Recent activity</summary>
+      <ul class="events" id="events"></ul>
+    </details>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const SWATCHES = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#00c7be", "#007aff", "#af52de", "#ff2d92"];
+const busy = {};          // control id -> time until which polling must not overwrite it
+let state = null;
+let pollTimer = null;
+
+function hold(id, ms = 2500) { busy[id] = Date.now() + ms; }
+function isBusy(id) { return (busy[id] || 0) > Date.now(); }
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 3500);
+}
+
+async function api(path, body) {
+  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(body) } : {};
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+async function refresh() {
+  try {
+    render(await api("/api/state"));
+  } catch (e) {
+    $("conn").textContent = "Pi not reachable";
+    $("conn").classList.add("bad");
+  }
+}
+
+async function send(path, body) {
+  try {
+    render(await api(path, body));
+  } catch (e) {
+    toast(e.message === "bulb not reachable" ? "The bulb did not answer" : e.message);
+  }
+}
+
+// Sliders: send while dragging (throttled) and on release
+function throttled(fn, ms) {
+  let last = 0, timer = null;
+  return (...args) => {
+    clearTimeout(timer);
+    const wait = last + ms - Date.now();
+    if (wait <= 0) { last = Date.now(); fn(...args); }
+    else timer = setTimeout(() => { last = Date.now(); fn(...args); }, wait);
+  };
+}
+
+function kelvinToRgb(k) {
+  // Rough colour of white light, for the button glow
+  const t = k / 100;
+  const r = t <= 66 ? 255 : 329.7 * Math.pow(t - 60, -0.133);
+  const g = t <= 66 ? 99.47 * Math.log(t) - 161.1 : 288.1 * Math.pow(t - 60, -0.0755);
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305.0;
+  const c = v => Math.round(Math.max(0, Math.min(255, v)));
+  return `rgb(${c(r)}, ${c(g)}, ${c(b)})`;
+}
+
+function fmtTime(epoch) {
+  const d = new Date(epoch * 1000);
+  const today = new Date();
+  const tomorrow = new Date(); tomorrow.setDate(today.getDate() + 1);
+  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === today.toDateString()) return `today ${hm}`;
+  if (d.toDateString() === tomorrow.toDateString()) return `tomorrow ${hm}`;
+  return d.toLocaleDateString([], { weekday: "short" }) + " " + hm;
+}
+
+function ago(epoch) {
+  const min = Math.floor((Date.now() / 1000 - epoch) / 60);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  return `${Math.round(min / 60)} h ago`;
+}
+
+function render(s) {
+  state = s;
+  const b = s.bulb;
+  const conn = $("conn");
+  if (b.error) {
+    conn.textContent = "Bulb not answering";
+    conn.classList.add("bad");
+  } else {
+    conn.textContent = `Bulb at ${b.ip}`;
+    conn.classList.remove("bad");
+  }
+
+  // Light controls
+  const on = !b.error && b.state;
+  const power = $("power");
+  power.textContent = b.error ? "Bulb offline" : on ? "On" : "Off";
+  power.classList.toggle("on", !!on);
+  let glow = null, mode = "";
+  if (b.temp) { glow = kelvinToRgb(b.temp); mode = "White"; }
+  else if (b.r !== undefined) { glow = `rgb(${b.r}, ${b.g}, ${b.b})`; mode = "Colour"; }
+  if (b.sceneId && !b.temp && b.r === undefined) mode = "Scene";
+  if (glow) power.style.setProperty("--glow", glow);
+  $("modeVal").textContent = on ? mode : "";
+
+  if (b.dimming && !isBusy("dimming")) {
+    $("dimming").value = b.dimming;
+    $("dimmingVal").textContent = `${b.dimming}%`;
+  }
+  if (b.temp && !isBusy("temp")) {
+    $("temp").value = b.temp;
+    $("tempVal").textContent = `${b.temp} K`;
+  } else if (!b.temp && !isBusy("temp")) {
+    $("tempVal").textContent = "";
+  }
+  if (b.r !== undefined && !isBusy("color")) {
+    $("color").value = "#" + [b.r, b.g, b.b].map(v => v.toString(16).padStart(2, "0")).join("");
+  }
+
+  // Schedule
+  const sc = s.schedule;
+  if (!isBusy("enabled")) $("enabled").checked = sc.schedule_enabled;
+  let status, detail = "";
+  if (!sc.schedule_enabled) {
+    status = "Paused";
+    detail = "The light won't turn on by itself.";
+  } else if (sc.dark && sc.in_window) {
+    status = "Dark inside";
+    detail = "It turned on (or was already on) when it got dark. It won't turn on again until it gets dark next time.";
+  } else if (sc.dark) {
+    status = "Dark, outside active hours";
+    detail = `Turns on only between ${sc.window_start} and ${sc.window_end}.`;
+  } else {
+    status = "Bright enough";
+    detail = `Turns on (warm white, 100%) when daylight drops below ${sc.threshold} W/m².`;
+  }
+  $("schedStatus").textContent = status;
+  $("schedDetail").textContent = detail;
+  $("light").textContent = `${sc.light} W/m²` + (sc.source !== "forecast" ? ` (${sc.source})` : "");
+  $("nextOn").textContent = !sc.schedule_enabled ? "paused"
+    : sc.next_on ? fmtTime(sc.next_on) : "not in the next 24 h";
+  $("projector").textContent = s.projector.connected ? "connected" : "not connected";
+  const w = $("weather");
+  if (sc.forecast_error && !sc.forecast_updated) {
+    w.textContent = "unavailable"; w.classList.add("bad");
+  } else {
+    w.textContent = sc.forecast_updated ? `updated ${ago(sc.forecast_updated)}` : "loading…";
+    w.classList.toggle("bad", !!sc.forecast_error);
+  }
+
+  const settingsFocused = ["threshold", "windowStart", "windowEnd"].includes(document.activeElement?.id);
+  if (!settingsFocused) {
+    $("threshold").value = sc.threshold;
+    $("windowStart").value = sc.window_start;
+    $("windowEnd").value = sc.window_end;
+  }
+
+  const ul = $("events");
+  ul.replaceChildren(...(sc.events.length ? sc.events : [{ text: "Nothing yet" }]).map(e => {
+    const li = document.createElement("li");
+    if (e.time) {
+      const t = document.createElement("time");
+      t.textContent = fmtTime(e.time);
+      li.append(t);
+    }
+    li.append(e.text);
+    return li;
+  }));
+}
+
+// --- wiring
+
+$("power").addEventListener("click", () => {
+  if (!state || state.bulb.error) return refresh();
+  send("/api/light", { on: !state.bulb.state });
+});
+
+const sendDimming = throttled(v => send("/api/light", { dimming: v }), 300);
+$("dimming").addEventListener("input", e => {
+  hold("dimming");
+  $("dimmingVal").textContent = `${e.target.value}%`;
+  sendDimming(+e.target.value);
+});
+
+const sendTemp = throttled(v => send("/api/light", { temp: v }), 300);
+$("temp").addEventListener("input", e => {
+  hold("temp");
+  $("tempVal").textContent = `${e.target.value} K`;
+  sendTemp(+e.target.value);
+});
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return { r: n >> 16, g: (n >> 8) & 255, b: n & 255 };
+}
+const sendColor = throttled(hex => send("/api/light", { color: hexToRgb(hex) }), 300);
+$("color").addEventListener("input", e => { hold("color"); sendColor(e.target.value); });
+
+for (const hex of SWATCHES) {
+  const btn = document.createElement("button");
+  btn.className = "swatch";
+  btn.style.background = hex;
+  btn.setAttribute("aria-label", `Colour ${hex}`);
+  btn.addEventListener("click", () => send("/api/light", { color: hexToRgb(hex) }));
+  $("swatches").insertBefore(btn, $("color"));
+}
+
+$("refreshWeather").addEventListener("click", async e => {
+  const btn = e.target;
+  btn.disabled = true;
+  btn.textContent = "Updating…";
+  await send("/api/weather/refresh", {});
+  btn.disabled = false;
+  btn.textContent = "Refresh";
+});
+
+$("warm").addEventListener("click", () => send("/api/light", { temp: 2700, dimming: 100 }));
+
+$("enabled").addEventListener("change", e => {
+  hold("enabled");
+  send("/api/settings", { schedule_enabled: e.target.checked });
+});
+$("threshold").addEventListener("change", e => send("/api/settings", { threshold: +e.target.value }));
+$("windowStart").addEventListener("change", e => send("/api/settings", { window_start: e.target.value }));
+$("windowEnd").addEventListener("change", e => send("/api/settings", { window_end: e.target.value }));
+
+function startPolling() {
+  clearInterval(pollTimer);
+  refresh();
+  pollTimer = setInterval(refresh, 4000);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearInterval(pollTimer); else startPolling();
+});
+startPolling();
+</script>
+</body>
+</html>
