@@ -108,11 +108,27 @@ sudo apt-get install -y iw > /dev/null
 sudo iw dev wlan0 set power_save off 2>/dev/null || true
 echo "✓ Wi-Fi power saving off"
 
+# The chip can still freeze occasionally; a watchdog resets it automatically
+sudo install -m 755 "$SCRIPT_DIR/bt_watchdog.sh" /usr/local/sbin/dispotify-bt-watchdog
+sudo install -m 644 "$SCRIPT_DIR/../config/dispotify-bt-watchdog.service" \
+    "$SCRIPT_DIR/../config/dispotify-bt-watchdog.timer" /etc/systemd/system/
+echo "✓ Bluetooth watchdog installed"
+
+# Gentle chime on the speakers when a device connects
+sudo mkdir -p /usr/local/share/dispotify
+sudo python3 "$SCRIPT_DIR/make_chime.py" /usr/local/share/dispotify/bt-connect.wav
+sudo install -m 755 "$SCRIPT_DIR/bt_connect_chime.sh" /usr/local/sbin/dispotify-bt-chime
+sudo install -m 644 "$SCRIPT_DIR/../config/dispotify-bt-chime.service" /etc/systemd/system/
+echo "✓ Connection chime installed"
+
 echo ""
 echo "Step 6: Restarting services..."
 sudo rfkill unblock bluetooth || true
 sudo systemctl daemon-reload
 sudo systemctl enable bluetooth bluealsa bluealsa-aplay
+sudo systemctl enable --now dispotify-bt-watchdog.timer
+sudo systemctl enable dispotify-bt-chime.service
+sudo systemctl restart dispotify-bt-chime.service
 sudo systemctl restart bluetooth
 sudo systemctl restart bluealsa bluealsa-aplay
 

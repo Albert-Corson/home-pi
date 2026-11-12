@@ -114,12 +114,21 @@ aplay -l
 ./scripts/pair_bluetooth.sh
 ```
 
-The Pi is only discoverable during the pairing window; paired devices are trusted and reconnect automatically. Received audio goes to the `projector_out` ALSA device (`/etc/alsa/conf.d/60-projector.conf`), which uses `dmix` so it can share the speakers. It is not sent to Discord.
+The Pi is only discoverable during the pairing window; paired devices are trusted and reconnect automatically. A short, quiet chime plays on the speakers when a device connects (`dispotify-bt-chime.service`; regenerate the sound with `scripts/make_chime.py`). Received audio goes to the `projector_out` ALSA device (`/etc/alsa/conf.d/60-projector.conf`), which uses `dmix` so it can share the speakers. It is not sent to Discord.
 
 Logs: `journalctl -u bluealsa -u bluealsa-aplay -f`
 
+### Status page
+
+```bash
+./scripts/install_bt_status.sh [hostname]   # default: bluetooth.local
+```
+
+Serves http://bluetooth.local:8081 (`btstatus/`, `btstatus.service`): projector connection, audio delay reported by BlueALSA, Bluetooth reception (received vs. expected codec bitrate), dropouts, RSSI/link quality, a 30-minute history and recent events. Its **reset** button reloads the Bluetooth chip and calls the projector back (`dispotify-bt-reset.service`, i.e. `dispotify-bt-watchdog --force`). The name is added to Pi-hole's local DNS and announced over mDNS (`btstatus-mdns.service`) for Apple devices.
+
 Notes (Pi Zero 2 W):
-- Wi-Fi and Bluetooth share one chip. With Wi-Fi power saving on, Bluetooth freezes a few seconds into streaming (`dmesg` shows `hci0: command tx timeout`), so the setup script turns it off. To recover a frozen chip: `sudo modprobe -r hci_uart && sudo modprobe hci_uart`, then restart `bluetooth bluealsa bluealsa-aplay`.
+- Wi-Fi and Bluetooth share one chip. With Wi-Fi power saving on, Bluetooth freezes a few seconds into streaming (`dmesg` shows `hci0: command tx timeout`), so the setup script turns it off.
+- The chip can still freeze occasionally. The Pi then still shows the projector as connected and the projector can't reconnect. `dispotify-bt-watchdog.timer` checks the chip every 30 s and reloads `hci_uart` when it stops responding, then reconnects the devices that were connected (`journalctl -t dispotify-bt-watchdog`). Sources only reconnect by themselves at power-on, so without this a mid-session freeze needs a manual reconnect. Manual recovery: `sudo modprobe -r hci_uart && sudo modprobe hci_uart`, then restart `bluetooth bluealsa bluealsa-aplay`.
 - A paired source such as a projector reconnects by itself when it powers on.
 - If the sound becomes choppy, disconnect and reconnect from the source. Keeping the Pi away from the Wi-Fi router helps.
 

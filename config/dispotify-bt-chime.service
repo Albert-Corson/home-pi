@@ -1,0 +1,12 @@
+[Unit]
+Description=Dispotify: play a chime when a Bluetooth device connects
+After=bluetooth.service bluealsa-aplay.service
+
+[Service]
+# Root is needed to monitor the system bus
+ExecStart=/usr/local/sbin/dispotify-bt-chime
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

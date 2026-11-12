@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluetooth projecteur</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e4e4df;
+    --good: #2e8540; --warn: #c27c0e; --bad: #c8372d; --idle: #7a7a74; --accent: #2f5fd0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --card: #1f1f1d; --text: #ededea; --muted: #9a9a94; --line: #33332f;
+      --good: #4cb563; --warn: #e0a032; --bad: #ec5f54; --idle: #8a8a84; --accent: #6f93f0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.25rem; margin: 4px 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+          padding: 16px; margin-bottom: 12px; }
+  .hero { display: flex; align-items: center; gap: 14px; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; background: var(--idle); }
+  .hero .label { font-size: 1.2rem; font-weight: 600; }
+  .hero .sub { color: var(--muted); font-size: .9rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .metric .name { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  .metric .value { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .metric .hint { color: var(--muted); font-size: .8rem; }
+  .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  h2 { font-size: .95rem; margin: 0 0 10px; }
+  svg { width: 100%; height: 110px; display: block; }
+  .legend { display: flex; gap: 14px; color: var(--muted); font-size: .8rem; margin-top: 6px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px;
+                         border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: currentColor; }
+  button { width: 100%; padding: 14px; font: inherit; font-weight: 600; border-radius: 10px;
+           border: 0; background: var(--bad); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  .note { color: var(--muted); font-size: .85rem; margin: 10px 0 0; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .9rem; }
+  li:first-child { border-top: 0; }
+  li time { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+  .error { color: var(--bad); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bluetooth du projecteur</h1>
+
+  <section class="card hero">
+    <div class="dot" id="dot"></div>
+    <div>
+      <div class="label" id="overall">Chargement…</div>
+      <div class="sub" id="overall-sub"></div>
+    </div>
+  </section>
+
+  <section class="card grid">
+    <div class="metric">
+      <div class="name">Retard du son</div>
+      <div class="value" id="delay">—</div>
+      <div class="hint">rapporté par BlueALSA</div>
+    </div>
+    <div class="metric">
+      <div class="name">Réception</div>
+      <div class="value" id="rx">—</div>
+      <div class="hint" id="rx-hint">du débit attendu</div>
+    </div>
+    <div class="metric">
+      <div class="name">Coupures</div>
+      <div class="value" id="drops">—</div>
+      <div class="hint">dernière minute · 5 min</div>
+    </div>
+    <div class="metric">
+      <div class="name">Signal</div>
+      <div class="value" id="signal">—</div>
+      <div class="hint" id="signal-hint">RSSI · qualité du lien</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>30 dernières minutes</h2>
+    <svg id="chart" viewBox="0 0 360 110" preserveAspectRatio="none" aria-label="Historique de la réception et des coupures"></svg>
+    <div class="legend">
+      <span style="color: var(--accent)">Réception (100 % en haut)</span>
+      <span style="color: var(--bad)">Coupures</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <button id="reset">Redémarrer la puce Bluetooth</button>
+    <p class="note">Coupe le son environ 15 s, recharge la puce puis rappelle le projecteur.
+      À utiliser si le projecteur n'arrive plus à se connecter ou si le son saccade fortement.</p>
+    <p class="error" id="error" hidden></p>
+  </section>
+
+  <section class="card">
+    <h2>Événements</h2>
+    <ul id="events"><li>Aucun événement récent</li></ul>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LABELS = {
+  good: ["Son fluide", "var(--good)"],
+  warn: ["Quelques coupures", "var(--warn)"],
+  bad: ["Problème", "var(--bad)"],
+  idle: ["En attente", "var(--idle)"],
+};
+
+function clock(t) {
+  return new Date(t * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function cls(el, level) {
+  el.classList.remove("good", "warn", "bad");
+  if (level) el.classList.add(level);
+}
+
+function render(s) {
+  const [label, color] = LABELS[s.quality] || LABELS.idle;
+  const device = s.connected && s.connected[0];
+  let sub;
+  if (s.resetting && s.reset_phase === "reconnect") sub = "Puce redémarrée, appel du projecteur…";
+  else if (s.resetting) sub = "Redémarrage de la puce en cours…";
+  else if (!s.chip_ok) sub = "La puce Bluetooth ne répond plus";
+  else if (!device) sub = "Projecteur non connecté";
+  else if (!s.streaming) sub = `${device.name} connecté, pas de son en cours`;
+  else sub = `${device.name} : lecture en cours`;
+  $("overall").textContent = s.resetting ? "Redémarrage…" : label;
+  $("overall-sub").textContent = sub;
+  $("dot").style.background = s.resetting ? "var(--warn)" : color;
+
+  const delay = s.streaming && s.stream && s.stream.delay_ms;
+  $("delay").textContent = delay ? `${Math.round(delay)} ms` : "—";
+  cls($("delay"), delay ? (delay > 300 ? "bad" : delay > 200 ? "warn" : "good") : null);
+
+  if (s.rx_ratio != null) {
+    $("rx").textContent = `${Math.round(s.rx_ratio * 100)} %`;
+    $("rx-hint").textContent = `${s.rx_kbps} / ${s.expected_kbps} kbit/s`;
+    cls($("rx"), s.rx_ratio < 0.8 ? "bad" : s.rx_ratio < 0.95 ? "warn" : "good");
+  } else {
+    $("rx").textContent = "—";
+    $("rx-hint").textContent = "du débit attendu";
+    cls($("rx"), null);
+  }
+
+  $("drops").textContent = `${s.dropouts_1min} · ${s.dropouts_5min}`;
+  cls($("drops"), s.dropouts_1min > 5 ? "bad" : s.dropouts_5min > 0 ? "warn" : "good");
+
+  if (s.rssi != null || s.link_quality != null) {
+    $("signal").textContent = `${s.rssi ?? "—"} dB · ${s.link_quality ?? "—"}`;
+    $("signal-hint").textContent = "RSSI (0 = idéal) · qualité /255";
+    cls($("signal"), s.link_quality != null && s.link_quality < 200 ? "warn" : null);
+  } else {
+    $("signal").textContent = "—";
+    cls($("signal"), null);
+  }
+
+  $("reset").disabled = s.resetting;
+  $("reset").textContent = s.resetting ? "Redémarrage en cours…" : "Redémarrer la puce Bluetooth";
+
+  drawChart(s.history || [], s.time);
+
+  const events = s.events || [];
+  $("events").innerHTML = events.length
+    ? events.slice(0, 15).map((e) =>
+        `<li><time>${clock(e.time)}</time><span class="${e.kind === "info" ? "" : e.kind}">${e.text}</span></li>`).join("")
+    : "<li>Aucun événement récent</li>";
+}
+
+function drawChart(history, now) {
+  const W = 360, H = 110, span = 30 * 60;
+  const x = (t) => W - ((now - t) / span) * W;
+  let bars = "", path = "", pen = false;
+  for (const p of history) {
+    if (p.dropouts > 0) {
+      const h = Math.min(H, 12 + p.dropouts * 8);
+      bars += `<rect x="${x(p.time) - 1.5}" y="${H - h}" width="3" height="${h}" fill="var(--bad)" opacity=".75"/>`;
+    }
+    if (p.rx_ratio != null) {
+      const y = 4 + (1 - Math.min(p.rx_ratio, 1.1) / 1.1) * (H - 8);
+      path += `${pen ? "L" : "M"}${x(p.time).toFixed(1)},${y.toFixed(1)} `;
+      pen = true;
+    } else {
+      pen = false;
+    }
+  }
+  const full = 4 + (1 - 1 / 1.1) * (H - 8);
+  $("chart").innerHTML =
+    `<line x1="0" x2="${W}" y1="${full}" y2="${full}" stroke="var(--line)" stroke-dasharray="4 4"/>` +
+    bars + (path ? `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : "");
+}
+
+async function refresh() {
+  try {
+    const res = await fetch("/api/status", { cache: "no-store" });
+    render(await res.json());
+    $("error").hidden = true;
+  } catch (err) {
+    $("overall").textContent = "Pi injoignable";
+    $("dot").style.background = "var(--bad)";
+  }
+}
+
+$("reset").addEventListener("click", async () => {
+  if (!confirm("Redémarrer la puce Bluetooth ? Le son sera coupé quelques secondes.")) return;
+  $("reset").disabled = true;
+  try {
+    const res = await fetch("/api/reset", { method: "POST" });
+    if (!res.ok && res.status !== 409) throw new Error(res.status);
+  } catch (err) {
+    $("error").textContent = "Le redémarrage n'a pas pu être lancé.";
+    $("error").hidden = false;
+  }
+  refresh();
+});
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

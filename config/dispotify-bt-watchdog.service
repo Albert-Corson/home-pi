@@ -1,0 +1,7 @@
+[Unit]
+Description=Dispotify: reset the Bluetooth chip if it stops responding
+After=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dispotify-bt-watchdog

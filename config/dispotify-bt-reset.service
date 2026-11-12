@@ -1,0 +1,6 @@
+[Unit]
+Description=Dispotify: reset the Bluetooth chip and reconnect the projector (status page button)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dispotify-bt-watchdog --force
