@@ -26,7 +26,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 
 | Service | What it does | Units | Port / name | Code (repo → Pi) | Runs as | RAM |
 |---|---|---|---|---|---|---|
-| **Pi-hole** | DNS ad-blocking + DHCP for the whole house, upstream Cloudflare | `pihole-FTL` | 53, 67, 80, 443 (admin) | not ours (`/opt/pihole`, `/etc/pihole`) — v6 core 6.3 / FTL 6.4.1 | pihole | ~30 MB |
+| **Pi-hole** | DNS ad-blocking + DHCP for the whole house, upstream Cloudflare | `pihole-FTL` | 53, 67, **8084** + 443 (admin: `pihole.local:8084/admin`) | not ours (`/opt/pihole`, `/etc/pihole`) — v6 core 6.3 / FTL 6.4.1 | pihole | ~30 MB |
 | **Raspotify** | Spotify Connect receiver "Raspotify" (librespot, 320 kbps) | `raspotify` | Spotify Connect (dynamic TCP port) | not ours, config `/etc/raspotify/conf` (`LIBRESPOT_DEVICE="multi_output"`) | raspotify | ~4 MB |
 | **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel | `dispotify` | — | `services/dispotify/` → `~/dispotify.instance` (separate checkout, own venv and `.env`) | acorson | ≤128 MB |
 | **Bluetooth receiver** | Pi is an A2DP sink "Dispotify"; projector audio → USB speakers | `bluetooth`, `bluealsa`, `bluealsa-aplay` (+ drop-in) | BT | `services/bluetooth/` (`setup.sh`, `alsa-projector.conf`) | root / bluealsa | small |
@@ -35,20 +35,22 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **btstatus** | Status page of the BT receiver + "reset Bluetooth" button | `btstatus`, `btstatus-mdns`, `dispotify-bt-reset` (oneshot, = watchdog `--force`) | **8081**, `bluetooth.local` | `services/bluetooth/status/` → `/opt/btstatus`, installer `status/install.sh` | root | ≤40 MB |
 | **wizlight** | WiZ bulb control: web app, auto-on at dusk, dims when the projector connects | `wizlight`, `wizlight-mdns` | **8080**, `light.local` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac`, `robovac-mdns` | **8082**, `vacuum.local` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
-| **dashboard** | Home page: links to the web apps, Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard`, `dashboard-mdns` | **8083**, `dashboard.local` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
+| **dashboard** | Home page: links to the web apps, Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard`, `dashboard-mdns` | **80**, `home.local` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by every `*-mdns` unit), `ssh`, `NetworkManager`,
 `cron`, `ModemManager`, `cloud-init`. `/etc/systemd/system/pulseaudio.service` exists but is **disabled**
 (leftover; BlueALSA is used instead — don't enable it, it would fight over the audio card).
 
-Port allocation: 80/443 are Pi-hole's (the user decided not to move them). Web apps go on 808x:
-8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard. **Next free: 8084.**
+Port allocation: 80 is the home dashboard (`home.local`, the entry point to everything). Pi-hole's web
+server was moved off 80 on 2026-11-12: admin on 8084, HTTPS still on 443 (`webserver.port` in
+`/etc/pihole/pihole.toml`). Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8084 Pi-hole.
+**Next free: 8083.**
 
 ## Per-service notes
 
 ### Pi-hole (DNS/DHCP for the house)
 - Local DNS records live in `dns.hosts` (read: `sudo pihole-FTL --config dns.hosts`). Currently:
-  `mabbox.bytel.fr`, `light.local`, `bluetooth.local`, `vacuum.local`, `dashboard.local` → 192.168.1.200.
+  `mabbox.bytel.fr`, `light.local`, `bluetooth.local`, `vacuum.local`, `home.local` → 192.168.1.200.
   Installers add their entry by rewriting the whole list — keep the others when you add one.
 - **Restarting or rebooting the Pi cuts DNS (and DHCP renewals) for the whole house** for about a minute.
   Avoid reboots without warning the user; prefer restarting individual units.
@@ -140,7 +142,7 @@ Follow the wizlight/robovac pattern:
 - Install to `/opt/<name>`, config in `/etc/<name>.json`, state via `StateDirectory=` (`/var/lib/<name>`).
 - Dedicated system user, hardening (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`), `MemoryMax=`.
 - Standard library only when possible (no venv); otherwise a venv in `/opt/<name>/venv`.
-- Web UI on the next free 808x port, `<name>.local` published by a `<name>-mdns` unit + Pi-hole `dns.hosts` entry.
+- Web UI on the next free 808x port (port 80 is the dashboard), `<name>.local` published by a `<name>-mdns` unit + Pi-hole `dns.hosts` entry.
 - Log changes to `/etc` in `docs/pi-changes.md` and add the service to this file.
 - Add its units (and its URL) to `GROUPS` in `services/dashboard/dashboard.py`, then rerun the dashboard's `install.sh`.
 

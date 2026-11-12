@@ -25,7 +25,7 @@ import urllib.parse
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(os.environ.get("DASHBOARD_PORT", "8083"))
+PORT = int(os.environ.get("DASHBOARD_PORT", "80"))
 STATIC_DIR = os.path.dirname(os.path.abspath(__file__))
 USER = "dashboard"
 
@@ -41,7 +41,7 @@ R = "restart"
 # Units: (unit, allowed verb or None, warning shown before restarting, journalctl args or None)
 GROUPS = [
     {
-        "id": "pihole", "name": "Pi-hole", "url": "http://pihole.local/admin/",
+        "id": "pihole", "name": "Pi-hole", "url": "http://pihole.local:8084/admin/",
         "about": "DNS and DHCP for the whole house",
         "units": [
             ("pihole-FTL.service", R, "DNS stops for the whole house for a few seconds.", None),

@@ -2,7 +2,7 @@
 
 Controls the WiZ bulb from the Pi, with no WiZ account or cloud (local UDP API on port 38899). The Wiz app on the phone keeps working alongside it.
 
-- **Web app:** `http://light.local:8080` (port 80 belongs to Pi-hole). The name is announced over Bonjour/mDNS by `wizlight-mdns.service` (iPhones and Macs only look up `.local` names that way) and is also a Pi-hole local DNS record for other devices. Both point to the Pi's current address at install time; rerun `install.sh` if the Pi's address changes. On/off, brightness, white temperature, colour, and the status of the automatic turn-on.
+- **Web app:** `http://light.local:8080` (port 80 belongs to the home dashboard, http://home.local). The name is announced over Bonjour/mDNS by `wizlight-mdns.service` (iPhones and Macs only look up `.local` names that way) and is also a Pi-hole local DNS record for other devices. Both point to the Pi's current address at install time; rerun `install.sh` if the Pi's address changes. On/off, brightness, white temperature, colour, and the status of the automatic turn-on.
 - **Automatic turn-on:** when the apartment gets dark, the light turns on in warm white (2700 K) at 100%. It turns on once each time it gets dark, so turning it off by hand sticks. It never turns the light off, and it leaves the light alone if it is already on or the projector is connected.
 - **Projector:** when the XGIMI projector connects over Bluetooth and the light is on, it is set to warm white at 10%. A reconnect within 2 minutes of a disconnect (e.g. the Bluetooth watchdog resetting the chip) is ignored.
 - **Bulb lookup by MAC:** the bulb is found by broadcast and its address is looked up again whenever it stops answering, so a new DHCP address doesn't matter.

@@ -7,6 +7,18 @@ Both snapshots are on the Pi in `/var/tmp/pi-snapshot/{before,after}` (full copy
 Every file on `/` modified after the baseline was also swept (`find -newer`) to make
 sure nothing is missing below.
 
+## 2026-11-12 — Dashboard moved to http://home.local (port 80), Pi-hole admin to 8084
+
+- Pi-hole: `webserver.port` changed from `80o,443os,[::]:80o,[::]:443os` to `8084o,443os,[::]:8084o,[::]:443os`
+  (applied live by FTL, no restart, no DNS interruption). Admin now on http://pihole.local:8084/admin.
+  Blocking mode is `NULL`, so nothing relied on Pi-hole answering on port 80. Previous config saved as
+  `/var/tmp/pihole.toml.bak-20261112-port`.
+- Dashboard: port 80 (`AmbientCapabilities=CAP_NET_BIND_SERVICE`), mDNS and Pi-hole name `home.local`;
+  the `dashboard.local` Pi-hole entry was removed.
+
+Revert: `sudo pihole-FTL --config webserver.port "80o,443os,[::]:80o,[::]:443os"` after setting the
+dashboard back to another port (`DASHBOARD_PORT` in `/etc/systemd/system/dashboard.service`).
+
 ## 2026-11-12 — Home dashboard
 
 New service `services/dashboard/` (http://dashboard.local:8083), installed by its `install.sh`:

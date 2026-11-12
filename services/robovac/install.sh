@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install the Roborock vacuum web control on the Raspberry Pi.
 # Run on the Pi from this directory: ./install.sh
-# The page is then on http://vacuum.local:8082 (port 80 is Pi-hole's).
+# The page is then on http://vacuum.local:8082 (port 80 is the home dashboard's).
 # First visit asks for the Roborock account e-mail and the code it receives.
 
 set -e

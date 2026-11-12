@@ -1,5 +1,5 @@
 [Unit]
-Description=Announce dashboard.local on the network (Bonjour/mDNS) for the home dashboard
+Description=Announce home.local on the network (Bonjour/mDNS) for the home dashboard
 Wants=network-online.target
 After=network-online.target avahi-daemon.service
 Requires=avahi-daemon.service
@@ -7,7 +7,7 @@ Requires=avahi-daemon.service
 [Service]
 # iPhones and Macs resolve .local names with mDNS, never with Pi-hole.
 # -R: no reverse record, the Pi's address already maps back to its own hostname.
-ExecStart=/bin/sh -c 'exec avahi-publish -a -R dashboard.local "$(hostname -I | cut -d" " -f1)"'
+ExecStart=/bin/sh -c 'exec avahi-publish -a -R home.local "$(hostname -I | cut -d" " -f1)"'
 Restart=always
 RestartSec=10
 # Not DynamicUser: it can't connect to the system D-Bus, which avahi-publish needs

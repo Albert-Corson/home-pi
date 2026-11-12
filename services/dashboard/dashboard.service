@@ -1,5 +1,5 @@
 [Unit]
-Description=Home dashboard: links, Pi health, service status and restarts (http://dashboard.local:8083)
+Description=Home dashboard: links, Pi health, service status and restarts (http://home.local)
 Wants=network-online.target
 After=network-online.target
 
@@ -13,7 +13,10 @@ RestartSec=5
 User=dashboard
 Group=dashboard
 SupplementaryGroups=systemd-journal video
-Environment=PYTHONUNBUFFERED=1 DASHBOARD_PORT=8083
+Environment=PYTHONUNBUFFERED=1 DASHBOARD_PORT=80
+# Port 80 without root (Pi-hole's admin moved to 8084)
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 MemoryMax=40M
 Nice=5
 ProtectSystem=strict

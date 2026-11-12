@@ -1,8 +1,8 @@
 # Home dashboard
 
-One page for the whole Pi: **http://dashboard.local:8083**
+One page for the whole Pi: **http://home.local**
 
-- **Links** to the web apps: Pi-hole admin, Bluetooth status, WiZ light, vacuum.
+- **Links** to the web apps: Pi-hole admin (`pihole.local:8084/admin`), Bluetooth status, WiZ light, vacuum.
 - **Pi health**: CPU, load, memory, swap (zram), temperature and throttling (`vcgencmd`), storage, Wi-Fi signal,
   with a 30-minute history.
 - **Services**, grouped by app: state, uptime, CPU, RAM / `MemoryMax`, swapped memory, automatic restarts,
@@ -43,6 +43,8 @@ cd ~/dashboard && ./install.sh
 - Code: `/opt/dashboard`. No configuration or state files.
 - Logs: `journalctl -u dashboard -f`
 - Standard library only; about 20 MB of RAM (`MemoryMax=40M`).
+- Port 80 as a non-root user via `AmbientCapabilities=CAP_NET_BIND_SERVICE`. Pi-hole's web server was moved off
+  port 80 to make room (admin on 8084, HTTPS still on 443).
 - Groups `systemd-journal` (read the logs) and `video` (`vcgencmd`).
 - Listens on IPv4 only. No password: anyone on the home network can restart the listed services.
 - The journal on this Pi is kept in memory with a small size cap, so logs only go back about a day.

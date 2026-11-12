@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install the WiZ light service on the Raspberry Pi.
 # Run on the Pi from this directory: ./install.sh
-# The web app is then on http://<pi>:8080 (port 80 is Pi-hole's).
+# The web app is then on http://<pi>:8080 (port 80 is the home dashboard's).
 
 set -e
 cd "$(dirname "$0")"
