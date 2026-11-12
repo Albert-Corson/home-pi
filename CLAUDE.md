@@ -8,6 +8,17 @@ Dispotify streams audio from Raspotify (Spotify Connect) to Discord voice channe
 
 **Audio Pipeline**: Spotify App → Raspotify → ALSA Loopback → ALSACapture → ALSASource (buffered) → Discord Opus Encoder → Discord Voice Channel
 
+## Other services on the same Pi — read first
+
+Dispotify is one of several services on the Pi (`ssh pihole.local`): Pi-hole (house DNS/DHCP), Raspotify,
+a Bluetooth audio receiver for the projector (+ watchdog, chime, status page `btstatus/`), WiZ light control
+(`wizlight/`) and Roborock vacuum control (`robovac/`). They share the audio card, the Wi-Fi/Bluetooth chip,
+DNS and ~416 MB of RAM.
+
+**Before any work on the Pi, read [PI_SERVICES.md](PI_SERVICES.md)** (inventory, ports, shared resources,
+conventions for new services, known issues). [PI_CHANGES.md](PI_CHANGES.md) logs every system change made
+for the Bluetooth receiver and how to revert it. When you deploy or change something on the Pi, update both.
+
 ## Development Commands
 
 ### Setup and Installation
