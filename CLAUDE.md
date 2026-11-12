@@ -14,6 +14,7 @@ services/
   bluetooth/   Bluetooth receiver for the projector: setup, watchdog, chime, status/ page (bluetooth.local:8081)
   wizlight/    WiZ light control (light.local:8080)
   robovac/     Roborock vacuum web control (vacuum.local:8082)
+  dashboard/   Home dashboard: links, Pi health, service status, logs and restarts (dashboard.local:8083)
 system/        Shared Pi configuration owned by no single service (/etc/asound.conf, ALSA loopback setup)
 docs/
   pi-services.md   Inventory of the Pi: services, ports, shared resources, conventions, known issues

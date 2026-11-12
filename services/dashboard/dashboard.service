@@ -1,0 +1,24 @@
+[Unit]
+Description=Home dashboard: links, Pi health, service status and restarts (http://dashboard.local:8083)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/dashboard/dashboard.py
+Restart=always
+RestartSec=5
+# System user created by install.sh. Restarts are allowed by the polkit rule
+# /etc/polkit-1/rules.d/50-dashboard.rules (listed units only).
+# systemd-journal: read service logs. video: vcgencmd (throttling state).
+User=dashboard
+Group=dashboard
+SupplementaryGroups=systemd-journal video
+Environment=PYTHONUNBUFFERED=1 DASHBOARD_PORT=8083
+MemoryMax=40M
+Nice=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

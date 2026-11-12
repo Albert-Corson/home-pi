@@ -17,7 +17,7 @@ This file is the map of the whole machine.
 | Access | `ssh pihole.local` (user `acorson`, key auth works, `sudo` without password) |
 | Router | Bouygues B-box, admin at `mabbox.bytel.fr` (192.168.1.254), hands out `.lan` names. Pi-hole is the house DHCP **and** DNS server |
 | Audio | USB DAC "AB13X USB Audio" (ALSA card `Audio`, only takes 48 kHz S16_LE) on the single USB port; `snd-aloop` loopback (card `Loopback`) for the Discord bot |
-| Journal | Volatile (no `/var/log/journal`): logs are lost on reboot |
+| Journal | Volatile (no `/var/log/journal`), ~7 MB in RAM: logs are lost on reboot and only go back about a day |
 
 Memory is the tightest resource: ~280 MB used of 416 with everything running. Check `free -m`
 before adding anything, and set `MemoryMax=` on every new unit.
@@ -35,19 +35,20 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **btstatus** | Status page of the BT receiver + "reset Bluetooth" button | `btstatus`, `btstatus-mdns`, `dispotify-bt-reset` (oneshot, = watchdog `--force`) | **8081**, `bluetooth.local` | `services/bluetooth/status/` → `/opt/btstatus`, installer `status/install.sh` | root | ≤40 MB |
 | **wizlight** | WiZ bulb control: web app, auto-on at dusk, dims when the projector connects | `wizlight`, `wizlight-mdns` | **8080**, `light.local` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac`, `robovac-mdns` | **8082**, `vacuum.local` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
+| **dashboard** | Home page: links to the web apps, Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard`, `dashboard-mdns` | **8083**, `dashboard.local` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by every `*-mdns` unit), `ssh`, `NetworkManager`,
 `cron`, `ModemManager`, `cloud-init`. `/etc/systemd/system/pulseaudio.service` exists but is **disabled**
 (leftover; BlueALSA is used instead — don't enable it, it would fight over the audio card).
 
 Port allocation: 80/443 are Pi-hole's (the user decided not to move them). Web apps go on 808x:
-8080 wizlight, 8081 btstatus, 8082 robovac. **Next free: 8083.**
+8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard. **Next free: 8084.**
 
 ## Per-service notes
 
 ### Pi-hole (DNS/DHCP for the house)
 - Local DNS records live in `dns.hosts` (read: `sudo pihole-FTL --config dns.hosts`). Currently:
-  `mabbox.bytel.fr`, `light.local`, `bluetooth.local`, `vacuum.local` → 192.168.1.200.
+  `mabbox.bytel.fr`, `light.local`, `bluetooth.local`, `vacuum.local`, `dashboard.local` → 192.168.1.200.
   Installers add their entry by rewriting the whole list — keep the others when you add one.
 - **Restarting or rebooting the Pi cuts DNS (and DHCP renewals) for the whole house** for about a minute.
   Avoid reboots without warning the user; prefer restarting individual units.
@@ -110,6 +111,15 @@ User docs in `services/wizlight/README.md`. Cross-service points:
 - Not done: remote-control pad (manual mode accepted, movement unconfirmed); creating schedules (page only
   toggles existing ones); optional water-distance slider (`water_box_mode` 207, `distance_off` 60).
 
+### dashboard
+User docs in `services/dashboard/README.md`.
+- Runs unprivileged; restarts are authorised by a polkit rule generated from `GROUPS` in `dashboard.py`
+  (`dashboard.py --polkit-rules`). Only the units listed there can be restarted, plus starting
+  `dispotify-bt-reset.service`. `bluetooth`/`bluealsa*` and `ssh` are deliberately not restartable.
+- Memory per service is the sum of its processes' RSS (+ swapped memory): systemd memory accounting
+  (`MemoryCurrent`) is off on this Pi.
+- Services and processes are sampled only while the page is open; Pi health every 10 s (30 min history).
+
 ## Shared resources and cross-service rules
 
 | Resource | Shared by | Rule |
@@ -132,6 +142,7 @@ Follow the wizlight/robovac pattern:
 - Standard library only when possible (no venv); otherwise a venv in `/opt/<name>/venv`.
 - Web UI on the next free 808x port, `<name>.local` published by a `<name>-mdns` unit + Pi-hole `dns.hosts` entry.
 - Log changes to `/etc` in `docs/pi-changes.md` and add the service to this file.
+- Add its units (and its URL) to `GROUPS` in `services/dashboard/dashboard.py`, then rerun the dashboard's `install.sh`.
 
 ## Working on the Pi safely
 - `pkill -f <pattern>` over SSH kills your own SSH session (the pattern is in its command line). Use `systemctl` or `pgrep` + exact PID.
@@ -139,7 +150,8 @@ Follow the wizlight/robovac pattern:
 - Snapshot what you change (as done in `/var/tmp/pi-snapshot`) and record it in `docs/pi-changes.md`.
 
 ## Security state (known, not fixed)
-- No web app has a password: anyone on the home Wi-Fi can use them (btstatus can reset Bluetooth, runs as root).
+- No web app has a password: anyone on the home Wi-Fi can use them (btstatus can reset Bluetooth, runs as root;
+  the dashboard can restart the services listed in its polkit rule, including Pi-hole).
 - SSH: `PasswordAuthentication yes`, `PermitRootLogin without-password`. Recommended (not done): password login off, root login `no`.
 - Every service listens on IPv6 too and the Pi has a public IPv6; there is no firewall on the Pi (no ufw/nftables).
   Only the B-box IPv6 firewall protects them, and it hasn't been checked.

@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+<title>Home dashboard</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1b1e24;
+    --muted: #6b7280;
+    --line: #e4e7ec;
+    --soft: #eef0f3;
+    --accent: #2f6fde;
+    --ok: #1f9d55;
+    --warn: #c98a00;
+    --bad: #d0412f;
+    --off: #9aa1ac;
+    --spark: #2f6fde;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121418;
+      --card: #1b1e24;
+      --text: #e9ebef;
+      --muted: #9aa1ac;
+      --line: #2b2f37;
+      --soft: #242830;
+      --accent: #6b9cf0;
+      --ok: #45c47c;
+      --warn: #e2b23c;
+      --bad: #f06b58;
+      --off: #6b7280;
+      --spark: #6b9cf0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 28px 0 10px; font-weight: 600; }
+  h3 { font-size: 16px; margin: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .alerts { display: grid; gap: 8px; margin-bottom: 8px; }
+  .alert { border-radius: 12px; padding: 10px 14px; background: color-mix(in srgb, var(--bad) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--bad) 35%, var(--line)); }
+  .alert.warn { background: color-mix(in srgb, var(--warn) 12%, var(--card)); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); }
+
+  .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .link {
+    display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text);
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+  }
+  .link:hover { border-color: var(--accent); }
+  .link .arrow { margin-left: auto; color: var(--muted); }
+
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 720px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
+  .tile .label { font-size: 13px; color: var(--muted); }
+  .tile .value { font-size: 24px; font-weight: 600; margin: 2px 0; }
+  .tile .value small { font-size: 14px; font-weight: 500; color: var(--muted); }
+  .spark { display: block; width: 100%; height: 34px; margin-top: 6px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; background: var(--accent); }
+
+  .groups { display: grid; gap: 12px; }
+  @media (min-width: 860px) { .groups { grid-template-columns: 1fr 1fr; align-items: start; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .card-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .card-head .grow { flex: 1; min-width: 0; }
+  .unit { padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .unit:last-child { border-bottom: 0; }
+  .unit-row { display: flex; align-items: center; gap: 10px; }
+  .unit-row .grow { flex: 1; min-width: 0; }
+  .unit-name { font-weight: 500; overflow-wrap: anywhere; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--off); }
+  .dot.ok { background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--bad); }
+  .pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+  .pill.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  .pill.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+
+  button, .btn {
+    font: inherit; font-size: 13px; color: var(--text); background: var(--soft); border: 1px solid var(--line);
+    border-radius: 9px; padding: 6px 10px; cursor: pointer; text-decoration: none; white-space: nowrap;
+  }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .actions { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; }
+
+  pre.logs {
+    margin: 10px 0 2px; max-height: 260px; overflow: auto; background: var(--soft); border-radius: 10px;
+    padding: 10px; font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  td.r, th.r { text-align: right; }
+  tr:last-child td { border-bottom: 0; }
+  .seg { display: inline-flex; background: var(--soft); border-radius: 9px; padding: 2px; }
+  .seg button { border: 0; background: transparent; padding: 4px 10px; }
+  .seg button.on { background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none;
+    max-width: calc(100% - 32px);
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">Home</h1>
+    <span class="muted small num" id="subtitle">Loading…</span>
+  </header>
+
+  <div class="alerts" id="alerts"></div>
+
+  <div class="links" id="links"></div>
+
+  <h2>Raspberry Pi</h2>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Services</h2>
+  <div class="groups" id="groups"></div>
+
+  <div class="row-between">
+    <h2>Processes</h2>
+    <div class="seg" id="sort">
+      <button data-sort="cpu" class="on">CPU</button>
+      <button data-sort="rss">Memory</button>
+    </div>
+  </div>
+  <div class="card"><table id="procs"></table></div>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let state = null;
+let sortBy = "cpu";
+const openLogs = new Set();      // units whose logs are shown
+const logText = {};              // unit -> text
+const busy = new Set();          // units/actions with a job just started
+
+function bytes(n) {
+  if (n == null) return "—";
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (n >= 100 || i === 0 ? n.toFixed(0) : n.toFixed(1)) + " " + u[i];
+}
+function duration(s) {
+  if (s == null) return "—";
+  if (s < 60) return Math.round(s) + " s";
+  if (s < 3600) return Math.round(s / 60) + " min";
+  if (s < 86400) return (s / 3600).toFixed(s < 36000 ? 1 : 0) + " h";
+  return Math.floor(s / 86400) + " d " + Math.floor((s % 86400) / 3600) + " h";
+}
+const short = (unit) => unit.replace(/\.service$/, "");
+
+function spark(points, key, max) {
+  if (points.length < 2) return "";
+  const vals = points.map((p) => p[key]);
+  const top = max ?? Math.max(...vals, 1);
+  const lo = max != null ? 0 : Math.min(...vals) - 1;
+  const span = Math.max(top - lo, 1);
+  const n = vals.length - 1;
+  const pts = vals.map((v, i) => `${(i / n * 100).toFixed(2)},${(30 - (v - lo) / span * 28 - 1).toFixed(2)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+    <polyline points="0,30 ${pts} 100,30" fill="var(--spark)" fill-opacity=".12" stroke="none"/>
+    <polyline points="${pts}" fill="none" stroke="var(--spark)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function unitStatus(u) {
+  if (busy.has(u.id)) return ["warn", "restarting…"];
+  if (u.active === "active") {
+    if (u.id.endsWith(".timer")) return ["ok", u.last_trigger != null ? `waiting · last run ${duration(u.last_trigger)} ago` : "waiting"];
+    return ["ok", u.sub === "running" ? "running" : u.sub];
+  }
+  if (u.active === "failed") return ["bad", `failed (${u.result})`];
+  if (u.active === "activating" || u.active === "deactivating" || u.active === "reloading") return ["warn", u.active];
+  return ["off", u.active || "unknown"];
+}
+
+function renderLinks() {
+  $("links").innerHTML = state.groups.filter((g) => g.url).map((g) => {
+    const bad = g.units.some((u) => u.active === "failed");
+    return `<a class="link" href="${esc(g.url)}" target="_blank" rel="noopener">
+      <span class="dot ${bad ? "bad" : "ok"}"></span>
+      <span><strong>${esc(g.name)}</strong><br><span class="muted small">${esc(new URL(g.url).host)}</span></span>
+      <span class="arrow">↗</span></a>`;
+  }).join("");
+}
+
+function renderAlerts() {
+  const h = state.host;
+  const alerts = [];
+  for (const g of state.groups) for (const u of g.units)
+    if (u.active === "failed") alerts.push(["bad", `<strong>${esc(short(u.id))}</strong> has failed (${esc(u.result)}).`]);
+  if (h.throttled?.now?.length) alerts.push(["bad", `Pi is ${esc(h.throttled.now.join(", "))} right now.`]);
+  if (h.mem_available && h.mem_available < 50 * 1024 * 1024) alerts.push(["warn", `Low memory: ${bytes(h.mem_available)} available.`]);
+  if (h.temp >= 75) alerts.push(["warn", `CPU is hot: ${h.temp} °C.`]);
+  $("alerts").innerHTML = alerts.map(([k, t]) => `<div class="alert ${k === "warn" ? "warn" : ""}">${t}</div>`).join("");
+}
+
+function renderTiles() {
+  const h = state.host, hist = state.history;
+  const memUsed = h.mem_total - h.mem_available;
+  const swapUsed = h.swap_total - h.swap_free;
+  const diskUsed = h.disk_total - h.disk_free;
+  const thr = h.throttled;
+  const thrText = !thr ? "" : thr.now.length ? `<span style="color:var(--bad)">${esc(thr.now.join(", "))}</span>`
+    : thr.since_boot.length ? `Since boot: ${esc(thr.since_boot.join(", "))}` : "No throttling";
+  const wifi = h.wifi;
+  $("tiles").innerHTML = `
+    <div class="tile"><div class="label">CPU</div>
+      <div class="value num">${h.cpu.toFixed(0)}<small> %</small></div>
+      <div class="muted small num">Load ${h.load.join(" · ")} (${h.cores} cores)</div>${spark(hist, "cpu", 100)}</div>
+    <div class="tile"><div class="label">Memory</div>
+      <div class="value num">${bytes(memUsed)}<small> / ${bytes(h.mem_total)}</small></div>
+      <div class="muted small num">${bytes(h.mem_available)} available</div>${spark(hist, "mem", 100)}</div>
+    <div class="tile"><div class="label">Temperature</div>
+      <div class="value num">${h.temp.toFixed(0)}<small> °C</small></div>
+      <div class="muted small">${thrText}</div>${spark(hist, "temp")}</div>
+    <div class="tile"><div class="label">Swap (zram)</div>
+      <div class="value num">${bytes(swapUsed)}<small> / ${bytes(h.swap_total)}</small></div>
+      <div class="bar"><div style="width:${h.swap_total ? swapUsed / h.swap_total * 100 : 0}%"></div></div></div>
+    <div class="tile"><div class="label">Storage</div>
+      <div class="value num">${bytes(h.disk_free)}<small> free</small></div>
+      <div class="bar"><div style="width:${diskUsed / h.disk_total * 100}%"></div></div></div>
+    <div class="tile"><div class="label">Wi-Fi</div>
+      <div class="value num">${wifi ? wifi.level.toFixed(0) : "—"}<small> dBm</small></div>
+      <div class="muted small num">${wifi ? `Link quality ${wifi.quality.toFixed(0)}/70` : "Not connected"}</div></div>`;
+}
+
+function renderGroups() {
+  $("groups").innerHTML = state.groups.map((g) => {
+    const bad = g.units.filter((u) => u.active === "failed").length;
+    const pill = bad ? `<span class="pill bad">${bad} failed</span>` : `<span class="pill ok">OK</span>`;
+    const units = g.units.map((u) => {
+      const [kind, label] = unitStatus(u);
+      const meta = [label];
+      if (u.active === "active" && !u.id.endsWith(".timer")) {
+        if (u.since != null) meta.push(`up ${duration(u.since)}`);
+        if (u.cpu != null) meta.push(`${u.cpu.toFixed(1)}% CPU`);
+        if (u.rss != null) meta.push(bytes(u.rss) + (u.mem_max ? ` / ${bytes(u.mem_max)}` : "") + " RAM");
+        if (u.swap > 1024 * 1024) meta.push(bytes(u.swap) + " swapped");
+      }
+      if (u.restarts) meta.push(`${u.restarts} auto-restart${u.restarts > 1 ? "s" : ""}`);
+      const logs = openLogs.has(u.id) ? `<pre class="logs" id="log-${esc(u.id)}">${esc(logText[u.id] ?? "Loading…")}</pre>` : "";
+      return `<div class="unit"><div class="unit-row">
+          <span class="dot ${kind}" title="${esc(u.active)}"></span>
+          <div class="grow"><div class="unit-name">${esc(short(u.id))}</div>
+            <div class="muted small num">${esc(meta.join(" · "))}</div></div>
+          <button data-logs="${esc(u.id)}">${openLogs.has(u.id) ? "Hide logs" : "Logs"}</button>
+          ${u.restartable ? `<button data-restart="${esc(u.id)}" ${busy.has(u.id) ? "disabled" : ""}>Restart</button>` : ""}
+        </div>${logs}</div>`;
+    }).join("");
+    const actions = g.actions.length ? `<div class="actions">${g.actions.map((a) =>
+      `<button data-action="${esc(a.id)}" ${busy.has(a.id) ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div>` : "";
+    const open = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">Open ↗</a>` : "";
+    return `<section class="card"><div class="card-head">
+        <div class="grow"><h3>${esc(g.name)}</h3><div class="muted small">${esc(g.about)}</div></div>${pill}${open}
+      </div>${units}${actions}</section>`;
+  }).join("");
+  // keep the log boxes scrolled to the newest lines
+  for (const id of openLogs) { const el = $("log-" + id); if (el) el.scrollTop = el.scrollHeight; }
+}
+
+function renderProcs() {
+  const procs = [...state.processes].sort((a, b) => sortBy === "cpu" ? (b.cpu ?? 0) - (a.cpu ?? 0) || b.rss - a.rss : b.rss - a.rss).slice(0, 8);
+  $("procs").innerHTML = `<tr><th>Process</th><th>Service</th><th class="r">CPU</th><th class="r">Memory</th></tr>` +
+    procs.map((p) => `<tr><td>${esc(p.name)} <span class="muted small num">${p.pid}</span></td>
+      <td class="muted small">${esc(p.unit ? short(p.unit) : "—")}</td>
+      <td class="r num">${p.cpu == null ? "—" : p.cpu.toFixed(1) + " %"}</td><td class="r num">${bytes(p.rss)}${p.swap > 1024 * 1024 ? `<br><span class="muted small">+${bytes(p.swap)} swap</span>` : ""}</td></tr>`).join("");
+}
+
+function render() {
+  if (!state) return;
+  const h = state.host;
+  $("title").textContent = h.hostname;
+  document.title = `${h.hostname} · Home dashboard`;
+  $("subtitle").textContent = `Up ${duration(h.uptime)} · updated ${new Date(state.now * 1000).toLocaleTimeString()}`;
+  renderAlerts(); renderLinks(); renderTiles(); renderGroups(); renderProcs();
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    state = await r.json();
+    render();
+    for (const id of openLogs) loadLogs(id);
+  } catch (e) {
+    $("subtitle").textContent = "Can't reach the Pi — retrying…";
+  }
+}
+
+async function loadLogs(unit) {
+  try {
+    const r = await fetch("/api/logs?unit=" + encodeURIComponent(unit), { cache: "no-store" });
+    const data = await r.json();
+    const text = data.text || data.error || "";
+    logText[unit] = !text.trim() || text.trim() === "-- No entries --"
+      ? "No log lines. The journal is kept in memory and only goes back about a day, and this service has been quiet."
+      : text;
+  } catch { logText[unit] = "Couldn't load the logs."; }
+  const el = $("log-" + unit);
+  if (el) { el.textContent = logText[unit]; el.scrollTop = el.scrollHeight; }
+}
+
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 3500);
+}
+
+async function post(path, body, key, label) {
+  busy.add(key); render();
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || r.status);
+    toast(label);
+  } catch (e) {
+    toast("Failed: " + e.message);
+  }
+  setTimeout(() => { busy.delete(key); refresh(); }, 3000);
+  setTimeout(refresh, 1000);
+}
+
+function findUnit(id) { for (const g of state.groups) for (const u of g.units) if (u.id === id) return u; }
+function findAction(id) { for (const g of state.groups) for (const a of g.actions) if (a.id === id) return a; }
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.logs) {
+    const id = b.dataset.logs;
+    if (openLogs.has(id)) openLogs.delete(id); else { openLogs.add(id); loadLogs(id); }
+    render();
+  } else if (b.dataset.restart) {
+    const u = findUnit(b.dataset.restart);
+    if (confirm(`Restart ${short(u.id)}?` + (u.warning ? `\n\n${u.warning}` : ""))) post("/api/restart", { unit: u.id }, u.id, `Restarting ${short(u.id)}…`);
+  } else if (b.dataset.action) {
+    const a = findAction(b.dataset.action);
+    if (confirm(`${a.label}?` + (a.warning ? `\n\n${a.warning}` : ""))) post("/api/action", { id: a.id }, a.id, `${a.label}…`);
+  } else if (b.dataset.sort) {
+    sortBy = b.dataset.sort;
+    document.querySelectorAll("#sort button").forEach((x) => x.classList.toggle("on", x === b));
+    renderProcs();
+  }
+});
+
+refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

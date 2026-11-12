@@ -7,6 +7,21 @@ Both snapshots are on the Pi in `/var/tmp/pi-snapshot/{before,after}` (full copy
 Every file on `/` modified after the baseline was also swept (`find -newer`) to make
 sure nothing is missing below.
 
+## 2026-11-12 — Home dashboard
+
+New service `services/dashboard/` (http://dashboard.local:8083), installed by its `install.sh`:
+system user `dashboard` (groups `systemd-journal`, `video`), `/opt/dashboard/`,
+`/etc/systemd/system/dashboard{,-mdns}.service` (enabled), polkit rule
+`/etc/polkit-1/rules.d/50-dashboard.rules`, Pi-hole `dns.hosts` entry `192.168.1.200 dashboard.local`,
+install copy in `~/dashboard`. Revert:
+
+```bash
+sudo systemctl disable --now dashboard dashboard-mdns
+sudo rm -r /opt/dashboard /etc/systemd/system/dashboard{,-mdns}.service /etc/polkit-1/rules.d/50-dashboard.rules
+sudo userdel dashboard && sudo systemctl daemon-reload && rm -r ~/dashboard
+# then remove "192.168.1.200 dashboard.local" from: sudo pihole-FTL --config dns.hosts
+```
+
 ## 2026-11-12 — Discord bot boot fix
 
 `/etc/systemd/system/dispotify.service` replaced by `services/dispotify/dispotify.service` (waits for DNS, no restart

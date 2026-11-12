@@ -9,6 +9,7 @@ The repo started as Dispotify, the Discord bot, and now holds everything deploye
 | Bluetooth receiver | The Pi is a Bluetooth speaker for the projector, with a watchdog, a connect chime and a status page | http://bluetooth.local:8081 | [services/bluetooth](services/bluetooth/README.md) |
 | WiZ light | Light control, auto-on at dusk, dims when the projector connects | http://light.local:8080 | [services/wizlight](services/wizlight/README.md) |
 | Roborock vacuum | Vacuum status, map and commands | http://vacuum.local:8082 | [services/robovac](services/robovac/) |
+| Dashboard | Links to all of the above, Pi health, every service's state and logs, restart buttons | http://dashboard.local:8083 | [services/dashboard](services/dashboard/README.md) |
 
 Also on the Pi (third-party, not in this repo): Pi-hole (DNS/DHCP for the house, admin on port 80) and Raspotify.
 
