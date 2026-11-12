@@ -1,0 +1,26 @@
+[Unit]
+Description=Roborock vacuum web control (http://vacuum.local:8082)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/opt/robovac/venv/bin/python /opt/robovac/robovac.py
+Restart=always
+RestartSec=5
+# System user created by install.sh. The Roborock session and device cache
+# live in /var/lib/robovac (StateDirectory).
+User=robovac
+Group=robovac
+StateDirectory=robovac
+StateDirectoryMode=0700
+Environment=PYTHONUNBUFFERED=1 ROBOVAC_PORT=8082 ROBOVAC_STATE_DIR=/var/lib/robovac
+# Map parsing (numpy + Pillow) is the peak; ~70 MB in practice
+MemoryMax=160M
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

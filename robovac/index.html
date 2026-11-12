@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Aspirateur</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%233b82f6'/><circle cx='50' cy='50' r='16' fill='white'/></svg>">
+<style>
+:root {
+  --bg: #f4f5f7; --card: #ffffff; --text: #16181d; --muted: #6b7280; --line: #e5e7eb;
+  --accent: #2563eb; --accent-soft: #dbe7ff; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+  --btn: #eef0f3; --btn-hover: #e2e5ea; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115; --card: #181b21; --text: #e8eaef; --muted: #9aa1ad; --line: #2a2e36;
+    --accent: #5b8cff; --accent-soft: #1d2a47; --ok: #34d399; --warn: #fbbf24; --bad: #f87171;
+    --btn: #232730; --btn-hover: #2c313c; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+body { padding-bottom: env(safe-area-inset-bottom); }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; }
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0 12px; }
+header h1 { font-size: 20px; margin: 0; font-weight: 650; }
+header .sub { color: var(--muted); font-size: 13px; }
+.grow { flex: 1; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  background: var(--btn); font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+nav { display: flex; gap: 4px; overflow-x: auto; margin: 0 -16px 14px; padding: 0 16px; scrollbar-width: none; }
+nav::-webkit-scrollbar { display: none; }
+nav button { flex: none; border: 0; background: transparent; color: var(--muted); padding: 8px 14px;
+  border-radius: 999px; font: inherit; font-weight: 550; cursor: pointer; }
+nav button.on { background: var(--accent); color: #fff; }
+.tab { display: none; } .tab.on { display: block; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; font-weight: 650;
+  display: flex; align-items: center; gap: 8px; }
+.card h2 .grow { flex: 1; }
+.span2 { grid-column: 1 / -1; }
+button.b { border: 0; background: var(--btn); color: var(--text); font: inherit; font-weight: 550; padding: 10px 14px;
+  border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; transition: background .12s, transform .05s; }
+button.b:hover { background: var(--btn-hover); }
+button.b:active { transform: scale(.97); }
+button.b.primary { background: var(--accent); color: #fff; }
+button.b.danger { color: var(--bad); }
+button.b.small { min-height: 32px; padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+button.b:disabled { opacity: .45; cursor: default; }
+button.b svg { width: 18px; height: 18px; flex: none; }
+.actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.actions .b { flex-direction: column; gap: 4px; min-height: 64px; font-size: 13px; }
+.actions .b svg { width: 22px; height: 22px; }
+.hero { display: flex; gap: 18px; align-items: center; margin-bottom: 14px; }
+.ring { --p: 0; width: 92px; height: 92px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: conic-gradient(var(--ring, var(--ok)) calc(var(--p) * 1%), var(--btn) 0); }
+.ring > div { width: 76px; height: 76px; border-radius: 50%; background: var(--card); display: grid; place-items: center; text-align: center; }
+.ring b { font-size: 22px; display: block; line-height: 1.1; } .ring small { color: var(--muted); font-size: 11px; }
+.state { font-size: 22px; font-weight: 650; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.alert { border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.alert.bad { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.alert.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.alert.info { background: var(--accent-soft); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13.5px;
+  padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.field { margin-bottom: 14px; } .field:last-child { margin-bottom: 0; }
+.field > label, .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.room { border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; user-select: none;
+  font-weight: 550; background: transparent; color: var(--text); font: inherit; text-align: left; }
+.room.on { border-color: var(--accent); background: var(--accent-soft); }
+.room small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.mapbox { position: relative; overflow: auto; border-radius: 10px; background: var(--btn); max-height: 75vh; touch-action: pan-x pan-y; }
+.mapbox.drawing { touch-action: none; }
+.mapinner { position: relative; width: 100%; margin: 0 auto; }
+.mapinner img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.mapinner svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.maptools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+.empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+.bar { height: 8px; border-radius: 99px; background: var(--btn); overflow: hidden; margin-top: 6px; }
+.bar > i { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
+.cons { display: grid; gap: 14px; }
+.cons .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.cons small { color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; color: var(--muted); font-weight: 550; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tablewrap { overflow-x: auto; }
+.switch { position: relative; width: 46px; height: 26px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; background: var(--btn-hover); border-radius: 99px; cursor: pointer; transition: .15s; }
+.switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(20px); }
+.setting { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.setting:last-child { border-bottom: 0; }
+.setting .t { flex: 1; } .setting .t small { display: block; color: var(--muted); font-size: 12.5px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=text], input[type=email], input[type=time], textarea, select {
+  font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+textarea { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 13px; min-height: 64px; }
+pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; font-size: 12px; max-height: 340px; margin: 8px 0 0; }
+.pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); gap: 8px; justify-content: center; margin: 10px 0; }
+.pad .b { min-height: 64px; touch-action: none; }
+.log { font-size: 13px; max-height: 260px; overflow: auto; }
+.log div { padding: 4px 0; border-bottom: 1px dashed var(--line); display: flex; gap: 10px; }
+.log time { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+.log .error { color: var(--bad); }
+.login { max-width: 420px; margin: 8vh auto; }
+.login p { color: var(--muted); }
+.login input { width: 100%; margin-bottom: 10px; }
+#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+  background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; transition: .2s; max-width: 90vw; z-index: 10; }
+#toast.show { opacity: 1; transform: translateX(-50%); }
+#toast.err { background: var(--bad); color: #fff; }
+.muted { color: var(--muted); } .hide { display: none !important; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+.stats b { font-size: 22px; display: block; font-variant-numeric: tabular-nums; }
+.stats small { color: var(--muted); font-size: 12px; }
+@media (max-width: 520px) { .stats b { font-size: 18px; } .hero { gap: 12px; } .ring { width: 80px; height: 80px; } .ring > div { width: 66px; height: 66px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- Login -->
+<section id="loginView" class="hide">
+  <div class="card login">
+    <h2>Connexion au compte Roborock</h2>
+    <p>Nécessaire une seule fois pour récupérer la clé de l'aspirateur. Ensuite, le Pi lui parle directement sur le réseau local.</p>
+    <div id="loginStep1">
+      <input id="email" type="email" placeholder="E-mail du compte Roborock" autocomplete="email">
+      <button class="b primary" style="width:100%" onclick="loginRequest()">Recevoir un code par e-mail</button>
+    </div>
+    <div id="loginStep2" class="hide">
+      <p>Un code a été envoyé à <b id="emailShown"></b>.</p>
+      <input id="code" type="text" inputmode="numeric" placeholder="Code reçu" autocomplete="one-time-code">
+      <div class="row">
+        <button class="b primary grow" onclick="loginCode()">Se connecter</button>
+        <button class="b" onclick="show('loginStep1');hide('loginStep2')">Changer d'e-mail</button>
+      </div>
+    </div>
+    <p id="loginError" class="hide" style="color:var(--bad)"></p>
+  </div>
+</section>
+
+<!-- App -->
+<section id="appView" class="hide">
+<header>
+  <div>
+    <h1 id="devName">Aspirateur</h1>
+    <div class="sub" id="devSub"></div>
+  </div>
+  <div class="grow"></div>
+  <span class="badge" id="connBadge"><i class="dot"></i><span>…</span></span>
+</header>
+
+<nav id="tabs">
+  <button data-tab="ctl" class="on">Contrôle</button>
+  <button data-tab="map">Carte & pièces</button>
+  <button data-tab="maint">Entretien</button>
+  <button data-tab="hist">Historique</button>
+  <button data-tab="set">Réglages</button>
+  <button data-tab="adv">Avancé</button>
+</nav>
+
+<div id="alerts"></div>
+
+<!-- Contrôle -->
+<div class="tab on" id="tab-ctl">
+<div class="grid">
+  <div class="card">
+    <div class="hero">
+      <div class="ring" id="batRing"><div><span><b id="bat">–</b><small id="batLbl">batterie</small></span></div></div>
+      <div>
+        <div class="state" id="stateLbl">–</div>
+        <div class="muted" id="stateSub"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="b primary" id="btnStart" onclick="act('start')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span>Nettoyer</span></button>
+      <button class="b" onclick="act('pause')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>Pause</button>
+      <button class="b" onclick="act('stop')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg>Stop</button>
+      <button class="b" onclick="act('dock')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Base</button>
+      <button class="b" onclick="act('spot')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg>Spot</button>
+      <button class="b" onclick="act('locate')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>Où es-tu ?</button>
+    </div>
+    <div class="row" style="margin-top:8px" id="dockActions"></div>
+  </div>
+
+  <div class="card">
+    <h2>Nettoyage en cours</h2>
+    <div class="stats">
+      <div><b id="cTime">–</b><small>durée</small></div>
+      <div><b id="cArea">–</b><small>surface</small></div>
+      <div><b id="cPct">–</b><small>progression</small></div>
+    </div>
+    <dl class="kv" style="margin-top:14px" id="ctlKv"></dl>
+  </div>
+
+  <div class="card">
+    <h2>Mode de nettoyage</h2>
+    <div class="field" id="fCleanMode"><label>Mode</label><div class="seg" id="segCleanMode"></div></div>
+    <div class="field"><label>Aspiration</label><div class="seg" id="segFan"></div></div>
+    <div class="field" id="fWater"><label>Débit d'eau (serpillière)</label><div class="seg" id="segWater"></div></div>
+    <div class="field" id="fMop"><label>Trajet de la serpillière</label><div class="seg" id="segMop"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Pièces <span class="grow"></span><button class="b small" onclick="selectAllRooms()">Tout</button></h2>
+    <div class="rooms" id="roomsCtl"></div>
+    <div class="row" style="margin-top:12px">
+      <span class="lbl" style="margin:0">Passages</span>
+      <div class="seg" id="segRepeat"></div>
+      <span class="grow"></span>
+      <button class="b primary" onclick="cleanRooms()">Nettoyer la sélection</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Routines Roborock <span class="grow"></span><button class="b small" onclick="loadRoutines()">Actualiser</button></h2>
+    <div id="routines" class="muted">Chargement…</div>
+  </div>
+
+  <div class="card">
+    <h2>Journal</h2>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+</div>
+
+<!-- Carte -->
+<div class="tab" id="tab-map">
+<div class="grid">
+  <div class="card span2">
+    <h2>Carte <span class="grow"></span><span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400" id="mapAge"></span>
+      <button class="b small" onclick="refreshMap()">Rafraîchir</button></h2>
+    <div class="maptools">
+      <div class="seg" id="segMapMode">
+        <button data-m="rooms" class="on">Pièces</button>
+        <button data-m="zone">Zones</button>
+        <button data-m="goto">Aller à</button>
+      </div>
+      <span class="grow"></span>
+      <button class="b small" onclick="zoom(-1)">−</button>
+      <button class="b small" onclick="zoom(1)">+</button>
+    </div>
+    <div class="mapbox" id="mapbox">
+      <div class="mapinner" id="mapinner">
+        <img id="mapImg" alt="" draggable="false">
+        <svg id="mapSvg"></svg>
+      </div>
+      <div class="empty" id="mapEmpty">Carte pas encore disponible.</div>
+    </div>
+    <div class="row" style="margin-top:12px" id="mapActions"></div>
+    <p class="muted" style="font-size:13px;margin:8px 0 0" id="mapHint"></p>
+  </div>
+  <div class="card" id="mapsCard">
+    <h2>Cartes enregistrées</h2>
+    <div class="seg" id="segMaps"></div>
+  </div>
+</div>
+</div>
+
+<!-- Entretien -->
+<div class="tab" id="tab-maint">
+<div class="grid">
+  <div class="card">
+    <h2>Consommables</h2>
+    <div class="cons" id="cons"><span class="muted">Chargement…</span></div>
+  </div>
+  <div class="card">
+    <h2>Statut matériel</h2>
+    <dl class="kv" id="hwKv"></dl>
+  </div>
+</div>
+</div>
+
+<!-- Historique -->
+<div class="tab" id="tab-hist">
+<div class="grid">
+  <div class="card span2">
+    <h2>Total</h2>
+    <div class="stats">
+      <div><b id="sumCount">–</b><small>nettoyages</small></div>
+      <div><b id="sumTime">–</b><small>heures</small></div>
+      <div><b id="sumArea">–</b><small>m² nettoyés</small></div>
+    </div>
+  </div>
+  <div class="card span2">
+    <h2>Derniers nettoyages</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Date</th><th class="num">Durée</th><th class="num">Surface</th><th>Fin</th></tr></thead>
+      <tbody id="records"></tbody>
+    </table></div>
+  </div>
+  <div class="card span2">
+    <h2>Programmations (cloud Roborock) <span class="grow"></span><button class="b small" onclick="loadSchedules()">Actualiser</button></h2>
+    <div id="schedules" class="muted">Chargement…</div>
+  </div>
+</div>
+</div>
+
+<!-- Réglages -->
+<div class="tab" id="tab-set">
+<div class="grid">
+  <div class="card">
+    <h2>Son</h2>
+    <div class="field">
+      <label>Volume des messages vocaux : <b id="volVal">–</b></label>
+      <input type="range" id="vol" min="0" max="100" step="5" onchange="setVal('volume', +this.value)" oninput="$('volVal').textContent=this.value">
+    </div>
+    <button class="b small" onclick="act('locate')">Tester (« Où es-tu ? »)</button>
+  </div>
+  <div class="card">
+    <h2>Ne pas déranger</h2>
+    <div class="setting"><div class="t">Activé<small>Pas de reprise automatique ni de messages vocaux pendant la plage</small></div>
+      <label class="switch"><input type="checkbox" id="dndOn"><span></span></label></div>
+    <div class="row" style="margin-top:8px">
+      <input type="time" id="dndStart"> <span class="muted">→</span> <input type="time" id="dndEnd">
+      <button class="b small" onclick="saveDnd()">Enregistrer</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Options du robot</h2>
+    <div id="toggles"></div>
+  </div>
+  <div class="card">
+    <h2>Réseau & appareil</h2>
+    <dl class="kv" id="netKv"></dl>
+    <div class="row" style="margin-top:12px">
+      <button class="b small" onclick="loadFirmware()">Vérifier le firmware</button>
+    </div>
+    <pre id="fwOut" class="hide"></pre>
+  </div>
+  <div class="card">
+    <h2>Compte</h2>
+    <p class="muted" id="acct"></p>
+    <div class="row">
+      <button class="b small" onclick="api('/api/reconnect').then(()=>toast('Reconnexion…'))">Reconnecter</button>
+      <button class="b small danger" onclick="logout()">Se déconnecter</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- Avancé -->
+<div class="tab" id="tab-adv">
+<div class="grid">
+  <div class="card">
+    <h2>Télécommande (expérimental)</h2>
+    <p class="muted" style="margin-top:0;font-size:13px">Tous les modèles ne l'acceptent pas. Maintiens un bouton pour avancer.</p>
+    <div class="row"><button class="b small" onclick="api('/api/rc/start').then(()=>toast('Télécommande active'))">Activer</button>
+      <button class="b small" onclick="api('/api/rc/end').then(()=>toast('Télécommande coupée'))">Désactiver</button></div>
+    <div class="pad">
+      <span></span><button class="b" data-rc="0,0.3">▲</button><span></span>
+      <button class="b" data-rc="1,0">◀</button><button class="b" data-rc="0,0">■</button><button class="b" data-rc="-1,0">▶</button>
+      <span></span><button class="b" data-rc="0,-0.3">▼</button><span></span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Console de commandes</h2>
+    <div class="field"><label>Commande (ex. get_status, get_timer, get_carpet_mode)</label>
+      <input type="text" id="rawCmd" list="cmdList" style="width:100%" placeholder="get_status">
+      <datalist id="cmdList"></datalist></div>
+    <div class="field"><label>Paramètres JSON (facultatif)</label><textarea id="rawParams" placeholder='[1]'></textarea></div>
+    <button class="b primary" onclick="sendRaw()">Envoyer</button>
+    <pre id="rawOut" class="hide"></pre>
+  </div>
+  <div class="card span2">
+    <h2>État brut <span class="grow"></span><button class="b small" onclick="loadRaw()">Charger</button></h2>
+    <pre id="rawStatus" class="muted">—</pre>
+  </div>
+</div>
+</div>
+</section>
+
+<div id="toast"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const show = id => $(id).classList.remove('hide');
+const hide = id => $(id).classList.add('hide');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S = null, repeat = 1, selected = new Set(), mapMode = 'rooms', zones = [], gotoPt = null, zoomLvl = 1, lastMapV = -1;
+
+const LABELS = {
+  quiet: 'Silencieux', balanced: 'Équilibré', turbo: 'Turbo', max: 'Max', max_plus: 'Max+', gentle: 'Doux', off: 'Arrêt',
+  custom: 'Personnalisé', smart_mode: 'Intelligent', low: 'Faible', mild: 'Faible', medium: 'Moyen', standard: 'Standard',
+  high: 'Élevé', extreme: 'Extrême', deep: 'Profond', deep_plus: 'Profond+', fast: 'Rapide', vacuum: 'Aspiration',
+  mop: 'Serpillière', vac_and_mop: 'Aspi. + serpillière', vacuum_and_mop: 'Aspi. + serpillière', mop_after_vacuum: 'Serpillière après aspi.',
+  customized: 'Personnalisé', custom_water_flow: 'Personnalisé', vac_and_mop: 'Aspiration + serpillière',
+};
+const L = v => LABELS[v] || String(v).replace(/_/g, ' ');
+
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = err ? 'show err' : 'show';
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = '', err ? 5000 : 2200);
+}
+
+async function api(path, data, method) {
+  const opt = { method: method || 'POST' };
+  if (data !== undefined) { opt.body = JSON.stringify(data); opt.headers = { 'Content-Type': 'application/json' }; }
+  const r = await fetch(path, opt);
+  let j = {};
+  try { j = await r.json(); } catch { }
+  if (!r.ok || j.ok === false) { const e = j.error || r.statusText; toast(e, true); throw new Error(e); }
+  return j;
+}
+
+/* ---------- login ---------- */
+async function loginRequest() {
+  const email = $('email').value.trim();
+  try { await api('/api/login/request', { email }); $('emailShown').textContent = email; hide('loginStep1'); show('loginStep2'); $('code').focus(); hide('loginError'); }
+  catch (e) { $('loginError').textContent = e.message; show('loginError'); }
+}
+async function loginCode() {
+  try { await api('/api/login/code', { code: $('code').value }); toast('Connecté'); poll(); }
+  catch (e) { $('loginError').textContent = e.message; show('loginError'); }
+}
+async function logout() {
+  if (!confirm('Se déconnecter du compte Roborock ? Il faudra redemander un code.')) return;
+  await api('/api/logout'); poll();
+}
+
+/* ---------- tabs ---------- */
+$('tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.id === 'tab-' + b.dataset.tab));
+  try { localStorage.setItem('tab', b.dataset.tab); } catch { }
+  if (b.dataset.tab === 'map') drawOverlay();
+};
+try { const t = localStorage.getItem('tab'); if (t) document.querySelector(`#tabs [data-tab="${t}"]`)?.click(); } catch { }
+
+/* ---------- actions ---------- */
+async function act(name) { await api('/api/action/' + name); toast({ start: 'Nettoyage lancé', pause: 'Pause', stop: 'Arrêt', dock: 'Retour à la base', spot: 'Nettoyage localisé', locate: 'Le robot va parler', resume: 'Reprise', collect_dust: 'Vidage du bac' }[name] || 'OK'); poll(); }
+async function setVal(what, value, extra) { await api('/api/set/' + what, { value, ...extra }); toast('Enregistré'); setTimeout(poll, 900); }
+
+function seg(el, items, current, onPick) {
+  el.innerHTML = items.map(i => `<button data-v="${esc(i.v)}" class="${String(i.v) === String(current) ? 'on' : ''}">${esc(i.l)}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (b) onPick(b.dataset.v); };
+}
+
+/* ---------- rooms ---------- */
+function roomsList() {
+  const fromMap = (S.map.rooms || []);
+  const fromSet = (S.settings.rooms || []);
+  const byId = new Map();
+  fromSet.forEach(r => byId.set(r.id, { id: r.id, name: r.name || ('Pièce ' + r.id) }));
+  fromMap.forEach(r => { if (!byId.has(r.id)) byId.set(r.id, { id: r.id, name: r.name }); });
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+function renderRooms() {
+  const list = roomsList();
+  $('roomsCtl').innerHTML = list.length ? list.map(r => `<button class="room ${selected.has(r.id) ? 'on' : ''}" data-id="${r.id}">${esc(r.name)}<small>n° ${r.id}</small></button>`).join('')
+    : '<span class="muted">Aucune pièce (carte non segmentée ?)</span>';
+  $('roomsCtl').onclick = e => { const b = e.target.closest('.room'); if (!b) return; toggleRoom(+b.dataset.id); };
+}
+function toggleRoom(id) { selected.has(id) ? selected.delete(id) : selected.add(id); renderRooms(); drawOverlay(); renderMapActions(); }
+function selectAllRooms() { const l = roomsList(); if (selected.size === l.length) selected.clear(); else l.forEach(r => selected.add(r.id)); renderRooms(); drawOverlay(); renderMapActions(); }
+async function cleanRooms() {
+  if (!selected.size) return toast('Choisis au moins une pièce', true);
+  await api('/api/clean/rooms', { segments: [...selected], repeat }); toast('Nettoyage des pièces lancé'); poll();
+}
+
+/* ---------- map ---------- */
+function affine() {
+  const c = S?.map?.calibration; if (!c || c.length < 3) return null;
+  const [p0, p1, p2] = c;
+  // img = A * vac + t   (solve from 3 point pairs)
+  const dvx1 = p1.vacuum.x - p0.vacuum.x, dvy1 = p1.vacuum.y - p0.vacuum.y;
+  const dvx2 = p2.vacuum.x - p0.vacuum.x, dvy2 = p2.vacuum.y - p0.vacuum.y;
+  const det = dvx1 * dvy2 - dvx2 * dvy1;
+  const dmx1 = p1.map.x - p0.map.x, dmy1 = p1.map.y - p0.map.y, dmx2 = p2.map.x - p0.map.x, dmy2 = p2.map.y - p0.map.y;
+  const a = (dmx1 * dvy2 - dmx2 * dvy1) / det, b = (dmx2 * dvx1 - dmx1 * dvx2) / det;
+  const c2 = (dmy1 * dvy2 - dmy2 * dvy1) / det, d = (dmy2 * dvx1 - dmy1 * dvx2) / det;
+  const toImg = (x, y) => [p0.map.x + a * (x - p0.vacuum.x) + b * (y - p0.vacuum.y), p0.map.y + c2 * (x - p0.vacuum.x) + d * (y - p0.vacuum.y)];
+  const idet = a * d - b * c2;
+  const toVac = (X, Y) => { const dx = X - p0.map.x, dy = Y - p0.map.y; return [p0.vacuum.x + (d * dx - b * dy) / idet, p0.vacuum.y + (-c2 * dx + a * dy) / idet]; };
+  return { toImg, toVac };
+}
+function rectPts(T, x0, y0, x1, y1) { return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => T.toImg(x, y).map(v => v.toFixed(1)).join(',')).join(' '); }
+
+function drawOverlay() {
+  const svg = $('mapSvg'), m = S?.map, T = affine();
+  if (!m || !m.width || !T) { svg.innerHTML = ''; return; }
+  svg.setAttribute('viewBox', `0 0 ${m.width} ${m.height}`);
+  // ~13 screen px whatever the map resolution and zoom
+  const shown = svg.clientWidth || $('mapbox').clientWidth || m.width;
+  const fs = 13 * m.width / shown;
+  let h = '';
+  if (mapMode === 'rooms') {
+    for (const r of m.rooms || []) {
+      const on = selected.has(r.id);
+      h += `<polygon points="${rectPts(T, r.x0, r.y0, r.x1, r.y1)}" fill="${on ? 'rgba(37,99,235,.28)' : 'transparent'}" stroke="${on ? '#2563eb' : 'rgba(127,127,127,.0)'}" stroke-width="${fs / 6}" data-room="${r.id}" style="cursor:pointer"/>`;
+    }
+    for (const r of m.rooms || []) {
+      const [x, y] = T.toImg(r.px ?? (r.x0 + r.x1) / 2, r.py ?? (r.y0 + r.y1) / 2);
+      const on = selected.has(r.id);
+      h += `<g data-room="${r.id}" style="cursor:pointer"><rect x="${x - fs * 3.2}" y="${y - fs * .85}" width="${fs * 6.4}" height="${fs * 1.7}" rx="${fs * .85}" fill="${on ? '#2563eb' : 'rgba(255,255,255,.88)'}" stroke="rgba(0,0,0,.15)"/>
+        <text x="${x}" y="${y + fs * .35}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="${on ? '#fff' : '#111'}" font-family="system-ui">${esc(r.name.length > 12 ? r.name.slice(0, 11) + '…' : r.name)}</text></g>`;
+    }
+  }
+  if (mapMode === 'zone') {
+    zones.forEach((z, i) => {
+      const [x, y] = T.toImg(Math.min(z[0], z[2]), Math.max(z[1], z[3]));
+      h += `<polygon points="${rectPts(T, ...z)}" fill="rgba(37,99,235,.22)" stroke="#2563eb" stroke-width="${fs / 6}" stroke-dasharray="${fs / 2}"/>
+        <text x="${x + 4}" y="${y + fs}" font-size="${fs}" fill="#2563eb" font-weight="700">${i + 1}</text>`;
+    });
+    if (drag) h += `<polygon points="${rectPts(T, ...drag)}" fill="rgba(37,99,235,.15)" stroke="#2563eb" stroke-width="${fs / 6}"/>`;
+  }
+  if (mapMode === 'goto' && gotoPt) {
+    const [x, y] = T.toImg(gotoPt[0], gotoPt[1]);
+    h += `<circle cx="${x}" cy="${y}" r="${fs * .7}" fill="#dc2626" stroke="#fff" stroke-width="${fs / 6}"/><circle cx="${x}" cy="${y}" r="${fs * 1.6}" fill="none" stroke="#dc2626" stroke-width="${fs / 8}"/>`;
+  }
+  svg.innerHTML = h;
+}
+
+function svgPoint(e) {
+  const svg = $('mapSvg'), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y];
+}
+let drag = null, dragStart = null;
+$('mapSvg').addEventListener('pointerdown', e => {
+  const T = affine(); if (!T) return;
+  if (mapMode === 'rooms') {
+    const g = e.target.closest('[data-room]'); if (g) toggleRoom(+g.dataset.room); return;
+  }
+  const [vx, vy] = T.toVac(...svgPoint(e));
+  if (mapMode === 'goto') { gotoPt = [Math.round(vx), Math.round(vy)]; drawOverlay(); renderMapActions(); return; }
+  if (mapMode === 'zone') {
+    if (zones.length >= 5) return toast('5 zones maximum', true);
+    e.preventDefault(); $('mapSvg').setPointerCapture(e.pointerId);
+    dragStart = [vx, vy]; drag = [vx, vy, vx, vy];
+  }
+});
+$('mapSvg').addEventListener('pointermove', e => {
+  if (!drag) return; const [vx, vy] = affine().toVac(...svgPoint(e));
+  drag = [dragStart[0], dragStart[1], vx, vy]; drawOverlay();
+});
+$('mapSvg').addEventListener('pointerup', () => {
+  if (!drag) return;
+  const z = drag.map(Math.round); drag = null;
+  if (Math.abs(z[2] - z[0]) > 300 && Math.abs(z[3] - z[1]) > 300) zones.push(z);
+  else toast('Zone trop petite : fais glisser pour dessiner un rectangle');
+  drawOverlay(); renderMapActions();
+});
+
+$('segMapMode').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  mapMode = b.dataset.m;
+  [...$('segMapMode').children].forEach(x => x.classList.toggle('on', x === b));
+  $('mapbox').classList.toggle('drawing', mapMode === 'zone');
+  drawOverlay(); renderMapActions();
+};
+function renderMapActions() {
+  const el = $('mapActions'), hint = $('mapHint');
+  const rep = `<span class="lbl" style="margin:0">Passages</span><div class="seg" id="segRepeat2"></div><span class="grow"></span>`;
+  if (mapMode === 'rooms') {
+    el.innerHTML = rep + `<button class="b small" onclick="selected.clear();renderRooms();drawOverlay();renderMapActions()">Effacer</button><button class="b primary" onclick="cleanRooms()" ${selected.size ? '' : 'disabled'}>Nettoyer ${selected.size || ''} pièce${selected.size > 1 ? 's' : ''}</button>`;
+    hint.textContent = 'Touche une pièce sur la carte (ou dans la liste de l’onglet Contrôle) pour la sélectionner.';
+  } else if (mapMode === 'zone') {
+    el.innerHTML = rep + `<button class="b small" onclick="zones=[];drawOverlay();renderMapActions()">Effacer</button><button class="b primary" onclick="cleanZones()" ${zones.length ? '' : 'disabled'}>Nettoyer ${zones.length || ''} zone${zones.length > 1 ? 's' : ''}</button>`;
+    hint.textContent = 'Fais glisser sur la carte pour dessiner jusqu’à 5 rectangles.';
+  } else {
+    el.innerHTML = `<span class="grow"></span><button class="b primary" onclick="goTo()" ${gotoPt ? '' : 'disabled'}>Envoyer le robot ici</button>`;
+    hint.textContent = 'Touche un point de la carte : le robot s’y rend et s’arrête.';
+  }
+  if ($('segRepeat2')) seg($('segRepeat2'), [1, 2, 3].map(v => ({ v, l: '×' + v })), repeat, v => { repeat = +v; renderRepeat(); renderMapActions(); });
+}
+function renderRepeat() { seg($('segRepeat'), [1, 2, 3].map(v => ({ v, l: '×' + v })), repeat, v => { repeat = +v; renderRepeat(); renderMapActions(); }); }
+async function cleanZones() { await api('/api/clean/zones', { zones, repeat }); toast('Nettoyage des zones lancé'); zones = []; drawOverlay(); renderMapActions(); poll(); }
+async function goTo() { await api('/api/goto', { x: gotoPt[0], y: gotoPt[1] }); toast('Le robot y va'); poll(); }
+async function refreshMap() { toast('Carte en cours de mise à jour…'); await api('/api/map/refresh'); poll(); }
+function sizeMap() {
+  const m = S?.map; if (!m?.width) return;
+  // zoom 1: whole map visible (fits 70% of the viewport height); above: wider than the box, scrollable
+  $('mapinner').style.width = zoomLvl === 1 ? `min(100%, ${(70 * m.width / m.height).toFixed(1)}vh)` : (zoomLvl * 100) + '%';
+}
+function zoom(d) { zoomLvl = Math.max(1, Math.min(4, zoomLvl + d * .5)); sizeMap(); drawOverlay(); }
+addEventListener('resize', () => drawOverlay());
+
+function renderMap() {
+  const m = S.map;
+  if (!m.version) { show('mapEmpty'); hide('mapinner'); $('mapAge').textContent = ''; return; }
+  hide('mapEmpty'); show('mapinner'); sizeMap();
+  if (m.version !== lastMapV) { lastMapV = m.version; $('mapImg').src = '/api/map.png?v=' + m.version; }
+  $('mapAge').textContent = m.age != null ? `il y a ${fmtAge(m.age)}` : '';
+  if (!drag) drawOverlay();
+  const maps = S.settings.maps || [];
+  $('mapsCard').classList.toggle('hide', maps.length < 2);
+  seg($('segMaps'), maps.map(x => ({ v: x.flag, l: x.name })), S.status.current_map, v => {
+    if (confirm('Charger cette carte ?')) setVal('map', +v);
+  });
+}
+
+/* ---------- render ---------- */
+function fmtDur(s) { if (s == null) return '–'; const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); }
+function fmtAge(s) { return s < 60 ? Math.round(s) + ' s' : Math.round(s / 60) + ' min'; }
+function fmtDate(ts) { return ts ? new Date(ts * 1000).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–'; }
+const yes = v => v ? 'Oui' : 'Non';
+
+function render() {
+  const s = S.status || {}, d = S.device, st = S.settings || {};
+  $('devName').textContent = d?.name || 'Aspirateur';
+  $('devSub').textContent = d ? `${d.model}${d.fw ? ' · firmware ' + d.fw : ''}` : (S.connecting ? 'Connexion…' : '');
+  const cb = $('connBadge');
+  const conn = !d ? ['bad', S.connecting ? 'Connexion…' : 'Non connecté'] : !d.connected ? ['bad', 'Hors ligne'] : d.local ? ['ok', 'Local'] : ['warn', 'Via le cloud'];
+  cb.querySelector('.dot').className = 'dot ' + conn[0]; cb.querySelector('span').textContent = conn[1];
+
+  // alerts
+  let al = '';
+  if (S.auth_problem) al += `<div class="alert bad">${esc(S.auth_problem)} <button class="b small" onclick="logout()">Se reconnecter</button></div>`;
+  if (S.error) al += `<div class="alert warn">${esc(S.error)} <button class="b small" onclick="api('/api/reconnect')">Réessayer</button></div>`;
+  if (s.error) al += `<div class="alert bad"><b>Erreur :</b> ${esc(s.error_label || s.error)} <span class="grow"></span><button class="b small" onclick="api('/api/resolve_error').then(()=>{toast('Erreur acquittée');poll()})">C'est réglé</button></div>`;
+  if (s.dock_error) al += `<div class="alert bad"><b>Base :</b> ${esc(L(s.dock_error))}</div>`;
+  if (s.water_shortage) al += `<div class="alert warn">Réservoir d'eau vide</div>`;
+  $('alerts').innerHTML = al;
+
+  // hero
+  const bat = s.battery ?? 0;
+  $('bat').textContent = s.battery != null ? bat + '%' : '–';
+  $('batLbl').textContent = s.charging ? 'en charge' : 'batterie';
+  $('batRing').style.setProperty('--p', bat);
+  $('batRing').style.setProperty('--ring', bat < 20 ? 'var(--bad)' : bat < 40 ? 'var(--warn)' : 'var(--ok)');
+  $('stateLbl').textContent = s.state_label || '–';
+  $('stateSub').textContent = [s.fan_name && 'Aspiration ' + L(s.fan_name), s.water_name && s.mop_attached ? 'Eau ' + L(s.water_name) : null].filter(Boolean).join(' · ');
+  const paused = s.state === 'paused' || (s.in_cleaning && s.in_cleaning !== 'complete' && s.state !== 'cleaning' && !String(s.state).includes('cleaning'));
+  $('btnStart').querySelector('span').textContent = paused ? 'Reprendre' : 'Nettoyer';
+  $('btnStart').onclick = () => act(paused ? 'resume' : 'start');
+  const dockBtns = [];
+  if (s.dock_type && !['no_dock', 'o0_dock'].includes(String(s.dock_type).toLowerCase())) {
+    dockBtns.push(`<button class="b small" onclick="act('collect_dust')">Vider le bac dans la base</button>`);
+  }
+  $('dockActions').innerHTML = dockBtns.join('');
+
+  $('cTime').textContent = s.clean_time != null ? fmtDur(s.clean_time) : '–';
+  $('cArea').textContent = s.clean_area_m2 != null ? Math.round(s.clean_area_m2 * 10) / 10 + ' m²' : '–';
+  $('cPct').textContent = s.clean_percent != null ? s.clean_percent + '%' : '–';
+  const kv = [
+    ['Mode', s.cleaning_mode ? L(s.cleaning_mode) : null],
+    ['Réservoir / serpillière', s.water_box_attached != null ? (s.water_box_attached ? 'Installé' : 'Absent') + (s.mop_attached != null ? ' · support ' + (s.mop_attached ? 'installé' : 'absent') : '') : null],
+    ['Obstacles évités', s.avoid_count],
+    ['Ne pas déranger', s.dnd_enabled != null ? yes(s.dnd_enabled) : null],
+    ['Mis à jour', S.status_age != null ? 'il y a ' + fmtAge(S.status_age) : null],
+  ].filter(x => x[1] != null && x[1] !== '');
+  $('ctlKv').innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+
+  // cleaning modes
+  const o = S.options || {};
+  $('fCleanMode').classList.toggle('hide', !(o.cleaning_modes || []).length);
+  seg($('segCleanMode'), (o.cleaning_modes || []).map(v => ({ v, l: L(v) })), s.cleaning_mode, v => setVal('cleaning_mode', v));
+  seg($('segFan'), (o.fan || []).map(f => ({ v: f.code, l: L(f.name) })), s.fan_power, v => setVal('fan', +v));
+  $('fWater').classList.toggle('hide', !(o.water || []).length);
+  seg($('segWater'), (o.water || []).map(f => ({ v: f.code, l: L(f.name) })), s.water_box_mode, v => setVal('water', +v));
+  $('fMop').classList.toggle('hide', !(o.mop || []).length);
+  seg($('segMop'), (o.mop || []).map(f => ({ v: f.code, l: L(f.name) })), s.mop_mode, v => setVal('mop', +v));
+
+  renderRooms(); renderRepeat(); renderMap(); renderMapActions();
+
+  // log
+  $('log').innerHTML = (S.events || []).slice().reverse().map(e => `<div class="${e.level}"><time>${new Date(e.t * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time><span>${esc(e.msg)}</span></div>`).join('') || '<span class="muted">Rien pour l’instant.</span>';
+
+  // consumables
+  const cons = st.consumables || [];
+  $('cons').innerHTML = cons.length ? cons.map(c => `<div>
+    <div class="top"><b>${esc(c.label)}</b><span>${c.percent}%</span></div>
+    <div class="bar"><i style="width:${c.percent}%;background:${c.percent < 10 ? 'var(--bad)' : c.percent < 25 ? 'var(--warn)' : 'var(--ok)'}"></i></div>
+    <div class="row" style="margin-top:4px"><small>${c.unit === 'h' ? `${c.used} h utilisées sur ${c.life} h · reste ~${c.left_h} h` : `${c.used} utilisations sur ${c.life}`}</small><span class="grow"></span>
+    ${c.resettable ? `<button class="b small" onclick="resetCons('${c.key}','${esc(c.label)}')">Remis à neuf</button>` : ''}</div></div>`).join('')
+    : '<span class="muted">Pas encore de données.</span>';
+
+  const hw = [
+    ['État (code)', s.state], ['Statut de charge', s.charge_status], ['Type de base', s.dock_type],
+    ['Verrouillage', s.lock_status != null ? yes(s.lock_status) : null], ['Signal Wi-Fi', st.network?.rssi != null ? st.network.rssi + ' dBm' : null],
+  ].filter(x => x[1] != null);
+  $('hwKv').innerHTML = hw.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+
+  // history
+  const su = S.summary || {};
+  $('sumCount').textContent = su.count ?? '–';
+  $('sumTime').textContent = su.total_time_h ?? '–';
+  $('sumArea').textContent = su.total_area_m2 != null ? Math.round(su.total_area_m2) : '–';
+  $('records').innerHTML = (S.records || []).map(r => `<tr><td>${fmtDate(r.begin)}</td><td class="num">${r.duration_min} min</td><td class="num">${r.area_m2} m²</td><td>${r.complete ? '✓ terminé' : '<span class="muted">interrompu</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Pas encore d’historique.</td></tr>';
+
+  // settings
+  if (document.activeElement !== $('vol') && st.volume != null) { $('vol').value = st.volume; $('volVal').textContent = st.volume; }
+  if (st.dnd) {
+    $('dndOn').checked = !!st.dnd.enabled;
+    if (document.activeElement !== $('dndStart')) $('dndStart').value = st.dnd.start;
+    if (document.activeElement !== $('dndEnd')) $('dndEnd').value = st.dnd.end;
+  }
+  const tg = [];
+  const flag = v => v && typeof v === 'object' ? (v.status ?? v.enable ?? v.lock_status ?? v.lockStatus ?? v.enabled ?? v.value) : v;
+  if (st.child_lock) tg.push(['child_lock', 'Sécurité enfant', 'Bloque les boutons du robot', flag(st.child_lock)]);
+  if (st.led_status) tg.push(['led_status', 'Voyants', 'Allume les LED du robot', flag(st.led_status)]);
+  if (st.flow_led_status) tg.push(['flow_led_status', 'Voyant de la base', '', flag(st.flow_led_status)]);
+  if (st.carpet_mode) tg.push(['carpet_boost', 'Boost tapis', 'Aspiration max automatique sur les tapis', flag(st.carpet_mode)]);
+  if (st.collision_avoid) tg.push(['collision_avoid', 'Évitement doux des collisions', '', flag(st.collision_avoid)]);
+  $('toggles').innerHTML = tg.map(([k, t, sub, v]) => `<div class="setting"><div class="t">${t}${sub ? `<small>${sub}</small>` : ''}</div>
+    <label class="switch"><input type="checkbox" ${v ? 'checked' : ''} onchange="setVal('${k}', this.checked)"><span></span></label></div>`).join('') || '<span class="muted">Aucune option détectée.</span>';
+  const net = st.network || {};
+  const nk = [['IP', net.ip], ['MAC', net.mac], ['Wi-Fi', net.ssid], ['Signal', net.rssi != null ? net.rssi + ' dBm' : null],
+    ['Liaison', d ? (d.local ? 'Directe (LAN, port 58867)' : 'Cloud MQTT') : null], ['N° de série', typeof st.serial === 'object' ? st.serial?.serial_number : st.serial],
+    ['Fuseau', st.timezone], ['Modèle', d?.model], ['Identifiant', d?.duid]].filter(x => x[1]);
+  $('netKv').innerHTML = nk.map(([k, v]) => `<dt>${k}</dt><dd style="word-break:break-all">${esc(v)}</dd>`).join('');
+  $('acct').textContent = S.email ? 'Compte : ' + S.email : '';
+}
+
+async function resetCons(key, label) {
+  if (!confirm(`Remettre « ${label} » à 100 % ? À faire après l'avoir nettoyé ou remplacé.`)) return;
+  await api('/api/consumable/reset', { key }); toast('Remis à zéro'); poll();
+}
+async function saveDnd() { await setVal('dnd', $('dndOn').checked, { start: $('dndStart').value, end: $('dndEnd').value }); }
+$('dndOn').onchange = saveDnd;
+
+async function loadRoutines() {
+  try {
+    const { routines } = await api('/api/routines', undefined, 'GET');
+    $('routines').innerHTML = routines.length ? `<div class="row">${routines.map(r => `<button class="b small" onclick="runRoutine(${r.id},'${esc(r.name)}')">▶ ${esc(r.name)}</button>`).join('')}</div>`
+      : 'Aucune routine. Tu peux en créer dans l’app Roborock, elles apparaîtront ici.';
+  } catch (e) { $('routines').textContent = 'Indisponible : ' + e.message; }
+}
+async function runRoutine(id, name) { if (!confirm(`Lancer la routine « ${name} » ?`)) return; await api('/api/routines/run', { id }); toast('Routine lancée'); }
+
+const DAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+function cronFr(c) {
+  const p = String(c).trim().split(/\s+/); if (p.length < 5) return c;
+  const [mi, h, , , dow] = p;
+  const days = dow === '*' ? 'tous les jours' : dow.split(',').map(d => DAYS[+d % 7] || d).join(' ');
+  return `${h.padStart(2, '0')}:${mi.padStart(2, '0')} · ${days}`;
+}
+async function loadSchedules() {
+  try {
+    const { schedules } = await api('/api/schedules', undefined, 'GET');
+    $('schedules').innerHTML = schedules.length ? schedules.map(j => `<div class="setting"><div class="t">${esc(cronFr(j.cron))}<small>${j.repeated ? 'Récurrent' : 'Une fois'}${j.param ? ' · ' + esc(JSON.stringify(j.param).slice(0, 80)) : ''}</small></div>
+      <label class="switch"><input type="checkbox" ${j.enabled ? 'checked' : ''} onchange="toggleSchedule(${j.id}, this.checked)"><span></span></label></div>`).join('')
+      : '<span class="muted">Aucune programmation. Crée-les dans l’app Roborock, tu pourras les activer ou désactiver ici.</span>';
+  } catch (e) { $('schedules').textContent = 'Indisponible : ' + e.message; }
+}
+async function toggleSchedule(id, enabled) { await api('/api/schedules/toggle', { id, enabled }); toast(enabled ? 'Programmation activée' : 'Programmation désactivée'); }
+async function loadFirmware() {
+  try { const { firmware } = await api('/api/firmware', undefined, 'GET'); $('fwOut').textContent = JSON.stringify(firmware, null, 2); show('fwOut'); }
+  catch (e) { }
+}
+
+/* ---------- advanced ---------- */
+const CMDS = ['get_status', 'get_consumable', 'get_clean_summary', 'get_timer', 'get_server_timer', 'get_dnd_timer', 'get_sound_volume', 'get_carpet_mode',
+  'get_room_mapping', 'get_multi_maps_list', 'get_network_info', 'get_serial_number', 'get_fw_features', 'get_timezone', 'get_custom_mode',
+  'get_water_box_custom_mode', 'get_mop_mode', 'get_child_lock_status', 'get_led_status', 'get_collision_avoid_status', 'get_clean_sequence',
+  'get_segment_status', 'get_dock_info', 'get_dust_collection_mode', 'app_get_init_status', 'app_wakeup_robot', 'find_me'];
+$('cmdList').innerHTML = CMDS.map(c => `<option value="${c}">`).join('');
+async function sendRaw() {
+  try {
+    const r = await api('/api/raw', { cmd: $('rawCmd').value, params: $('rawParams').value });
+    $('rawOut').textContent = JSON.stringify(r.result, null, 2);
+  } catch (e) { $('rawOut').textContent = 'Erreur : ' + e.message; }
+  show('rawOut');
+}
+async function loadRaw() { const r = await api('/api/status/raw', undefined, 'GET'); $('rawStatus').textContent = JSON.stringify(r, null, 2); }
+
+let rcTimer = null;
+document.querySelectorAll('[data-rc]').forEach(b => {
+  const go = () => { const [omega, velocity] = b.dataset.rc.split(',').map(Number); api('/api/rc/move', { omega, velocity, duration: 500 }).catch(() => { }); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); go(); clearInterval(rcTimer); rcTimer = setInterval(go, 450); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearInterval(rcTimer)));
+});
+
+/* ---------- loop ---------- */
+let pollT = null, extrasLoaded = false;
+async function poll() {
+  clearTimeout(pollT);
+  try {
+    const r = await fetch('/api/state'); S = await r.json();
+    if (!S.logged_in) {
+      show('loginView'); hide('appView');
+      if (S.awaiting_code) { $('emailShown').textContent = S.email; hide('loginStep1'); show('loginStep2'); }
+    } else {
+      hide('loginView'); show('appView'); render();
+      if (S.device && !extrasLoaded) { extrasLoaded = true; loadRoutines(); loadSchedules(); }
+    }
+  } catch (e) { $('connBadge').querySelector('span').textContent = 'Pi injoignable'; }
+  const active = S?.status && !['charging', 'charging_complete', 'idle', 'sleeping'].includes(S.status.state);
+  pollT = setTimeout(poll, document.hidden ? 15000 : active ? 2000 : 4000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+poll();
+</script>
+</body>
+</html>
