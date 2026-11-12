@@ -20,7 +20,7 @@ Threshold and hours are set in the web app (Settings). If the light comes on whi
 
 ```bash
 # From the Mac
-rsync -a --exclude __pycache__ wizlight/ pihole.local:wizlight/
+rsync -a --exclude __pycache__ services/wizlight/ pihole.local:wizlight/
 # On the Pi
 cd ~/wizlight && ./install.sh
 ```

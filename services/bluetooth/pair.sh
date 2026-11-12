@@ -3,7 +3,7 @@
 # (e.g. a video projector) can pair. Pairing is accepted without a PIN,
 # and paired devices are trusted so they can reconnect automatically.
 #
-# Usage: ./scripts/pair_bluetooth.sh [seconds]   (default: 120)
+# Usage: ./services/bluetooth/pair.sh [seconds]   (default: 120)
 
 set -e
 

@@ -27,16 +27,8 @@ if [ "$EUID" -eq 0 ]; then
     exit 1
 fi
 
-# Confirm installation directory
-INSTALL_DIR="$HOME/dispotify"
-if [ "$PWD" != "$INSTALL_DIR" ]; then
-    echo "Warning: Expected to be in $INSTALL_DIR but currently in $PWD"
-    read -p "Continue anyway? (y/N) " -n 1 -r
-    echo
-    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-        exit 1
-    fi
-fi
+# Run from this folder (services/dispotify), wherever the repo is checked out
+cd "$(dirname "$0")"
 
 echo ""
 echo "Step 1: Installing system dependencies..."
@@ -99,7 +91,7 @@ mkdir -p logs
 
 echo ""
 echo "Step 8: Making scripts executable..."
-chmod +x scripts/*.sh
+chmod +x install.sh
 chmod +x bot.py
 
 echo ""
@@ -108,7 +100,7 @@ echo ""
 echo "Next steps:"
 echo ""
 echo "1. Create Discord Bot Application:"
-echo "   Follow the guide in: scripts/setup_discord_bot.md"
+echo "   Follow the guide in: setup_discord_bot.md"
 echo ""
 echo "2. Edit .env file and add your Discord token:"
 echo "   nano .env"
@@ -116,9 +108,9 @@ echo ""
 echo "3. Configure ALSA audio routing:"
 echo "   a. Find your audio device:"
 echo "      aplay -l"
-echo "   b. Edit config/asound.conf and set hw:X,Y for your device"
+echo "   b. Edit ../../system/asound.conf and set hw:X,Y for your device"
 echo "   c. Copy to system:"
-echo "      sudo cp config/asound.conf /etc/asound.conf"
+echo "      sudo cp ../../system/asound.conf /etc/asound.conf"
 echo ""
 echo "4. Configure Raspotify:"
 echo "   sudo nano /etc/raspotify/conf"
@@ -137,7 +129,7 @@ echo "   python bot.py"
 echo "   (Check if bot appears online in Discord)"
 echo ""
 echo "7. Install as systemd service:"
-echo "   sudo cp config/dispotify.service /etc/systemd/system/"
+echo "   sudo cp dispotify.service /etc/systemd/system/"
 echo "   sudo systemctl daemon-reload"
 echo "   sudo systemctl enable dispotify"
 echo "   sudo systemctl start dispotify"

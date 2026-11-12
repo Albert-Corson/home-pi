@@ -4,7 +4,7 @@ Inventory of everything running on the Pi, as of **2026-11-12** (checked live ov
 Read this before changing anything on the Pi: the services share one small machine,
 one audio card, one Wi-Fi/Bluetooth chip and the house's DNS server.
 
-`PI_CHANGES.md` is the change log of the Bluetooth receiver work (what changed in `/etc`, how to revert).
+`docs/pi-changes.md` is the change log of the Bluetooth receiver work (what changed in `/etc`, how to revert).
 This file is the map of the whole machine.
 
 ## The machine
@@ -28,13 +28,13 @@ before adding anything, and set `MemoryMax=` on every new unit.
 |---|---|---|---|---|---|---|
 | **Pi-hole** | DNS ad-blocking + DHCP for the whole house, upstream Cloudflare | `pihole-FTL` | 53, 67, 80, 443 (admin) | not ours (`/opt/pihole`, `/etc/pihole`) — v6 core 6.3 / FTL 6.4.1 | pihole | ~30 MB |
 | **Raspotify** | Spotify Connect receiver "Raspotify" (librespot, 320 kbps) | `raspotify` | Spotify Connect (dynamic TCP port) | not ours, config `/etc/raspotify/conf` (`LIBRESPOT_DEVICE="multi_output"`) | raspotify | ~4 MB |
-| **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel | `dispotify` | — | `src/`, `bot.py` → `~/dispotify.instance` (separate checkout, own venv and `.env`) | acorson | ≤128 MB |
-| **Bluetooth receiver** | Pi is an A2DP sink "Dispotify"; projector audio → USB speakers | `bluetooth`, `bluealsa`, `bluealsa-aplay` (+ drop-in) | BT | `config/alsa-projector.conf`, `scripts/setup_bluetooth_receiver.sh` | root / bluealsa | small |
-| **BT watchdog** | Every 30 s, reloads `hci_uart` if the chip stops answering, then reconnects the devices that were connected | `dispotify-bt-watchdog.timer` / `.service` | — | `scripts/bt_watchdog.sh` → `/usr/local/sbin/dispotify-bt-watchdog` | root | — |
-| **BT chime** | Plays a chime on the speakers when a BT device connects | `dispotify-bt-chime` | — | `scripts/bt_connect_chime.sh` → `/usr/local/sbin/dispotify-bt-chime`, WAV from `scripts/make_chime.py` → `/usr/local/share/dispotify/bt-connect.wav` | root | ~8 MB |
-| **btstatus** | Status page of the BT receiver + "reset Bluetooth" button | `btstatus`, `btstatus-mdns`, `dispotify-bt-reset` (oneshot, = watchdog `--force`) | **8081**, `bluetooth.local` | `btstatus/` → `/opt/btstatus`, installer `scripts/install_bt_status.sh` | root | ≤40 MB |
-| **wizlight** | WiZ bulb control: web app, auto-on at dusk, dims when the projector connects | `wizlight`, `wizlight-mdns` | **8080**, `light.local` | `wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
-| **robovac** | Roborock vacuum web control (status, map, commands) | `robovac`, `robovac-mdns` | **8082**, `vacuum.local` | `robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
+| **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel | `dispotify` | — | `services/dispotify/` → `~/dispotify.instance` (separate checkout, own venv and `.env`) | acorson | ≤128 MB |
+| **Bluetooth receiver** | Pi is an A2DP sink "Dispotify"; projector audio → USB speakers | `bluetooth`, `bluealsa`, `bluealsa-aplay` (+ drop-in) | BT | `services/bluetooth/` (`setup.sh`, `alsa-projector.conf`) | root / bluealsa | small |
+| **BT watchdog** | Every 30 s, reloads `hci_uart` if the chip stops answering, then reconnects the devices that were connected | `dispotify-bt-watchdog.timer` / `.service` | — | `services/bluetooth/watchdog.sh` → `/usr/local/sbin/dispotify-bt-watchdog` | root | — |
+| **BT chime** | Plays a chime on the speakers when a BT device connects | `dispotify-bt-chime` | — | `services/bluetooth/chime.sh` → `/usr/local/sbin/dispotify-bt-chime`, WAV from `services/bluetooth/make_chime.py` → `/usr/local/share/dispotify/bt-connect.wav` | root | ~8 MB |
+| **btstatus** | Status page of the BT receiver + "reset Bluetooth" button | `btstatus`, `btstatus-mdns`, `dispotify-bt-reset` (oneshot, = watchdog `--force`) | **8081**, `bluetooth.local` | `services/bluetooth/status/` → `/opt/btstatus`, installer `status/install.sh` | root | ≤40 MB |
+| **wizlight** | WiZ bulb control: web app, auto-on at dusk, dims when the projector connects | `wizlight`, `wizlight-mdns` | **8080**, `light.local` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
+| **robovac** | Roborock vacuum web control (status, map, commands) | `robovac`, `robovac-mdns` | **8082**, `vacuum.local` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by every `*-mdns` unit), `ssh`, `NetworkManager`,
 `cron`, `ModemManager`, `cloud-init`. `/etc/systemd/system/pulseaudio.service` exists but is **disabled**
@@ -58,20 +58,20 @@ Port allocation: 80/443 are Pi-hole's (the user decided not to move them). Web a
   changes, rerun each installer.
 
 ### Raspotify + Dispotify (Discord bot)
-- Audio chain and ALSA devices: see `CLAUDE.md` and `config/asound.conf`. Since the BT work, Raspotify's
+- Audio chain and ALSA devices: see `services/dispotify/CLAUDE.md` and `system/asound.conf`. Since the BT work, Raspotify's
   `multi_output` goes to `projector_dmix` (speakers) **and** `loopback_dmix` (Discord), so Spotify and the
-  projector can play at the same time. `/etc/asound.conf` on the Pi differs from the repo's `config/asound.conf`
-  (diff in `PI_CHANGES.md`).
+  projector can play at the same time. `/etc/asound.conf` on the Pi differs from the repo's `system/asound.conf`
+  (diff in `docs/pi-changes.md`).
 - `dispotify.service` runs from `~/dispotify.instance` (deploy checkout, last commit `ad12177`), not from
   `~/dispotify` (bare-ish clone used as this repo's `origin`).
 - Was down 2026-10-25 → 2026-11-12: at boot it started before Pi-hole's DNS was ready
   (`ClientConnectorDNSError … discord.com`), hit the restart limit (5 in 300 s) and gave up.
-  Fixed 2026-11-12 in `config/dispotify.service`: `After=pihole-FTL.service`, an `ExecStartPre` that waits up
+  Fixed 2026-11-12 in `services/dispotify/dispotify.service`: `After=pihole-FTL.service`, an `ExecStartPre` that waits up
   to 2 min for `discord.com` to resolve, and no restart limit (`StartLimitIntervalSec=0`, retry every 30 s).
   Not yet tested across a real reboot. Log file: `~/dispotify.instance/logs/dispotify.log`.
 
 ### Bluetooth receiver (projector audio)
-Full change log and revert steps: `PI_CHANGES.md`. Key facts:
+Full change log and revert steps: `docs/pi-changes.md`. Key facts:
 - Source: XGIMI MoGo 2 Pro projector `50:E4:78:60:99:55` (paired, trusted). Also paired, must be kept:
   Edifier speaker `64:68:76:03:A5:7F`.
 - `bluealsa-aplay` plays to `projector_out` (plug → `projector_dmix` on `hw:Audio,0`, 170 ms buffer ≈ +85 ms delay).
@@ -89,7 +89,7 @@ Full change log and revert steps: `PI_CHANGES.md`. Key facts:
   `/var/tmp/btmon*`, `~/bt-setup`.
 
 ### wizlight
-User docs in `wizlight/README.md`. Cross-service points:
+User docs in `services/wizlight/README.md`. Cross-service points:
 - Bulb: WiZ `d8a01136f084` (currently 192.168.1.125, found by MAC broadcast on UDP 38899, no cloud).
 - Reads the projector's connection from BlueZ over D-Bus → depends on the Bluetooth stack and the
   `bluetooth` group. A reconnect within 2 min (watchdog reset) is ignored on purpose.
@@ -118,25 +118,25 @@ User docs in `wizlight/README.md`. Cross-service points:
 | Loopback `hw:Loopback,0,0` | Raspotify → Dispotify | Through `loopback_dmix`; `multi` only works when both slaves are dmix with identical params |
 | BT chip (`hci0`) | BT receiver, watchdog, btstatus, wizlight (reads), Wi-Fi | Anything that restarts `bluetooth` may trigger reconnect logic in wizlight/chime. The watchdog reloads `hci_uart` and restarts `bluetooth`, `bluealsa`, `bluealsa-aplay` |
 | Wi-Fi (same chip) | everything networked | Keep power saving off. Heavy Wi-Fi traffic can cause BT dropouts |
-| DNS / Pi-hole | whole house + every service needing internet | Units needing DNS at boot: `After=pihole-FTL.service` is not enough (it's `Type=simple`); wait for resolution or retry without a start limit (see `config/dispotify.service`) |
+| DNS / Pi-hole | whole house + every service needing internet | Units needing DNS at boot: `After=pihole-FTL.service` is not enough (it's `Type=simple`); wait for resolution or retry without a start limit (see `services/dispotify/dispotify.service`) |
 | System D-Bus | wizlight, chime, avahi-publish | `DynamicUser=` units **can't** reach the system bus on this Pi → use a real system user (`useradd --system`) |
 | RAM (~416 MB) | all | Set `MemoryMax=`; robovac ~90 MB, Pi-hole ~30 MB, wizlight ~26 MB |
 
 ## Conventions for a new service
 
 Follow the wizlight/robovac pattern:
-- Code in its own top-level folder of this repo with an `install.sh` run **on the Pi as the regular user**
-  (sync with `rsync -a --exclude __pycache__ <dir>/ pihole.local:<dir>/`).
+- Code in its own folder `services/<name>/` with an `install.sh` run **on the Pi as the regular user**
+  (sync with `rsync -a --exclude __pycache__ services/<name>/ pihole.local:<name>/`).
 - Install to `/opt/<name>`, config in `/etc/<name>.json`, state via `StateDirectory=` (`/var/lib/<name>`).
 - Dedicated system user, hardening (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`), `MemoryMax=`.
 - Standard library only when possible (no venv); otherwise a venv in `/opt/<name>/venv`.
 - Web UI on the next free 808x port, `<name>.local` published by a `<name>-mdns` unit + Pi-hole `dns.hosts` entry.
-- Log changes to `/etc` in `PI_CHANGES.md` and add the service to this file.
+- Log changes to `/etc` in `docs/pi-changes.md` and add the service to this file.
 
 ## Working on the Pi safely
 - `pkill -f <pattern>` over SSH kills your own SSH session (the pattern is in its command line). Use `systemctl` or `pgrep` + exact PID.
 - Don't reboot or restart `pihole-FTL` casually (house DNS). Don't restart `bluetooth` while the user is watching something.
-- Snapshot what you change (as done in `/var/tmp/pi-snapshot`) and record it in `PI_CHANGES.md`.
+- Snapshot what you change (as done in `/var/tmp/pi-snapshot`) and record it in `docs/pi-changes.md`.
 
 ## Security state (known, not fixed)
 - No web app has a password: anyone on the home Wi-Fi can use them (btstatus can reset Bluetooth, runs as root).
@@ -149,6 +149,13 @@ Follow the wizlight/robovac pattern:
   User wish: a self-built, VPN-only web page to drive the Pi through the Claude API with per-command approval
   (Claude Code itself is too heavy for the Pi's RAM). Not started.
 
-## Repo state
-Branch `bluetooth-receiver`: commit `e4b5e0f` has the first BT receiver part only. The watchdog, chime,
-btstatus, `wizlight/` and `robovac/` are **uncommitted** (the user hasn't asked to commit yet).
+## Deployed copies vs. this repo
+
+The repo was reorganised into `services/`, `system/` and `docs/` on 2026-11-12. The copies on the Pi
+predate it and still use the old layout, which is fine as long as they're not updated:
+- `~/dispotify.instance` (the bot) is a git checkout at `ad12177`, with `bot.py`, `venv/`, `.env` and `logs/` at
+  its root, and the installed unit points there. To update it to the new layout: `git pull`, move `.env`,
+  `venv/` and `logs/` into `services/dispotify/`, then install `services/dispotify/dispotify.service`
+  (its paths already use `~/dispotify.instance/services/dispotify`), `daemon-reload` and restart.
+- `~/wizlight`, `~/robovac-src` and `~/bt-setup` are rsync'd copies used to run the installers; installed code
+  lives in `/opt/<name>` and `/usr/local/sbin`, so the repo layout doesn't matter to running services.

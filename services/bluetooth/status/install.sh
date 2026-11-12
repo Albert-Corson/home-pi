@@ -1,27 +1,26 @@
 #!/bin/bash
 # Install the Bluetooth receiver status page: http://bluetooth.local:8081
 # Shows the projector connection, audio delay, reception and dropouts, with a
-# button to reset the Bluetooth chip. Run after setup_bluetooth_receiver.sh.
+# button to reset the Bluetooth chip. Run after services/bluetooth/setup.sh.
 #
-# Usage: ./scripts/install_bt_status.sh [hostname]   (default: bluetooth.local)
+# Usage: ./services/bluetooth/status/install.sh [hostname]   (default: bluetooth.local)
 
 set -e
 
 HOST_NAME="${1:-bluetooth.local}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_DIR="$SCRIPT_DIR/.."
 IP="$(hostname -I | cut -d' ' -f1)"
 
 echo "=== Bluetooth status page ==="
 
 sudo install -d /opt/btstatus
-sudo install -m 644 "$REPO_DIR/btstatus/btstatus.py" "$REPO_DIR/btstatus/index.html" /opt/btstatus/
-sudo install -m 755 "$SCRIPT_DIR/bt_watchdog.sh" /usr/local/sbin/dispotify-bt-watchdog
-sed "s/bluetooth\.local/$HOST_NAME/g" "$REPO_DIR/config/btstatus.service" \
+sudo install -m 644 "$SCRIPT_DIR/btstatus.py" "$SCRIPT_DIR/index.html" /opt/btstatus/
+sudo install -m 755 "$SCRIPT_DIR/../watchdog.sh" /usr/local/sbin/dispotify-bt-watchdog
+sed "s/bluetooth\.local/$HOST_NAME/g" "$SCRIPT_DIR/btstatus.service" \
     | sudo tee /etc/systemd/system/btstatus.service > /dev/null
-sed "s/bluetooth\.local/$HOST_NAME/g" "$REPO_DIR/config/btstatus-mdns.service" \
+sed "s/bluetooth\.local/$HOST_NAME/g" "$SCRIPT_DIR/btstatus-mdns.service" \
     | sudo tee /etc/systemd/system/btstatus-mdns.service > /dev/null
-sudo install -m 644 "$REPO_DIR/config/dispotify-bt-reset.service" /etc/systemd/system/
+sudo install -m 644 "$SCRIPT_DIR/dispotify-bt-reset.service" /etc/systemd/system/
 echo "✓ Files installed"
 
 # Pi-hole local DNS record, for devices that use Pi-hole as their DNS server

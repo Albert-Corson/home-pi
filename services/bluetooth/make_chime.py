@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the gentle two-note chime played when a Bluetooth device connects.
 
-Usage: python3 scripts/make_chime.py <output.wav>
+Usage: python3 services/bluetooth/make_chime.py <output.wav>
 
 Written as 48kHz stereo S16_LE so it plays on projector_out without resampling.
 """

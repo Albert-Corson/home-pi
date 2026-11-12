@@ -3,7 +3,7 @@
 # Listens for BlueZ "Connected: true" property changes on the system bus.
 #
 # Installed to /usr/local/sbin/dispotify-bt-chime and run by
-# dispotify-bt-chime.service (see scripts/setup_bluetooth_receiver.sh).
+# dispotify-bt-chime.service (see services/bluetooth/setup.sh).
 
 CHIME="${CHIME:-/usr/local/share/dispotify/bt-connect.wav}"
 PCM="${PCM:-projector_out}"

@@ -5,7 +5,7 @@
 # every HCI command times out. Reloading hci_uart brings the chip back.
 #
 # Installed to /usr/local/sbin/dispotify-bt-watchdog and run by
-# dispotify-bt-watchdog.timer (see scripts/setup_bluetooth_receiver.sh).
+# dispotify-bt-watchdog.timer (see services/bluetooth/setup.sh).
 # With --force (the status page's reset button), resets even a responsive chip.
 
 PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
