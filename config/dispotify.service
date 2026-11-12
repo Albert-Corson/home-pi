@@ -1,9 +1,12 @@
 [Unit]
 Description=Dispotify - Discord Raspotify Audio Streaming Bot
 Documentation=https://github.com/yourusername/dispotify
-After=network-online.target raspotify.service
+# Pi-hole on this Pi is the DNS server: start after it, and keep retrying
+# (the bot gave up for good on 2026-10-25 when DNS wasn't ready at boot)
+After=network-online.target raspotify.service pihole-FTL.service
 Wants=network-online.target
 Requires=raspotify.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -14,6 +17,9 @@ WorkingDirectory=/home/acorson/dispotify.instance
 # Environment
 Environment="PYTHONUNBUFFERED=1"
 EnvironmentFile=/home/acorson/dispotify.instance/.env
+
+# Wait up to 2 min for DNS (pihole-FTL is Type=simple, so After= doesn't mean it answers yet)
+ExecStartPre=/bin/sh -c 'for i in $(seq 60); do getent hosts discord.com > /dev/null && exit 0; sleep 2; done; exit 1'
 
 # Start command
 ExecStart=/home/acorson/dispotify.instance/venv/bin/python /home/acorson/dispotify.instance/bot.py
@@ -26,9 +32,7 @@ CPUQuota=50%
 
 # Restart policy
 Restart=on-failure
-RestartSec=10s
-StartLimitInterval=300
-StartLimitBurst=5
+RestartSec=30s
 
 # Security hardening
 NoNewPrivileges=true
