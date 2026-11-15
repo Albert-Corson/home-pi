@@ -3,7 +3,8 @@
 Controls the WiZ bulb from the Pi, with no WiZ account or cloud (local UDP API on port 38899). The Wiz app on the phone keeps working alongside it.
 
 - **Web app:** `http://light.local:8080` (port 80 belongs to the home dashboard, http://home.local). The name is announced over Bonjour/mDNS by `wizlight-mdns.service` (iPhones and Macs only look up `.local` names that way) and is also a Pi-hole local DNS record for other devices. Both point to the Pi's current address at install time; rerun `install.sh` if the Pi's address changes. On/off, brightness, white temperature, colour, and the status of the automatic turn-on.
-- **Automatic turn-on:** when the apartment gets dark, the light turns on in warm white (2700 K) at 100%. It turns on once each time it gets dark, so turning it off by hand sticks. It never turns the light off, and it leaves the light alone if it is already on or the projector is connected.
+- **Automatic turn-on:** when the apartment gets dark and someone is home, the light turns on in warm white (2700 K) at 100%. If nobody is home, it turns on when someone comes back (while it's still dark). It acts once each time, so turning it off by hand sticks. It never turns the light off, and it leaves the light alone if it is already on or the projector is connected.
+- **Presence:** someone is home when one of the phones listed in the web app (Phones) was seen on the Wi-Fi in the last 15 minutes. With no phone listed, it acts as if someone is always home.
 - **Projector:** when the XGIMI projector connects over Bluetooth and the light is on, it is set to warm white at 10%. A reconnect within 2 minutes of a disconnect (e.g. the Bluetooth watchdog resetting the chip) is ignored.
 - **Bulb lookup by MAC:** the bulb is found by broadcast and its address is looked up again whenever it stops answering, so a new DHCP address doesn't matter.
 
@@ -16,6 +17,21 @@ Every 30 minutes the Pi downloads a 15-minute forecast of solar radiation from [
 
 Threshold and hours are set in the web app (Settings). If the light comes on while the room is still bright, lower the threshold; if it comes on too late, raise it.
 
+## How presence is detected
+
+Every 30 s the Pi checks each listed phone by its Wi-Fi (MAC) address:
+
+1. If the kernel's ARP table already shows it `REACHABLE`, it was just active (e.g. a DNS query to Pi-hole).
+2. Otherwise the Pi sends an empty UDP packet to its last known address. The kernel then re-checks that address with a **unicast** ARP request about 5 s later; if the phone answers, it's home. A locked iPhone answers unicast ARP but ignores ping and broadcast ARP (`arping`), which is why `arping` isn't used.
+3. If it still isn't found, at most every 5 minutes the Pi probes the whole 192.168.1.x network, in case the phone got a new address.
+
+A phone counts as gone only after 15 minutes without an answer (`away_after_minutes` in `/etc/wizlight.json`), so short sleeps don't count as leaving. Arrivals and departures are listed under Recent activity.
+
+Limits:
+- The iPhone's "Private Wi-Fi Address" must be **Fixed** (Settings → Wi-Fi → ⓘ), not **Rotating**, or its address changes and it looks gone.
+- A phone that is off or in airplane mode counts as away, and so does a phone whose owner is home but whose battery died.
+- If a phone stays silent for more than 15 minutes while its owner is home, its next answer looks like an arrival and can turn the light on. Raise `away_after_minutes` if that happens.
+
 ## Install / update
 
 ```bash
@@ -25,7 +41,7 @@ rsync -a --exclude __pycache__ services/wizlight/ pihole.local:wizlight/
 cd ~/wizlight && ./install.sh
 ```
 
-- Code: `/opt/wizlight`, config: `/etc/wizlight.json` (bulb MAC, location for the weather, port, projector address; restart after editing), state and settings: `/var/lib/wizlight/state.json`.
+- Code: `/opt/wizlight`, config: `/etc/wizlight.json` (bulb MAC, location for the weather, port, projector address, `away_after_minutes`; restart after editing), phone list in the web app, state and settings: `/var/lib/wizlight/state.json`.
 - Logs: `journalctl -u wizlight -f`
 - Standard library only; uses about 20 MB of RAM.
 - The web app has no password: anyone on the home network can use it.

@@ -13,6 +13,7 @@ User=wizlight
 Group=wizlight
 SupplementaryGroups=bluetooth
 StateDirectory=wizlight
+CapabilityBoundingSet=
 Environment=PYTHONUNBUFFERED=1
 MemoryMax=50M
 NoNewPrivileges=yes

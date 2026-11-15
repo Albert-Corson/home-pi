@@ -118,6 +118,14 @@
   button.link:disabled { color: var(--muted); cursor: default; }
   details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 16px; }
   ul.events { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; }
+  ul.list { list-style: none; padding: 0; margin: 10px 0; font-size: 15px; }
+  ul.list li {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 0; border-top: 1px solid var(--line);
+  }
+  ul.list li > div { min-width: 0; overflow-wrap: anywhere; }
+  ul.list .chip { flex: none; padding: 6px 12px; }
+  .here { color: #3a9a4a; }
   ul.events li { padding: 8px 0; border-top: 1px solid var(--line); }
   ul.events time { color: var(--muted); margin-right: 6px; }
   .toast {
@@ -169,6 +177,7 @@
     <dl>
       <dt>Daylight outside</dt><dd id="light">…</dd>
       <dt>Next turn-on</dt><dd id="nextOn">…</dd>
+      <dt>At home</dt><dd id="home">…</dd>
       <dt>Projector</dt><dd id="projector">…</dd>
       <dt>Weather</dt>
       <dd><span id="weather">…</span> <button class="link" id="refreshWeather">Refresh</button></dd>
@@ -184,6 +193,20 @@
         <label>Only before <input type="time" id="windowEnd"></label>
       </div>
       <p class="muted">Lower the threshold if the light comes on while the room is still bright enough; raise it if it comes on too late.</p>
+    </details>
+
+    <details id="phonesBox">
+      <summary>Phones</summary>
+      <p class="muted">The light only turns on by itself when one of these phones is home (seen on the Wi-Fi in the last <span id="awayMin">15</span> min). With no phone listed, it acts as if someone is always home.</p>
+      <ul class="list" id="phones"></ul>
+      <button class="chip" id="findDevices">Find phones on the Wi-Fi</button>
+      <ul class="list" id="devices" hidden></ul>
+      <div class="settings">
+        <label>Name <input type="text" id="phoneName" placeholder="Albert's iPhone" maxlength="40"></label>
+        <label>Wi-Fi address <input type="text" id="phoneMac" placeholder="aa:bb:cc:dd:ee:ff" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <button class="chip" id="addPhone" style="margin-top:10px">Add</button>
+      <p class="muted">On an iPhone: Settings → Wi-Fi → ⓘ next to the network → “Wi-Fi Address”. Set “Private Wi-Fi Address” to <b>Fixed</b>, otherwise the address changes and the phone is lost.</p>
     </details>
 
     <details>
@@ -321,6 +344,9 @@ function render(s) {
   if (!sc.schedule_enabled) {
     status = "Paused";
     detail = "The light won't turn on by itself.";
+  } else if (sc.dark && sc.in_window && sc.home === false) {
+    status = "Dark, nobody home";
+    detail = "The light turns on (warm white, 100%) when someone comes home.";
   } else if (sc.dark && sc.in_window) {
     status = "Dark inside";
     detail = "It turned on (or was already on) when it got dark. It won't turn on again until it gets dark next time.";
@@ -335,7 +361,14 @@ function render(s) {
   $("schedDetail").textContent = detail;
   $("light").textContent = `${sc.light} W/m²` + (sc.source !== "forecast" ? ` (${sc.source})` : "");
   $("nextOn").textContent = !sc.schedule_enabled ? "paused"
-    : sc.next_on ? fmtTime(sc.next_on) : "not in the next 24 h";
+    : sc.home === false && sc.dark && sc.in_window ? "when someone comes home"
+    : sc.next_on ? fmtTime(sc.next_on) + (sc.home === false ? " if someone's home" : "")
+    : "not in the next 24 h";
+  const present = sc.phones.filter(p => p.present).map(p => p.name);
+  $("home").textContent = sc.home === null ? "no phone set up"
+    : present.length ? present.join(", ") : "nobody";
+  $("awayMin").textContent = sc.away_after_minutes;
+  renderPhones(sc.phones);
   $("projector").textContent = s.projector.connected ? "connected" : "not connected";
   const w = $("weather");
   if (sc.forecast_error && !sc.forecast_updated) {
@@ -364,6 +397,73 @@ function render(s) {
     return li;
   }));
 }
+
+function item(text, sub, buttonLabel, onClick) {
+  const li = document.createElement("li");
+  const div = document.createElement("div");
+  div.append(text);
+  if (sub) {
+    const s = document.createElement("div");
+    s.className = "muted";
+    s.append(sub);
+    div.append(s);
+  }
+  li.append(div);
+  if (buttonLabel) {
+    const btn = document.createElement("button");
+    btn.className = "chip";
+    btn.textContent = buttonLabel;
+    btn.addEventListener("click", onClick);
+    li.append(btn);
+  }
+  return li;
+}
+
+function renderPhones(phones) {
+  $("phones").replaceChildren(...phones.map(p => {
+    const sub = document.createElement("span");
+    if (p.present) {
+      sub.className = "here";
+      sub.textContent = "home";
+    } else {
+      sub.textContent = p.last_seen ? `away, last seen ${ago(p.last_seen)}` : "never seen";
+    }
+    return item(p.name, sub, "Remove", () => {
+      if (confirm(`Remove ${p.name}?`)) send("/api/phones", { remove: p.mac });
+    });
+  }));
+}
+
+async function addPhone(mac, name) {
+  await send("/api/phones", { add: { mac, name } });
+  $("devices").hidden = true;
+}
+
+$("findDevices").addEventListener("click", async e => {
+  const btn = e.target;
+  btn.disabled = true;
+  btn.textContent = "Searching…";
+  try {
+    const { devices } = await api("/api/devices");
+    const ul = $("devices");
+    ul.replaceChildren(...devices.map(d => item(
+      d.name || "Unknown device", `${d.ip} · ${d.mac}`,
+      d.listed ? null : "Add", () => addPhone(d.mac, d.name))));
+    ul.hidden = false;
+  } catch (err) {
+    toast(err.message);
+  }
+  btn.disabled = false;
+  btn.textContent = "Find phones on the Wi-Fi";
+});
+
+$("addPhone").addEventListener("click", async () => {
+  await addPhone($("phoneMac").value, $("phoneName").value);
+  if (state?.schedule.phones.some(p => p.mac === $("phoneMac").value.trim().toLowerCase())) {
+    $("phoneMac").value = "";
+    $("phoneName").value = "";
+  }
+});
 
 // --- wiring
 

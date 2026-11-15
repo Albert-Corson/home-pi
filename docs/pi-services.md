@@ -33,7 +33,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **BT watchdog** | Every 30 s, reloads `hci_uart` if the chip stops answering, then reconnects the devices that were connected | `dispotify-bt-watchdog.timer` / `.service` | — | `services/bluetooth/watchdog.sh` → `/usr/local/sbin/dispotify-bt-watchdog` | root | — |
 | **BT chime** | Plays a chime on the speakers when a BT device connects | `dispotify-bt-chime` | — | `services/bluetooth/chime.sh` → `/usr/local/sbin/dispotify-bt-chime`, WAV from `services/bluetooth/make_chime.py` → `/usr/local/share/dispotify/bt-connect.wav` | root | ~8 MB |
 | **btstatus** | Status page of the BT receiver + "reset Bluetooth" button | `btstatus`, `btstatus-mdns`, `dispotify-bt-reset` (oneshot, = watchdog `--force`) | **8081**, `bluetooth.local` | `services/bluetooth/status/` → `/opt/btstatus`, installer `status/install.sh` | root | ≤40 MB |
-| **wizlight** | WiZ bulb control: web app, auto-on at dusk, dims when the projector connects | `wizlight`, `wizlight-mdns` | **8080**, `light.local` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
+| **wizlight** | WiZ bulb control: web app, auto-on at dusk when someone is home (phone presence), dims when the projector connects | `wizlight`, `wizlight-mdns` | **8080**, `light.local` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac`, `robovac-mdns` | **8082**, `vacuum.local` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
 | **dashboard** | Home page: links to the web apps, Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard`, `dashboard-mdns` | **80**, `home.local` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
@@ -97,6 +97,12 @@ User docs in `services/wizlight/README.md`. Cross-service points:
 - Reads the projector's connection from BlueZ over D-Bus → depends on the Bluetooth stack and the
   `bluetooth` group. A reconnect within 2 min (watchdog reset) is ignored on purpose.
 - Fetches Open-Meteo every 30 min (needs internet + DNS).
+- Presence (added 2026-11-15): only auto-turns on when a listed phone is home. Every 30 s it reads the ARP
+  table (`ip -4 neigh`) and pokes the phones' addresses with empty UDP packets so the kernel re-checks them
+  with unicast ARP; locked iPhones ignore ping and broadcast ARP (`arping` failed for the iPhone). Every
+  5 min at most it pokes all of 192.168.1.1–254 to find a phone's new address. No capability needed
+  (`CapabilityBoundingSet=` is empty). Phone list is in `/var/lib/wizlight/state.json`; currently
+  "iPhone" `52:08:33:af:a6:1d` (iPhone.lan, 192.168.1.158), added during setup — owner not confirmed.
 - Projector dimming never tested with a real connection; not tested on iPhone.
 - The user wants it movable to its own repo later.
 

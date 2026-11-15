@@ -6,6 +6,8 @@
 - Turns it on (warm white, 100%) when the apartment gets dark, estimated from
   the weather forecast (solar radiation) and the time of day.
 - Dims it to 10% when the projector connects over Bluetooth, if it was on.
+- Only turns it on when someone is home: presence = one of the listed phones
+  answered on the Wi-Fi recently (unicast ARP checks by the kernel).
 
 Standard library only, so it runs on the Pi without a virtualenv.
 """
@@ -15,6 +17,7 @@ import json
 import logging
 import math
 import os
+import re
 import socket
 import subprocess
 import threading
@@ -35,12 +38,15 @@ DEFAULT_CONFIG = {
     "longitude": 2.3488,
     "port": 8080,
     "projector": "50:E4:78:60:99:55",
+    # A locked iPhone can stay silent for minutes: only call it gone after this long
+    "away_after_minutes": 15,
 }
 DEFAULT_SETTINGS = {
     "schedule_enabled": True,
     "threshold": 50,          # Outdoor solar radiation (W/m²) below which it is dark inside
     "window_start": "07:00",  # Only turn on automatically between these times
     "window_end": "23:00",
+    "phones": [],             # [{"name", "mac"}]; empty = presence not used, always "home"
 }
 
 WIZ_PORT = 38899
@@ -51,6 +57,9 @@ TICK_SECONDS = 60
 FORECAST_REFRESH = 30 * 60
 FORECAST_RETRY = 5 * 60
 RECONNECT_GRACE = 120       # A reconnect this soon after a disconnect (watchdog reset) is not a new session
+PRESENCE_INTERVAL = 30      # Seconds between phone checks
+SWEEP_INTERVAL = 5 * 60     # At most one subnet sweep this often, to find a phone's new address
+MAC_RE = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 
 log = logging.getLogger("wizlight")
 
@@ -218,6 +227,86 @@ class Forecast:
         return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
 
 
+# ---------------------------------------------------------------- presence
+
+
+def norm_mac(mac):
+    mac = str(mac).strip().lower().replace("-", ":")
+    if not MAC_RE.match(mac):
+        raise ValueError(f"not a Wi-Fi address: {mac!r} (expected aa:bb:cc:dd:ee:ff)")
+    return mac
+
+
+def neighbors():
+    """The kernel's ARP table: {mac: [(ip, state), ...]}."""
+    try:
+        out = subprocess.run(["ip", "-4", "neigh", "show"], capture_output=True,
+                             text=True, timeout=5).stdout
+    except (subprocess.TimeoutExpired, OSError):
+        return {}
+    table = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if "lladdr" in parts:
+            mac = parts[parts.index("lladdr") + 1].lower()
+            table.setdefault(mac, []).append((parts[0], parts[-1]))
+    return table
+
+
+def poke(ips):
+    """Send an empty UDP packet to each address. For an address the kernel already knows
+    (STALE), this makes it re-check the device with *unicast* ARP after ~5 s. A locked
+    iPhone answers unicast ARP but ignores broadcast ARP (arping) and ping."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        for ip in ips:
+            try:
+                s.sendto(b"", (ip, 9))  # Discard port; only the ARP check matters
+            except OSError:
+                pass
+    finally:
+        s.close()
+
+
+def reachable_ip(table, mac):
+    """Address at which `mac` was just confirmed by the kernel, or None."""
+    return next((ip for ip, state in table.get(mac, []) if state == "REACHABLE"), None)
+
+
+def sweep():
+    """Make the kernel resolve every address of the /24, so phones appear in the ARP table."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("192.0.2.1", 9))  # Picks the outgoing interface; sends nothing
+        own = s.getsockname()[0]
+        prefix = own.rsplit(".", 1)[0]
+        for i in range(1, 255):
+            ip = f"{prefix}.{i}"
+            if ip != own:
+                try:
+                    s.sendto(b"", (ip, 9))  # Discard port; only the ARP lookup matters
+                except OSError:
+                    pass
+    except OSError as exc:
+        log.warning("Network sweep failed: %s", exc)
+    finally:
+        s.close()
+    time.sleep(4)
+
+
+_hostnames = {}
+
+
+def hostname(ip):
+    """Name Pi-hole/the router knows the device by (e.g. iPhone.lan), or ''."""
+    if ip not in _hostnames:
+        try:
+            _hostnames[ip] = socket.gethostbyaddr(ip)[0].removesuffix(".lan")
+        except OSError:
+            _hostnames[ip] = ""
+    return _hostnames[ip]
+
+
 # ---------------------------------------------------------------- app
 
 
@@ -240,11 +329,16 @@ class App:
         self.state_path = os.path.join(STATE_DIR, "state.json")
         self.settings = dict(DEFAULT_SETTINGS)
         self.dark = False
-        self.want_on = False
-        self.events = deque(maxlen=15)
+        self.dusk = False       # Dark and inside the active hours
+        self.want_on = False    # Dusk and someone home: the light should have been turned on
+        self.events = deque(maxlen=30)
         self.projector_connected = False
         self.last_projector_disconnect = 0.0
+        self.seen = {}          # mac -> {"ip", "last_seen"}
+        self.phone_present = {}
+        self.last_sweep = 0.0
         self._load()
+        self.phone_present = {p["mac"]: p["present"] for p in self.presence()[1]}
 
     # --- persistence
 
@@ -258,11 +352,13 @@ class App:
                               if k in DEFAULT_SETTINGS})
         self.dark = bool(saved.get("dark", False))
         self.want_on = bool(saved.get("want_on", False))
+        self.dusk = bool(saved.get("dusk", self.want_on))
+        self.seen = saved.get("seen", {})
         self.events.extend(saved.get("events", []))
 
     def _save(self):
         data = {"settings": self.settings, "dark": self.dark, "want_on": self.want_on,
-                "events": list(self.events)}
+                "dusk": self.dusk, "seen": self.seen, "events": list(self.events)}
         tmp = self.state_path + ".tmp"
         try:
             with open(tmp, "w") as f:
@@ -300,8 +396,8 @@ class App:
         return light < threshold * HYSTERESIS if was_dark else light < threshold
 
     def next_turn_on(self, now):
-        """First time in the next 24 h where the schedule would turn the light on."""
-        dark, want = self.dark, self.want_on
+        """Next time in 24 h that it gets dark inside the active hours (presence not counted)."""
+        dark, want = self.dark, self.dusk
         step = 5 * 60
         t = now - now % step + step
         while t < now + 24 * 3600:
@@ -314,35 +410,162 @@ class App:
         return None
 
     def tick(self):
+        """Turn the light on once when it gets dark with someone home, or when someone
+        comes home after dark. Turning it off by hand then sticks until the next time."""
         now = time.time()
         with self.lock:
             light, _ = self.light_level(now)
             self.dark = self.is_dark(light, self.dark)
-            want = self.dark and self.in_window(now)
-            if not want or self.want_on:
+            prev_dusk = self.dusk
+            self.dusk = self.dark and self.in_window(now)
+            got_dark = self.dusk and not prev_dusk
+            home, _ = self.presence(now)
+            want = self.dusk and home is not False
+            enabled = self.settings["schedule_enabled"]
+            if not want or self.want_on or not enabled:
                 self.want_on = want
                 self._save()
+                if got_dark and home is False and enabled:
+                    self.event("Got dark, but nobody is home: "
+                               "the light will turn on when someone comes back")
                 return
-            # It just got dark (inside the window): act once, then wait for the next time
-            if not self.settings["schedule_enabled"]:
-                self.want_on = True
-                self._save()
-                return
+            reason = "Got dark" if got_dark else "Someone came home after dark"
         if self.projector_connected:
-            self.event("Got dark, but the projector is connected: left the light as it is")
+            self.event(f"{reason}, but the projector is connected: left the light as it is")
         else:
             try:
                 if self.bulb.get().get("state"):
-                    self.event("Got dark: light already on, left as it is")
+                    self.event(f"{reason}: light already on, left as it is")
                 else:
                     self.bulb.set(state=True, **WARM_WHITE)
-                    self.event("Got dark: turned the light on (warm white, 100%)")
+                    self.event(f"{reason}: turned the light on (warm white, 100%)")
             except BulbError as exc:
                 log.warning("Schedule could not reach the bulb, retrying next minute: %s", exc)
+                with self.lock:
+                    self.dusk = prev_dusk  # Retry next tick, with the same reason
                 return  # want_on stays False, so the next tick tries again
         with self.lock:
             self.want_on = True
             self._save()
+
+    def resync(self):
+        """Accept the current situation without acting, after a settings change that
+        would otherwise look like 'someone came home' (e.g. removing the last phone)."""
+        with self.lock:
+            home, _ = self.presence()
+            self.want_on = self.dusk and home is not False
+            self._save()
+
+    # --- presence
+
+    def presence(self, now=None):
+        """(home, phones): home is None when no phone is listed (presence not used)."""
+        now = now or time.time()
+        away = float(self.config["away_after_minutes"]) * 60
+        rows = []
+        for phone in self.settings["phones"]:
+            seen = self.seen.get(phone["mac"], {})
+            last = seen.get("last_seen")
+            rows.append({**phone, "ip": seen.get("ip"), "last_seen": last,
+                         "present": bool(last and now - last < away)})
+        if not rows:
+            return None, rows
+        return any(r["present"] for r in rows), rows
+
+    def check_presence(self):
+        macs = [p["mac"] for p in self.settings["phones"]]
+        if not macs:
+            return
+        found = {}
+
+        def collect(table):
+            for mac in macs:
+                if mac not in found and (ip := reachable_ip(table, mac)):
+                    found[mac] = ip
+
+        table = neighbors()
+        collect(table)  # Recent traffic (e.g. DNS queries to Pi-hole) already confirmed them
+        missing = [mac for mac in macs if mac not in found]
+        if missing:
+            ips = [ip for mac in missing for ip, _ in table.get(mac, [])]
+            ips += [self.seen[mac]["ip"] for mac in missing if self.seen.get(mac, {}).get("ip")]
+            poke(dict.fromkeys(ips))
+            time.sleep(7)  # Kernel waits ~5 s (DELAY) before its unicast probe
+            collect(neighbors())
+        missing = [mac for mac in macs if mac not in found]
+        if missing and time.time() - self.last_sweep > SWEEP_INTERVAL:
+            # The phone may have a new address: look for it on the whole network
+            self.last_sweep = time.time()
+            sweep()
+            collect(neighbors())
+        now = time.time()
+        changed = False
+        with self.lock:
+            for mac, ip in found.items():
+                self.seen[mac] = {"ip": ip, "last_seen": now}
+            for phone in self.presence()[1]:
+                was = self.phone_present.get(phone["mac"])
+                if was is not None and was != phone["present"]:
+                    changed = True
+                    if phone["present"]:
+                        self.event(f"{phone['name']} came home")
+                    else:
+                        self.event(f"{phone['name']} left (not seen for "
+                                   f"{self.config['away_after_minutes']} min)")
+                self.phone_present[phone["mac"]] = phone["present"]
+            self._save()
+        if changed:
+            self.tick()  # React to an arrival right away
+
+    def presence_loop(self):
+        while True:
+            try:
+                self.check_presence()
+            except Exception:
+                log.exception("Presence check failed")
+            time.sleep(PRESENCE_INTERVAL)
+
+    def devices(self):
+        """Devices currently on the network, to pick phones from."""
+        if time.time() - self.last_sweep > 60:
+            self.last_sweep = time.time()
+            sweep()
+        listed = {p["mac"] for p in self.settings["phones"]}
+        rows = []
+        for mac, entries in neighbors().items():
+            if mac == ":".join(self.bulb.mac[i:i + 2] for i in range(0, 12, 2)):
+                continue
+            ip = entries[0][0]
+            rows.append({"mac": mac, "ip": ip, "name": hostname(ip), "listed": mac in listed})
+        phone_words = ("iphone", "android", "pixel", "galaxy", "phone", "xiaomi", "oneplus")
+        rows.sort(key=lambda r: (not any(w in r["name"].lower() for w in phone_words),
+                                 r["name"] == "", r["name"].lower(), r["ip"]))
+        return rows
+
+    def add_phone(self, mac, name):
+        mac = norm_mac(mac)
+        name = str(name or "").strip()[:40] or hostname(self.seen.get(mac, {}).get("ip", "")) or mac
+        with self.lock:
+            phones = [p for p in self.settings["phones"] if p["mac"] != mac]
+            self.settings = {**self.settings, "phones": phones + [{"name": name, "mac": mac}]}
+            # Assume it's here: it's normally added from home, and an unknown phone
+            # must not look like an arrival a minute later
+            self.seen.setdefault(mac, {})["last_seen"] = time.time()
+            self.phone_present[mac] = True
+            self.resync()
+        self.event(f"Phone added: {name}")
+
+    def remove_phone(self, mac):
+        mac = norm_mac(mac)
+        with self.lock:
+            phones = self.settings["phones"]
+            name = next((p["name"] for p in phones if p["mac"] == mac), mac)
+            self.settings = {**self.settings,
+                             "phones": [p for p in phones if p["mac"] != mac]}
+            self.seen.pop(mac, None)
+            self.phone_present.pop(mac, None)
+            self.resync()
+        self.event(f"Phone removed: {name}")
 
     def refresh_forecast(self):
         with self.refresh_lock:  # The loop and the web app may both ask at once
@@ -364,6 +587,7 @@ class App:
         now = time.time()
         with self.lock:
             light, source = self.light_level(now)
+            home, phones = self.presence(now)
             return {
                 **self.settings,
                 "light": round(light),
@@ -371,6 +595,9 @@ class App:
                 "dark": self.dark,
                 "in_window": self.in_window(now),
                 "triggered": self.want_on,
+                "home": home,
+                "phones": phones,
+                "away_after_minutes": self.config["away_after_minutes"],
                 "next_on": self.next_turn_on(now),
                 "forecast_updated": self.forecast.updated,
                 "forecast_error": self.forecast.error,
@@ -515,6 +742,8 @@ def make_handler(app):
                 self.wfile.write(index_html)
             elif self.path == "/api/state":
                 self._json(200, self._state())
+            elif self.path == "/api/devices":
+                self._json(200, {"devices": app.devices()})
             else:
                 self._json(404, {"error": "not found"})
 
@@ -526,6 +755,13 @@ def make_handler(app):
                     app.bulb.set(**light_params(body))
                 elif self.path == "/api/settings":
                     app.update_settings(body)
+                elif self.path == "/api/phones":
+                    if "add" in body:
+                        app.add_phone(body["add"].get("mac"), body["add"].get("name"))
+                    elif "remove" in body:
+                        app.remove_phone(body["remove"])
+                    else:
+                        raise ValueError("expected 'add' or 'remove'")
                 elif self.path == "/api/weather/refresh":
                     if not app.refresh_forecast():
                         return self._json(502, {"error": "Weather update failed: " + app.forecast.error})
@@ -557,6 +793,7 @@ def main():
     app = App(load_config())
     threading.Thread(target=app.schedule_loop, daemon=True).start()
     threading.Thread(target=app.projector_loop, daemon=True).start()
+    threading.Thread(target=app.presence_loop, daemon=True).start()
     server = ThreadingHTTPServer(("", int(app.config["port"])), make_handler(app))
     server.daemon_threads = True
     log.info("Web app on port %s", app.config["port"])
