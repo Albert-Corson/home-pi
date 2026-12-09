@@ -7,6 +7,27 @@ Both snapshots are on the Pi in `/var/tmp/pi-snapshot/{before,after}` (full copy
 Every file on `/` modified after the baseline was also swept (`find -newer`) to make
 sure nothing is missing below.
 
+## 2026-12-09 — Wi-Fi config lost in a power cut, rewritten offline
+
+After the move the Pi no longer joined the Wi-Fi. Cause: it was unplugged without shutdown and
+`/etc/netplan/90-NM-79fe77d9-f3ac-31cb-9d1d-8fa3441a8c65.yaml` (the only netplan file, holding the Wi-Fi
+connection with the static IP; NetworkManager writes it there when a connection is changed with `nmcli`)
+was left **empty (0 bytes)**, last written 2026-12-04 04:00. `/etc/NetworkManager/system-connections/`
+is empty on this Pi: connections come from netplan.
+
+Fixed with the SD card in a Mac (e2fsprogs from Homebrew): `e2fsck -p -f` (journal replay, free counts),
+then `debugfs -w` removed the empty file and wrote **`/etc/netplan/60-wifi.yaml`** (root, 0600):
+NetworkManager renderer, `wlan0`, SSID `Lakaz mama feat. WiFi` with the PSK from the boot partition's
+`network-config`, static `192.168.1.200/24`, default route `192.168.1.254`, DNS `127.0.0.1, 1.1.1.1`,
+regulatory domain FR. At the next boot NetworkManager rewrote it as
+`/etc/netplan/90-NM-79fe77d9-f3ac-31cb-9d1d-8fa3441a8c65.yaml` (same settings, `60-wifi.yaml` removed): that's
+how NetworkManager stores netplan connections here. The connection is `netplan-wlan0-Lakaz mama feat. WiFi`.
+USB gadget mode (`dtoverlay=dwc2`, `modules-load=dwc2,g_ether`) was enabled on the boot partition to reach
+the Pi over USB, did not work (the Pi never raised the link) and was reverted.
+
+Change it with `nmcli con modify "netplan-wlan0-Lakaz mama feat. WiFi" …` (NetworkManager updates the yaml).
+Template: `system/wifi.yaml.example`.
+
 ## 2026-11-12 — Dashboard moved to http://home.local (port 80), Pi-hole admin to 8084
 
 - Pi-hole: `webserver.port` changed from `80o,443os,[::]:80o,[::]:443os` to `8084o,443os,[::]:8084o,[::]:443os`

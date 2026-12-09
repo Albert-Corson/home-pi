@@ -35,3 +35,6 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Secrets are backed up in the repo on purpose (system/backup.sh)
+!secrets/**

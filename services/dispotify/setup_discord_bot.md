@@ -192,4 +192,4 @@ If you encounter issues:
 4. Ensure bot is running: `sudo systemctl status dispotify`
 5. Test ALSA loopback: `python tests/test_loopback.py`
 
-For more help, check the main README.md troubleshooting section.
+For more help, see CLAUDE.md in this folder.

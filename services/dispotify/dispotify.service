@@ -1,6 +1,6 @@
 [Unit]
 Description=Dispotify - Discord Raspotify Audio Streaming Bot
-Documentation=file:///home/acorson/dispotify.instance/services/dispotify/README.md
+Documentation=file:///home/acorson/dispotify.instance/services/dispotify/CLAUDE.md
 # Pi-hole on this Pi is the DNS server: start after it, and keep retrying
 # (the bot gave up for good on 2026-10-25 when DNS wasn't ready at boot)
 After=network-online.target raspotify.service pihole-FTL.service

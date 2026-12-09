@@ -1,0 +1,22 @@
+# Wi-Fi of the Pi: static 192.168.1.200 (Pi-hole needs a fixed address).
+# Installed as /etc/netplan/60-wifi.yaml (root, mode 600), then `sudo netplan apply`.
+# NetworkManager then rewrites it as /etc/netplan/90-NM-<uuid>.yaml: that's expected.
+# PSK: the 64-hex key from the boot partition's network-config (Raspberry Pi Imager),
+# or the plain Wi-Fi password in quotes.
+network:
+  version: 2
+  renderer: NetworkManager
+  wifis:
+    wlan0:
+      regulatory-domain: "FR"
+      dhcp4: false
+      addresses:
+        - 192.168.1.200/24
+      routes:
+        - to: default
+          via: 192.168.1.254
+      nameservers:
+        addresses: [127.0.0.1, 1.1.1.1]
+      access-points:
+        "Lakaz mama feat. WiFi":
+          password: "<PSK>"

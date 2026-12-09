@@ -1,11 +1,11 @@
 # Raspberry Pi — deployed services
 
-Inventory of everything running on the Pi, as of **2026-11-12** (checked live over SSH).
+Inventory of everything running on the Pi, as of **2026-12-09** (checked live over SSH).
 Read this before changing anything on the Pi: the services share one small machine,
 one audio card, one Wi-Fi/Bluetooth chip and the house's DNS server.
 
-`docs/pi-changes.md` is the change log of the Bluetooth receiver work (what changed in `/etc`, how to revert).
-This file is the map of the whole machine.
+`docs/pi-changes.md` is the log of system changes (what changed in `/etc`, how to revert);
+`docs/pi-rebuild.md` rebuilds the Pi from a blank SD card. This file is the map of the whole machine.
 
 ## The machine
 
@@ -13,9 +13,10 @@ This file is the map of the whole machine.
 |---|---|
 | Hardware | Raspberry Pi Zero 2 W Rev 1.0, ~416 MB usable RAM + 415 MB swap (zram), 29 GB SD (5.5 GB used) |
 | OS | Debian 13 (trixie), kernel 6.12 rpt, aarch64 |
-| Network name | `pihole` / `pihole.local`, **192.168.1.200** (Wi-Fi, 2.4 GHz ch. 1), plus a public IPv6 (`2001:861:5872:73e0:…`, derived from the MAC) |
+| Network name | `pihole` / `pihole.local`, **192.168.1.200** (Wi-Fi, 2.4 GHz ch. 1), plus a public IPv6 (SLAAC, derived from the MAC; prefix `2001:861:3cc0:3930::/64` since the 2026-12 move) |
+| Network config | NetworkManager connection `netplan-wlan0-Lakaz mama feat. WiFi`, stored by NetworkManager as **`/etc/netplan/90-NM-<uuid>.yaml`** (static IP, gateway 192.168.1.254, DNS 127.0.0.1 + 1.1.1.1); `/etc/NetworkManager/system-connections/` is empty. Never pull the power without `sudo poweroff`: a cut on 2026-12-04 left the Wi-Fi file empty and the Pi offline (see `pi-changes.md`) |
 | Access | `ssh pihole.local` (user `acorson`, key auth works, `sudo` without password) |
-| Router | Bouygues B-box, admin at `mabbox.bytel.fr` (192.168.1.254), hands out `.lan` names. Pi-hole is the house DHCP **and** DNS server |
+| Router | Bouygues B-box, admin at `mabbox.bytel.fr` (192.168.1.254), hands out `.lan` names. Pi-hole is the house DNS server and runs DHCP (range .1–.200), **but the B-box's DHCP is on too** (seen 2026-12-09): devices get whichever answers first; a box lease gives them the box as DNS, bypassing Pi-hole. The user chose to leave it so |
 | Audio | USB DAC "AB13X USB Audio" (ALSA card `Audio`, only takes 48 kHz S16_LE) on the single USB port; `snd-aloop` loopback (card `Loopback`) for the Discord bot |
 | Journal | Volatile (no `/var/log/journal`), ~7 MB in RAM: logs are lost on reboot and only go back about a day |
 
@@ -63,8 +64,8 @@ server was moved off 80 on 2026-11-12: admin on 8084, HTTPS still on 443 (`webse
 ### Raspotify + Dispotify (Discord bot)
 - Audio chain and ALSA devices: see `services/dispotify/CLAUDE.md` and `system/asound.conf`. Since the BT work, Raspotify's
   `multi_output` goes to `projector_dmix` (speakers) **and** `loopback_dmix` (Discord), so Spotify and the
-  projector can play at the same time. `/etc/asound.conf` on the Pi differs from the repo's `system/asound.conf`
-  (diff in `docs/pi-changes.md`).
+  projector can play at the same time. `system/asound.conf` is the Pi's exact `/etc/asound.conf` and
+  `system/raspotify.conf` its `/etc/raspotify/conf` (both installed by `system/install.sh`).
 - `dispotify.service` runs from `~/dispotify.instance` (deploy checkout, last commit `ad12177`), not from
   `~/dispotify` (bare-ish clone used as this repo's `origin`).
 - Was down 2026-10-25 → 2026-11-12: at boot it started before Pi-hole's DNS was ready
@@ -102,7 +103,7 @@ User docs in `services/wizlight/README.md`. Cross-service points:
   with unicast ARP; locked iPhones ignore ping and broadcast ARP (`arping` failed for the iPhone). Every
   5 min at most it pokes all of 192.168.1.1–254 to find a phone's new address. No capability needed
   (`CapabilityBoundingSet=` is empty). Phone list is in `/var/lib/wizlight/state.json`; currently
-  "iPhone" `52:08:33:af:a6:1d` (iPhone.lan, 192.168.1.158), added during setup — owner not confirmed.
+  "Albert's iPhone" `52:08:33:af:a6:1d` (iPhone.lan, 192.168.1.158), the user's phone.
 - Projector dimming never tested with a real connection; not tested on iPhone.
 - The user wants it movable to its own repo later.
 
@@ -158,6 +159,8 @@ Follow the wizlight/robovac pattern:
 - Snapshot what you change (as done in `/var/tmp/pi-snapshot`) and record it in `docs/pi-changes.md`.
 
 ## Security state (known, not fixed)
+- `secrets/` in this repo holds the Pi's secrets in clear (user's choice, for rebuilds): the repo must stay private.
+  Its only remote is the clone on the Pi itself.
 - No web app has a password: anyone on the home Wi-Fi can use them (btstatus can reset Bluetooth, runs as root;
   the dashboard can restart the services listed in its polkit rule, including Pi-hole).
 - SSH: `PasswordAuthentication yes`, `PermitRootLogin without-password`. Recommended (not done): password login off, root login `no`.
@@ -171,11 +174,12 @@ Follow the wizlight/robovac pattern:
 
 ## Deployed copies vs. this repo
 
-The repo was reorganised into `services/`, `system/` and `docs/` on 2026-11-12. The copies on the Pi
-predate it and still use the old layout, which is fine as long as they're not updated:
-- `~/dispotify.instance` (the bot) is a git checkout at `ad12177`, with `bot.py`, `venv/`, `.env` and `logs/` at
-  its root, and the installed unit points there. To update it to the new layout: `git pull`, move `.env`,
-  `venv/` and `logs/` into `services/dispotify/`, then install `services/dispotify/dispotify.service`
+Checked 2026-12-09: every installed file (`/opt/*`, units, `/usr/local/sbin/*`) matches the repo, except
+comments and paths. The copies on the Pi predate the 2026-11-12 reorganisation into `services/`:
+- `~/dispotify.instance` (the bot) is a git checkout at `ad12177` (same code as now), with `bot.py`, `venv/`, `.env`
+  and `logs/` at its root, and the installed unit points there. To update it to the new layout: `git pull`, move
+  `.env`, `venv/` and `logs/` into `services/dispotify/`, then install `services/dispotify/dispotify.service`
   (its paths already use `~/dispotify.instance/services/dispotify`), `daemon-reload` and restart.
-- `~/wizlight`, `~/robovac-src` and `~/bt-setup` are rsync'd copies used to run the installers; installed code
-  lives in `/opt/<name>` and `/usr/local/sbin`, so the repo layout doesn't matter to running services.
+- `~/wizlight`, `~/robovac-src`, `~/dashboard` and `~/bt-setup` are rsync'd copies used to run the installers;
+  installed code lives in `/opt/<name>` and `/usr/local/sbin`, so the repo layout doesn't matter to running services.
+- `~/dispotify` is the repo's `origin` (the Mac pushes there). It is the only remote: a wiped SD card loses it.

@@ -1,50 +1,83 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+## Your role
 
-## What this repo is
+**You are the maintainer of the home Raspberry Pi and of everything deployed on it.** The user relies on you
+to keep it running, fix it, change it and, if needed, rebuild it from a blank SD card — at any time, starting
+from no context but this repo. Act like the owner of the machine:
 
-The code and configuration of every service deployed on the home Raspberry Pi Zero 2 W
-(`ssh pihole.local`, 192.168.1.200). The repo is still named "dispotify" for history, but the Discord bot
-is only one of the services.
+- This repo is the source of truth for the Pi, secrets included. Whatever runs on the Pi must be
+  reproducible from it alone. When you change the Pi, change the repo in the same session, and the reverse.
+- Keep the docs below current: they are your memory between sessions. If something you needed was not
+  written down, write it down.
+- Diagnose before acting, prefer reversible changes, and tell the user before anything that cuts the
+  house's DNS/DHCP (reboot, Pi-hole restart).
+- **You lead the conversation.** Decide the next step yourself and drive the work forward; ask the user only
+  for what you can't do or decide alone (physical actions, passwords, choices that are theirs).
+- **Commit and push this repo without asking** (this repo only): commit each coherent piece of work and push
+  it to `origin`.
+- **Report briefly.** Don't walk the user through everything you did: state the big decisions and the
+  outcome, then list clearly the actions the user has to take (if any). Details belong in the docs.
+
+The Pi: Raspberry Pi Zero 2 W, `ssh pihole.local` (192.168.1.200, user `acorson`, passwordless `sudo`),
+Debian 13 trixie. It is also the house's DNS (Pi-hole), so a broken Pi means degraded internet for everyone.
+
+## Where things are documented — read before working
+
+| Read | When |
+|---|---|
+| [docs/pi-services.md](docs/pi-services.md) | **Always, first.** Map of the machine: services, ports, units, shared resources (one audio card, one Wi-Fi/BT chip, ~416 MB RAM), cross-service rules, known issues, security state |
+| [docs/pi-changes.md](docs/pi-changes.md) | Before touching `/etc`, packages or units: every system change made so far, newest first, with how to revert. Add an entry for each change you make |
+| [docs/pi-rebuild.md](docs/pi-rebuild.md) | Rebuilding the Pi from scratch (flash, network, install order, restoring secrets, checks). Keep it working: update it whenever the install changes |
+| `services/<name>/README.md` | Working on one service (wizlight, dashboard, bluetooth) |
+| [services/dispotify/CLAUDE.md](services/dispotify/CLAUDE.md) | Working on the Discord bot (audio pipeline, buffering, Discord limits) |
+
+## Layout
 
 ```
-services/
-  dispotify/   Discord bot streaming Raspotify to a voice channel (has its own CLAUDE.md)
-  bluetooth/   Bluetooth receiver for the projector: setup, watchdog, chime, status/ page (bluetooth.local:8081)
-  wizlight/    WiZ light control (light.local:8080)
-  robovac/     Roborock vacuum web control (vacuum.local:8082)
-  dashboard/   Home dashboard: links, Pi health, service status, logs and restarts (home.local, port 80)
-system/        Shared Pi configuration owned by no single service (/etc/asound.conf, ALSA loopback setup)
-docs/
-  pi-services.md   Inventory of the Pi: services, ports, shared resources, conventions, known issues
-  pi-changes.md    Log of system changes made on the Pi, with revert steps
+CLAUDE.md          this file
+docs/              pi-services.md (map), pi-changes.md (change log), pi-rebuild.md (from-scratch runbook)
+system/            shared config owned by no single service:
+  install.sh         snd-aloop + /etc/asound.conf + Raspotify (+ system/raspotify.conf)
+  pihole.sh          Pi-hole settings, blocklists, regex rule (fresh install without a backup)
+  backup.sh          run from the Mac: copies the Pi's secrets and state into secrets/
+  wifi.yaml.example  the Pi's Wi-Fi/static IP as netplan (template, no secret)
+secrets/           backup of the Pi's secrets and state, IN CLEAR (files/<absolute path>, Pi-hole teleporter zip)
+services/<name>/   one self-contained folder per service: code, systemd units, install.sh, docs
+  dispotify/         Discord bot streaming Raspotify to a voice channel
+  bluetooth/         Bluetooth receiver for the projector: setup.sh, watchdog, chime, status/ page
+  wizlight/          WiZ light control
+  robovac/           Roborock vacuum web control
+  dashboard/         home page with every service's state, logs and restart buttons
 ```
 
-Pi-hole and Raspotify also run on the Pi but are third-party: only their configuration is documented
-(in `docs/pi-services.md`), there's no code for them here.
+Pi-hole and Raspotify are third-party: their configuration is here (`system/`), not their code.
 
-## Before any work on the Pi — read first
+## Rules
 
-**Read [docs/pi-services.md](docs/pi-services.md).** The services share one audio card, one Wi-Fi/Bluetooth
-chip, the house's DNS server (Pi-hole) and ~416 MB of RAM, so a change to one can break another.
-Then read the README / CLAUDE.md of the service you're working on.
-
-When you deploy or change something on the Pi:
-- record system changes (files in `/etc`, packages, units) in `docs/pi-changes.md`, with how to revert;
-- update `docs/pi-services.md` (inventory, ports, shared resources).
-
-## Layout rules
-
-- One folder per service in `services/<name>/`, self-contained: code, systemd units, `install.sh` and a README.
-  Install scripts locate their files relative to themselves (`$(dirname "$0")`), so they work from any checkout.
-- A new service follows the conventions in `docs/pi-services.md` ("Conventions for a new service").
-- Configuration shared by several services goes in `system/`, not in a service folder.
-- Secrets never go in the repo (`.env` files are git-ignored; the bot's lives in `services/dispotify/.env`).
+- **Secrets are backed up in the repo, in clear, by the user's choice** (`secrets/`): Wi-Fi PSK, Discord token,
+  Roborock session, Bluetooth link keys, SSH host keys, Pi-hole password hash. So this repo must **never be
+  pushed anywhere public or shared**; warn the user before adding any remote. Outside `secrets/`, keep secrets
+  out of code and docs. Never print them in full; mask them when showing a file.
+- After changing anything that `secrets/` holds (Wi-Fi, pairings, tokens, Pi-hole settings), rerun
+  `./system/backup.sh` and commit `secrets/`.
+- A new service follows "Conventions for a new service" in `docs/pi-services.md`. Install scripts run on the Pi
+  as `acorson` and find their files relative to themselves (`$(dirname "$0")`).
+- Pin what you install (Python `requirements.txt` are exact `pip freeze` output), so a rebuild gives the same Pi.
+- After any change on the Pi: log it in `docs/pi-changes.md` (with revert steps), update `docs/pi-services.md`,
+  and update `docs/pi-rebuild.md` if the from-scratch procedure changed.
+- **Never cut the Pi's power without `sudo poweroff`**: a power cut on 2026-12-04 emptied its Wi-Fi config and
+  took it offline (see `docs/pi-changes.md`). Tell the user the same.
 
 ## Deploying
 
-There's no CI: files are copied to the Pi and installed by each service's `install.sh` (run on the Pi as
-the regular user). The repo's `origin` is a clone on the Pi (`ssh://pihole.local/home/acorson/dispotify`).
-The Discord bot runs from a separate checkout on the Pi, `~/dispotify.instance` — see
-`docs/pi-services.md` for its state and how to update it.
+There's no CI. The repo's `origin` is a clone on the Pi (`ssh://pihole.local/home/acorson/dispotify`) — the only
+remote, so it disappears with a wiped SD card. Changes reach the Pi by `rsync`/`git pull` into a copy, then the
+service's `install.sh`. The bot runs from a separate checkout, `~/dispotify.instance`; how each deployed copy
+relates to the repo is in "Deployed copies vs. this repo" in `docs/pi-services.md`.
+
+## If the Pi is unreachable
+
+Work from what doesn't need the network: the SD card in the Mac (boot partition is FAT; the ext4 root can be
+read and written with Homebrew's `e2fsprogs`: `e2fsck`, `debugfs -c` read-only, `debugfs -w`). The 2026-12-09
+entry of `docs/pi-changes.md` is a worked example. The Mac's built-in SD slot may not read the card: use a USB reader.

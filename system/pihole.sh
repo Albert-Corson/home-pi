@@ -1,0 +1,66 @@
+#!/bin/bash
+# Apply this Pi's Pi-hole settings to a fresh Pi-hole v6 install.
+# Run on the Pi as the regular user, after the Pi-hole installer (see docs/pi-rebuild.md):
+#   ./system/pihole.sh
+#
+# Covers every setting changed from Pi-hole's defaults, the blocklists and the regex rule.
+# Not covered: the admin password (`sudo pihole setpassword`) and the web apps' local
+# names (each service installer adds its own entry to dns.hosts).
+# A teleporter backup (system/backup.sh) restores all of this at once instead.
+
+set -e
+
+if [ "$EUID" -eq 0 ]; then
+    echo "Please run as regular user (not root)"
+    exit 1
+fi
+
+set_cfg() { sudo pihole-FTL --config "$1" "$2" > /dev/null && echo "✓ $1 = $2"; }
+
+# DNS: listen on Wi-Fi only, Cloudflare upstream
+set_cfg dns.interface wlan0
+set_cfg dns.upstreams '["1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001"]'
+
+# DHCP for the house (the B-box keeps its own on: see docs/pi-services.md)
+set_cfg dhcp.active true
+set_cfg dhcp.start 192.168.1.1
+set_cfg dhcp.end 192.168.1.200
+set_cfg dhcp.router 192.168.1.254
+
+# Admin on 8084: port 80 belongs to the home dashboard
+set_cfg webserver.port '8084o,443os,[::]:8084o,[::]:443os'
+set_cfg webserver.interface.theme default-darker
+
+# Router admin name; keep the entries the service installers added
+HOSTS="$(sudo python3 - <<'PY'
+import json, tomllib
+with open("/etc/pihole/pihole.toml", "rb") as f:
+    hosts = tomllib.load(f).get("dns", {}).get("hosts", [])
+hosts = [h for h in hosts if h.split()[1:] != ["mabbox.bytel.fr"]]
+print(json.dumps(["192.168.1.254 mabbox.bytel.fr"] + hosts))
+PY
+)"
+set_cfg dns.hosts "$HOSTS"
+
+# Blocklists (StevenBlack + HaGeZi Pro) and a regex deny rule for Hulu ads
+DB=/etc/pihole/gravity.db
+for url in \
+    https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts \
+    https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/pro.txt \
+    https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/hosts/pro.txt \
+    https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/hosts/pro-compressed.txt \
+    https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt \
+    https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/dnsmasq/pro.txt \
+    https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro.txt \
+    https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro-onlydomains.txt \
+    https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/rpz/pro.txt
+do
+    sudo pihole-FTL sqlite3 "$DB" "INSERT OR IGNORE INTO adlist (address, enabled) VALUES ('$url', 1);"
+done
+# type 3 = regex deny
+sudo pihole-FTL sqlite3 "$DB" \
+    "INSERT OR IGNORE INTO domainlist (type, domain, enabled) VALUES (3, 'diproton-ads-[^\.]*\.hulu\.com\.akadns\.net', 1);"
+echo "✓ Blocklists and regex rule"
+
+sudo pihole -g
+echo "✓ Gravity updated. Set the admin password with: sudo pihole setpassword"
