@@ -98,7 +98,7 @@ curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, u
 ./services/dispotify/install.sh            # venv + packages; then .env (below) and the unit
 ./services/wizlight/install.sh             # http://light.local:8080
 ./services/robovac/install.sh              # http://vacuum.local:8082 (Pillow builds slowly on the Zero)
-./services/dashboard/install.sh            # http://home.local
+./services/dashboard/install.sh            # http://pidash.local
 ```
 
 Dispotify unit (after its `.env` exists):
@@ -149,7 +149,7 @@ bluetoothctl devices Paired                 # XGIMI MoGo 2 Pro, EDIFIER R1280DBs
 free -m                                     # ~280 MB used of 416 with everything running
 ```
 
-Then from the Mac: http://home.local shows every service green; play something on the "Raspotify" Spotify
+Then from the Mac: http://pidash.local shows every service green; play something on the "Raspotify" Spotify
 Connect device (speakers), `!join` in Discord, connect the projector.
 
 ## What differs from the pre-wipe Pi

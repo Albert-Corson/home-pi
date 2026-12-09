@@ -1,6 +1,6 @@
 # Home dashboard
 
-One page for the whole Pi: **http://home.local**
+One page for the whole Pi: **http://pidash.local**
 
 - **Links** to the web apps: Pi-hole admin (`pihole.local:8084/admin`), Bluetooth status, WiZ light, vacuum.
 - **Pi health**: CPU, load, memory, swap (zram), temperature and throttling (`vcgencmd`), storage, Wi-Fi signal,

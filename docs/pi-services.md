@@ -36,13 +36,13 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **btstatus** | Status page of the BT receiver + "reset Bluetooth" button | `btstatus`, `btstatus-mdns`, `dispotify-bt-reset` (oneshot, = watchdog `--force`) | **8081**, `bluetooth.local` | `services/bluetooth/status/` → `/opt/btstatus`, installer `status/install.sh` | root | ≤40 MB |
 | **wizlight** | WiZ bulb control: web app, auto-on at dusk when someone is home (phone presence), dims when the projector connects | `wizlight`, `wizlight-mdns` | **8080**, `light.local` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac`, `robovac-mdns` | **8082**, `vacuum.local` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
-| **dashboard** | Home page: links to the web apps, Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard`, `dashboard-mdns` | **80**, `home.local` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
+| **dashboard** | Home page: links to the web apps, Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard`, `dashboard-mdns` | **80**, `pidash.local` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by every `*-mdns` unit), `ssh`, `NetworkManager`,
 `cron`, `ModemManager`, `cloud-init`. `/etc/systemd/system/pulseaudio.service` exists but is **disabled**
 (leftover; BlueALSA is used instead — don't enable it, it would fight over the audio card).
 
-Port allocation: 80 is the home dashboard (`home.local`, the entry point to everything). Pi-hole's web
+Port allocation: 80 is the home dashboard (`pidash.local`, the entry point to everything). Pi-hole's web
 server was moved off 80 on 2026-11-12: admin on 8084, HTTPS still on 443 (`webserver.port` in
 `/etc/pihole/pihole.toml`). Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8084 Pi-hole.
 **Next free: 8083.**
@@ -51,7 +51,7 @@ server was moved off 80 on 2026-11-12: admin on 8084, HTTPS still on 443 (`webse
 
 ### Pi-hole
 - Local DNS records live in `dns.hosts` (read: `sudo pihole-FTL --config dns.hosts`). Currently:
-  `mabbox.bytel.fr`, `light.local`, `bluetooth.local`, `vacuum.local`, `home.local` → 192.168.1.200.
+  `mabbox.bytel.fr`, `light.local`, `bluetooth.local`, `vacuum.local`, `pidash.local` → 192.168.1.200.
   Installers add their entry by rewriting the whole list — keep the others when you add one.
 - Since 2026-12-09 the house gets DHCP and DNS from the B-box: only the Pi itself (and devices set by hand)
   queries Pi-hole, so a Pi outage no longer cuts the house's internet. Its DHCP range (.1–.200) is still set, inactive.

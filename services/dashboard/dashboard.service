@@ -1,5 +1,5 @@
 [Unit]
-Description=Home dashboard: links, Pi health, service status and restarts (http://home.local)
+Description=Home dashboard: links, Pi health, service status and restarts (http://pidash.local)
 Wants=network-online.target
 After=network-online.target
 

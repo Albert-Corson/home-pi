@@ -4,6 +4,11 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-09 — Dashboard renamed to http://pidash.local
+
+mDNS name and Pi-hole `dns.hosts` entry `home.local` → `pidash.local` (the installer removes the old name).
+Revert: set `HOST_NAME` back in `services/dashboard/install.sh` and the name in `dashboard-mdns.service`, rerun it.
+
 ## 2026-12-09 — Pi-hole DHCP turned off
 
 `dhcp.active = false` (applied live, DNS kept answering). The B-box's DHCP, already on, now serves the house

@@ -1,15 +1,15 @@
 #!/bin/bash
 # Install the home dashboard on the Raspberry Pi.
 # Run on the Pi from this directory: ./install.sh
-# The page is then on http://home.local (port 80; Pi-hole's admin is on 8084).
+# The page is then on http://pidash.local (port 80; Pi-hole's admin is on 8084).
 #
 # Rerun after adding a service to GROUPS in dashboard.py: the polkit rule that
 # allows the restarts is generated from that list.
 
 set -e
 cd "$(dirname "$0")"
-HOST_NAME="home.local"
-OLD_NAMES="dashboard.local"   # previous names, removed from Pi-hole
+HOST_NAME="pidash.local"
+OLD_NAMES="dashboard.local home.local"   # previous names, removed from Pi-hole
 
 if [ "$EUID" -eq 0 ]; then
     echo "Please run as regular user (not root)"
@@ -34,7 +34,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable dashboard dashboard-mdns
 sudo systemctl restart dashboard dashboard-mdns
 
-# home.local: Bonjour (above) for Apple devices, Pi-hole local DNS for the others
+# pidash.local: Bonjour (above) for Apple devices, Pi-hole local DNS for the others
 dpkg -s avahi-utils > /dev/null 2>&1 || sudo apt-get install -y avahi-utils
 if command -v pihole-FTL > /dev/null; then
     PI_IP="$(hostname -I | cut -d' ' -f1)"
