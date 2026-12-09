@@ -21,8 +21,8 @@ set_cfg() { sudo pihole-FTL --config "$1" "$2" > /dev/null && echo "✓ $1 = $2"
 set_cfg dns.interface wlan0
 set_cfg dns.upstreams '["1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001"]'
 
-# DHCP for the house (the B-box keeps its own on: see docs/pi-services.md)
-set_cfg dhcp.active true
+# DHCP: off since 2026-12-09, the B-box serves the house (range kept for reference)
+set_cfg dhcp.active false
 set_cfg dhcp.start 192.168.1.1
 set_cfg dhcp.end 192.168.1.200
 set_cfg dhcp.router 192.168.1.254

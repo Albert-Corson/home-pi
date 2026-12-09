@@ -34,12 +34,7 @@ Limits:
 
 ## Install / update
 
-```bash
-# From the Mac
-rsync -a --exclude __pycache__ services/wizlight/ pihole.local:wizlight/
-# On the Pi
-cd ~/wizlight && ./install.sh
-```
+See Deploying in the root `CLAUDE.md` (installer: `services/wizlight/install.sh`).
 
 - Code: `/opt/wizlight`, config: `/etc/wizlight.json` (bulb MAC, location for the weather, port, projector address, `away_after_minutes`; restart after editing), phone list in the web app, state and settings: `/var/lib/wizlight/state.json`.
 - Logs: `journalctl -u wizlight -f`

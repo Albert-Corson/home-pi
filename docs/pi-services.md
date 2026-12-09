@@ -2,7 +2,7 @@
 
 Inventory of everything running on the Pi, as of **2026-12-09** (checked live over SSH).
 Read this before changing anything on the Pi: the services share one small machine,
-one audio card, one Wi-Fi/Bluetooth chip and the house's DNS server.
+one audio card, one Wi-Fi/Bluetooth chip and ~416 MB of RAM.
 
 `docs/pi-changes.md` is the log of system changes (what changed in `/etc`, how to revert);
 `docs/pi-rebuild.md` rebuilds the Pi from a blank SD card. This file is the map of the whole machine.
@@ -16,7 +16,7 @@ one audio card, one Wi-Fi/Bluetooth chip and the house's DNS server.
 | Network name | `pihole` / `pihole.local`, **192.168.1.200** (Wi-Fi, 2.4 GHz ch. 1), plus a public IPv6 (SLAAC, derived from the MAC; prefix `2001:861:3cc0:3930::/64` since the 2026-12 move) |
 | Network config | NetworkManager connection `netplan-wlan0-Lakaz mama feat. WiFi`, stored by NetworkManager as **`/etc/netplan/90-NM-<uuid>.yaml`** (static IP, gateway 192.168.1.254, DNS 127.0.0.1 + 1.1.1.1); `/etc/NetworkManager/system-connections/` is empty. Never pull the power without `sudo poweroff`: a cut on 2026-12-04 left the Wi-Fi file empty and the Pi offline (see `pi-changes.md`) |
 | Access | `ssh pihole.local` (user `acorson`, key auth works, `sudo` without password) |
-| Router | Bouygues B-box, admin at `mabbox.bytel.fr` (192.168.1.254), hands out `.lan` names. Pi-hole is the house DNS server and runs DHCP (range .1–.200), **but the B-box's DHCP is on too** (seen 2026-12-09): devices get whichever answers first; a box lease gives them the box as DNS, bypassing Pi-hole. The user chose to leave it so |
+| Router | Bouygues B-box, admin at `mabbox.bytel.fr` (192.168.1.254), hands out `.lan` names. **The B-box is the house's DHCP server and gives itself as DNS**, so devices don't use Pi-hole unless set to it by hand (Pi-hole's DHCP was turned off on 2026-12-09) |
 | Audio | USB DAC "AB13X USB Audio" (ALSA card `Audio`, only takes 48 kHz S16_LE) on the single USB port; `snd-aloop` loopback (card `Loopback`) for the Discord bot |
 | Journal | Volatile (no `/var/log/journal`), ~7 MB in RAM: logs are lost on reboot and only go back about a day |
 
@@ -27,7 +27,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 
 | Service | What it does | Units | Port / name | Code (repo → Pi) | Runs as | RAM |
 |---|---|---|---|---|---|---|
-| **Pi-hole** | DNS ad-blocking + DHCP for the whole house, upstream Cloudflare | `pihole-FTL` | 53, 67, **8084** + 443 (admin: `pihole.local:8084/admin`) | not ours (`/opt/pihole`, `/etc/pihole`) — v6 core 6.3 / FTL 6.4.1 | pihole | ~30 MB |
+| **Pi-hole** | DNS ad-blocking (for devices set to use it; DHCP off), upstream Cloudflare | `pihole-FTL` | 53, **8084** + 443 (admin: `pihole.local:8084/admin`) | not ours (`/opt/pihole`, `/etc/pihole`) — v6 core 6.3 / FTL 6.4.1 | pihole | ~30 MB |
 | **Raspotify** | Spotify Connect receiver "Raspotify" (librespot, 320 kbps) | `raspotify` | Spotify Connect (dynamic TCP port) | not ours, config `/etc/raspotify/conf` (`LIBRESPOT_DEVICE="multi_output"`) | raspotify | ~4 MB |
 | **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel | `dispotify` | — | `services/dispotify/` → `~/dispotify.instance` (separate checkout, own venv and `.env`) | acorson | ≤128 MB |
 | **Bluetooth receiver** | Pi is an A2DP sink "Dispotify"; projector audio → USB speakers | `bluetooth`, `bluealsa`, `bluealsa-aplay` (+ drop-in) | BT | `services/bluetooth/` (`setup.sh`, `alsa-projector.conf`) | root / bluealsa | small |
@@ -49,12 +49,12 @@ server was moved off 80 on 2026-11-12: admin on 8084, HTTPS still on 443 (`webse
 
 ## Per-service notes
 
-### Pi-hole (DNS/DHCP for the house)
+### Pi-hole
 - Local DNS records live in `dns.hosts` (read: `sudo pihole-FTL --config dns.hosts`). Currently:
   `mabbox.bytel.fr`, `light.local`, `bluetooth.local`, `vacuum.local`, `home.local` → 192.168.1.200.
   Installers add their entry by rewriting the whole list — keep the others when you add one.
-- **Restarting or rebooting the Pi cuts DNS (and DHCP renewals) for the whole house** for about a minute.
-  Avoid reboots without warning the user; prefer restarting individual units.
+- Since 2026-12-09 the house gets DHCP and DNS from the B-box: only the Pi itself (and devices set by hand)
+  queries Pi-hole, so a Pi outage no longer cuts the house's internet. Its DHCP range (.1–.200) is still set, inactive.
 - Apple devices resolve `.local` names only via mDNS (avahi), never via Pi-hole. That's why each web app has
   a `*-mdns` unit running `avahi-publish -a -R <name> <ip>`. The Pi-hole records are for other devices and
   were not confirmed to answer (a direct `dig` returned nothing during the robovac work).
@@ -89,8 +89,6 @@ Full change log and revert steps: `docs/pi-changes.md`. Key facts:
   previously-connected devices. The projector can also act as a BT sink — connect in the source role only.
 - Netflix drops more than Spotify (likely the projector's own Wi-Fi competing with its BT).
 - `bt-agent` ignores SIGTERM (needs SIGKILL). Pairing right after removing a device can fail while BlueZ is busy: retry.
-- Leftovers safe to delete once the user agrees: `/var/tmp/pi-snapshot` (~1 GB, needed for revert),
-  `/var/tmp/btmon*`, `~/bt-setup`.
 
 ### wizlight
 User docs in `services/wizlight/README.md`. Cross-service points:
@@ -144,8 +142,8 @@ User docs in `services/dashboard/README.md`.
 ## Conventions for a new service
 
 Follow the wizlight/robovac pattern:
-- Code in its own folder `services/<name>/` with an `install.sh` run **on the Pi as the regular user**
-  (sync with `rsync -a --exclude __pycache__ services/<name>/ pihole.local:<name>/`).
+- Code in its own folder `services/<name>/` with an `install.sh` run **on the Pi as the regular user**,
+  from `~/dispotify.instance` after `git pull` (see Deploying in `CLAUDE.md`).
 - Install to `/opt/<name>`, config in `/etc/<name>.json`, state via `StateDirectory=` (`/var/lib/<name>`).
 - Dedicated system user, hardening (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`), `MemoryMax=`.
 - Standard library only when possible (no venv); otherwise a venv in `/opt/<name>/venv`.
@@ -155,8 +153,8 @@ Follow the wizlight/robovac pattern:
 
 ## Working on the Pi safely
 - `pkill -f <pattern>` over SSH kills your own SSH session (the pattern is in its command line). Use `systemctl` or `pgrep` + exact PID.
-- Don't reboot or restart `pihole-FTL` casually (house DNS). Don't restart `bluetooth` while the user is watching something.
-- Snapshot what you change (as done in `/var/tmp/pi-snapshot`) and record it in `docs/pi-changes.md`.
+- Don't restart `bluetooth` while the user is watching something; the Pi's own services need `pihole-FTL` for DNS.
+- Keep a copy of any file you replace (`/var/tmp/<name>.bak-<date>`) and record the change in `docs/pi-changes.md`.
 
 ## Security state (known, not fixed)
 - `secrets/` in this repo holds the Pi's secrets in clear (user's choice, for rebuilds): the repo must stay private.
@@ -179,6 +177,6 @@ and paths.
 - `~/dispotify.instance` is a checkout of `master` (origin: the local `~/dispotify`). The bot runs from its
   `services/dispotify/` folder (`venv/`, `.env`, `logs/` live there, git-ignored). To deploy a bot change:
   `git pull` there, then restart `dispotify` (with the user's approval).
-- `~/wizlight`, `~/robovac-src`, `~/dashboard` and `~/bt-setup` are rsync'd copies used to run the installers;
-  installed code lives in `/opt/<name>` and `/usr/local/sbin`, so the repo layout doesn't matter to running services.
+- `~/wizlight`, `~/robovac-src`, `~/dashboard`, `~/bt-setup`: old installer copies from before, to delete (pending the
+  user's OK). Installers now run from `~/dispotify.instance`.
 - `~/dispotify` is the repo's `origin` (the Mac pushes there). It is the only remote: a wiped SD card loses it.

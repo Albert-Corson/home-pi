@@ -40,7 +40,7 @@ CON="$(nmcli -t -f NAME,TYPE con show | awk -F: '$2 ~ /wireless/ {print $1; exit
 sudo nmcli con modify "$CON" ipv4.method manual ipv4.addresses 192.168.1.200/24 \
     ipv4.gateway 192.168.1.254 ipv4.dns "127.0.0.1 1.1.1.1"
 sudo nmcli con up "$CON"      # SSH drops if the IP changed: reconnect to pihole.local
-sudo apt-get update && sudo apt-get full-upgrade -y && sudo apt-get install -y git rsync
+sudo apt-get update && sudo apt-get full-upgrade -y && sudo apt-get install -y git
 ```
 
 Copy the backup to the Pi, from the Mac at the repo root:
@@ -90,7 +90,7 @@ curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, u
 ```
 
 **Pi-hole settings** — with the backup: `sudo pihole-FTL --teleporter ~/pihole-teleporter.zip`
-(settings, lists, DHCP, admin password), then `sudo pihole -g`. Without it: `./system/pihole.sh` then
+(settings, lists, admin password), then `sudo pihole -g`. Without it: `./system/pihole.sh` then
 `sudo pihole setpassword`. Either way, check `sudo pihole-FTL --config webserver.port` says `8084…`.
 
 ```bash
@@ -154,6 +154,5 @@ Connect device (speakers), `!join` in Discord, connect the projector.
 
 ## What differs from the pre-wipe Pi
 
-Nothing functional. The `~/wizlight`, `~/robovac-src`, `~/dashboard` and `~/bt-setup` copies no longer exist
-(installers run from `~/dispotify.instance`).
+Nothing.
 Python packages are pinned to the versions that ran on 2026-12-09 (`requirements.txt` of each service).

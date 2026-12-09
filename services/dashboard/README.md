@@ -23,7 +23,7 @@ from `GROUPS` by `python3 dashboard.py --polkit-rules`, so the code and the rule
 Not restartable from here on purpose: `bluetooth`, `bluealsa`, `bluealsa-aplay` (use **Reset Bluetooth**,
 which restarts them in the right order and reconnects the projector), and `ssh`.
 
-Restarts that affect other people ask for confirmation with a warning (Pi-hole cuts DNS for the house,
+Restarts that affect other people ask for confirmation with a warning (Pi-hole cuts DNS for devices using it,
 Raspotify stops the music, the bot leaves the voice channel).
 
 ## Adding a service
@@ -33,12 +33,7 @@ Add it to `GROUPS` in `dashboard.py` (unit, whether it can be restarted, an opti
 
 ## Install / update
 
-```bash
-# From the Mac, at the repo root
-rsync -a --exclude __pycache__ services/dashboard/ pihole.local:dashboard/
-# On the Pi
-cd ~/dashboard && ./install.sh
-```
+See Deploying in the root `CLAUDE.md` (installer: `services/dashboard/install.sh`).
 
 - Code: `/opt/dashboard`. No configuration or state files.
 - Logs: `journalctl -u dashboard -f`

@@ -42,9 +42,9 @@ R = "restart"
 GROUPS = [
     {
         "id": "pihole", "name": "Pi-hole", "url": "http://pihole.local:8084/admin/",
-        "about": "DNS and DHCP for the whole house",
+        "about": "DNS ad-blocking (devices set to use it)",
         "units": [
-            ("pihole-FTL.service", R, "DNS stops for the whole house for a few seconds.", None),
+            ("pihole-FTL.service", R, "DNS stops for a few seconds for the Pi's services and devices using Pi-hole.", None),
         ],
     },
     {

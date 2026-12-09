@@ -31,15 +31,4 @@ Notes (Pi Zero 2 W):
 - A paired source such as a projector reconnects by itself when it powers on.
 - If the sound becomes choppy, disconnect and reconnect from the source. Keeping the Pi away from the Wi-Fi router helps.
 
-## Files
-
-| File | Installed as |
-|---|---|
-| `setup.sh` | Installs everything below except the status page |
-| `pair.sh` | Opens a pairing window (run by hand) |
-| `alsa-projector.conf` | `/etc/alsa/conf.d/60-projector.conf` |
-| `watchdog.sh`, `dispotify-bt-watchdog.{service,timer}` | `/usr/local/sbin/dispotify-bt-watchdog`, `/etc/systemd/system/` |
-| `chime.sh`, `make_chime.py`, `dispotify-bt-chime.service` | `/usr/local/sbin/dispotify-bt-chime`, `/usr/local/share/dispotify/bt-connect.wav`, `/etc/systemd/system/` |
-| `status/` (`btstatus.py`, `index.html`, `install.sh`, units) | `/opt/btstatus/`, `/etc/systemd/system/{btstatus,btstatus-mdns,dispotify-bt-reset}.service` |
-
 Every system change made by this setup, and how to revert it: [docs/pi-changes.md](../../docs/pi-changes.md).

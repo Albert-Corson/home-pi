@@ -29,7 +29,7 @@ ssh "$PI" 'sudo tar czf - --ignore-failed-read -C / \
     2>/dev/null' | tar xzf - -C "$DEST/files"
 echo "✓ $DEST/files"
 
-# Pi-hole: settings, lists, DHCP leases, admin password hash (teleporter zip)
+# Pi-hole: settings, lists, admin password hash (teleporter zip)
 NAME="$(ssh "$PI" 'cd /tmp && sudo pihole-FTL --teleporter 2>/dev/null | tail -1')"
 ssh "$PI" "sudo cat '/tmp/$NAME' && sudo rm -f '/tmp/$NAME'" > "$DEST/pihole-teleporter.zip"
 echo "✓ $DEST/pihole-teleporter.zip"

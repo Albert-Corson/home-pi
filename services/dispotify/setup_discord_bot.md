@@ -108,7 +108,7 @@ The bot will now appear in your server's member list (offline until you start it
 
 ## Step 8: Test Bot Connection
 
-After completing the installation steps in the main README:
+After the installation steps of docs/pi-rebuild.md:
 
 ```bash
 # On your Raspberry Pi

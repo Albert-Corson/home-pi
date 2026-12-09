@@ -10,9 +10,13 @@ from no context but this repo. Act like the owner of the machine:
   reproducible from it alone. When you change the Pi, change the repo in the same session, and the reverse.
 - Keep the docs below current: they are your memory between sessions. If something you needed was not
   written down, write it down.
+- **Every decision that changes an earlier one triggers a coherence check**: update or remove whatever it makes
+  wrong — docs, this file, READMEs, code comments — in the same commit. No outdated documentation.
+- **Document only what the code can't tell**: why, gotchas, history that explains the present, state outside
+  the repo. Don't restate what reading the code or a config file gives you.
 - Diagnose before acting and prefer reversible changes.
 - **Get the user's approval before any service interruption**: restarting or stopping a service, a reboot,
-  anything that cuts the house's DNS/DHCP (Pi-hole), Discord, audio, Bluetooth or a web app. Say what goes
+  anything that cuts Pi-hole, Discord, audio, Bluetooth or a web app. Say what goes
   down and for how long, then wait for their yes.
 - **You lead the conversation.** Decide the next step yourself and drive the work forward; ask the user only
   for what you can't do or decide alone (physical actions, passwords, choices that are theirs).
@@ -25,7 +29,7 @@ from no context but this repo. Act like the owner of the machine:
   outcome, then list clearly the actions the user has to take (if any). Details belong in the docs.
 
 The Pi: Raspberry Pi Zero 2 W, `ssh pihole.local` (192.168.1.200, user `acorson`, passwordless `sudo`),
-Debian 13 trixie. It is also the house's DNS (Pi-hole), so a broken Pi means degraded internet for everyone.
+Debian 13 trixie. It runs Pi-hole, but the house gets DHCP and DNS from the B-box router.
 
 ## Where things are documented — read before working
 
@@ -77,9 +81,13 @@ Pi-hole and Raspotify are third-party: their configuration is here (`system/`), 
 ## Deploying
 
 There's no CI. The repo's `origin` is a clone on the Pi (`ssh://pihole.local/home/acorson/dispotify`) — the only
-remote, so it disappears with a wiped SD card. Changes reach the Pi by `rsync`/`git pull` into a copy, then the
-service's `install.sh`. The bot runs from a separate checkout, `~/dispotify.instance`; how each deployed copy
-relates to the repo is in "Deployed copies vs. this repo" in `docs/pi-services.md`.
+remote, so it disappears with a wiped SD card. `~/dispotify.instance` on the Pi is a checkout of `master` that
+everything is installed from:
+
+1. Commit on `master` and push (from the Mac).
+2. `ssh pihole.local 'git -C ~/dispotify.instance pull --ff-only'`.
+3. Run the service's `install.sh` from that checkout (it restarts the service: get the user's approval first).
+   The bot has no installer step for updates: restart `dispotify`.
 
 ## If the Pi is unreachable
 
