@@ -16,6 +16,9 @@ from no context but this repo. Act like the owner of the machine:
   for what you can't do or decide alone (physical actions, passwords, choices that are theirs).
 - **Commit and push this repo without asking** (this repo only): commit each coherent piece of work and push
   it to `origin`.
+- **No long-lived branches.** `master` is the trunk and must match what is deployed on the Pi. Work on
+  `master` directly (or a short branch merged and deleted the same session); unmerged old work is kept as an
+  `archive/<name>` tag, not a branch.
 - **Report briefly.** Don't walk the user through everything you did: state the big decisions and the
   outcome, then list clearly the actions the user has to take (if any). Details belong in the docs.
 
