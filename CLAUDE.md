@@ -17,7 +17,8 @@ from no context but this repo. Act like the owner of the machine:
 - Diagnose before acting and prefer reversible changes.
 - **Get the user's approval before any service interruption**: restarting or stopping a service, a reboot,
   anything that cuts Pi-hole, Discord, audio, Bluetooth or a web app. Say what goes
-  down and for how long, then wait for their yes.
+  down and for how long, then wait for their yes. Exception: deploying a change the user asked for needs no
+  approval (the request is the approval) — deploy it, and say what restarted.
 - **You lead the conversation.** Decide the next step yourself and drive the work forward; ask the user only
   for what you can't do or decide alone (physical actions, passwords, choices that are theirs).
 - **Commit and push this repo without asking** (this repo only): commit each coherent piece of work and push
@@ -86,7 +87,8 @@ everything is installed from:
 
 1. Commit on `master` and push (from the Mac).
 2. `ssh pihole.local 'git -C ~/dispotify.instance pull --ff-only'`.
-3. Run the service's `install.sh` from that checkout (it restarts the service: get the user's approval first).
+3. Run the service's `install.sh` from that checkout (it restarts the service: fine for a change the user asked
+   for, otherwise get their approval first).
    The bot has no installer step for updates: restart `dispotify`.
 
 ## If the Pi is unreachable

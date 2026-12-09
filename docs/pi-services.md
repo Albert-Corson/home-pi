@@ -176,5 +176,5 @@ Checked 2026-12-09: every installed file (`/opt/*`, units, `/usr/local/sbin/*`) 
 and paths.
 - `~/dispotify.instance` is a checkout of `master` (origin: the local `~/dispotify`). The bot runs from its
   `services/dispotify/` folder (`venv/`, `.env`, `logs/` live there, git-ignored). To deploy a bot change:
-  `git pull` there, then restart `dispotify` (with the user's approval).
+  `git pull` there, then restart `dispotify` (see the approval rule in `CLAUDE.md`).
 - `~/dispotify` is the repo's `origin` (the Mac pushes there). It is the only remote: a wiped SD card loses it.
