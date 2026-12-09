@@ -3,7 +3,7 @@
 Controls the WiZ bulb from the Pi, with no WiZ account or cloud (local UDP API on port 38899). The Wiz app on the phone keeps working alongside it.
 
 - **Web app:** `http://light.local:8080` (port 80 belongs to the home dashboard, http://pidash.local). The name is announced over Bonjour/mDNS by `wizlight-mdns.service` (iPhones and Macs only look up `.local` names that way) and is also a Pi-hole local DNS record for other devices. Both point to the Pi's current address at install time; rerun `install.sh` if the Pi's address changes. On/off, brightness, white temperature, colour, and the status of the automatic turn-on.
-- **Automatic turn-on:** when the apartment gets dark and someone is home, the light turns on in warm white (2700 K) at 100%. If nobody is home, it turns on when someone comes back (while it's still dark). It acts once each time, so turning it off by hand sticks. It never turns the light off, and it leaves the light alone if it is already on or the projector is connected.
+- **Automatic turn-on:** when the apartment gets dark and someone is home, the light turns on in warm white (2700 K), at the brightness set in the web app (Settings, default 100%). If nobody is home, it turns on when someone comes back (while it's still dark). It acts once each time, so turning it off by hand sticks. It never turns the light off, and it leaves the light alone if it is already on or the projector is connected.
 - **Presence:** someone is home when one of the phones listed in the web app (Phones) was seen on the Wi-Fi in the last 15 minutes. With no phone listed, it acts as if someone is always home.
 - **Projector:** when the XGIMI projector connects over Bluetooth and the light is on, it is set to warm white at 10%. A reconnect within 2 minutes of a disconnect (e.g. the Bluetooth watchdog resetting the chip) is ignored.
 - **Bulb lookup by MAC:** the bulb is found by broadcast and its address is looked up again whenever it stops answering, so a new DHCP address doesn't matter.
@@ -15,7 +15,7 @@ Every 30 minutes the Pi downloads a 15-minute forecast of solar radiation from [
 - It is **dark** when the radiation drops below the threshold (default 50 W/m²), and stays dark until it rises above 1.5× the threshold, so passing clouds don't toggle it.
 - The light only turns on automatically between the active hours (default 07:00–23:00). Arriving at 07:00 while it's still dark counts as getting dark, so on winter mornings the light turns on at 07:00.
 
-Threshold and hours are set in the web app (Settings). If the light comes on while the room is still bright, lower the threshold; if it comes on too late, raise it.
+Threshold, hours and brightness are set in the web app (Settings). If the light comes on while the room is still bright, lower the threshold; if it comes on too late, raise it.
 
 ## How presence is detected
 

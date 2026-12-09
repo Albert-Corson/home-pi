@@ -3,7 +3,7 @@
 
 - Finds the bulb by its MAC address (its IP can change).
 - Serves a small web app to control it.
-- Turns it on (warm white, 100%) when the apartment gets dark, estimated from
+- Turns it on (warm white, brightness set in the app) when the apartment gets dark, estimated from
   the weather forecast (solar radiation) and the time of day.
 - Dims it to 10% when the projector connects over Bluetooth, if it was on.
 - Only turns it on when someone is home: presence = one of the listed phones
@@ -46,11 +46,12 @@ DEFAULT_SETTINGS = {
     "threshold": 50,          # Outdoor solar radiation (W/m²) below which it is dark inside
     "window_start": "07:00",  # Only turn on automatically between these times
     "window_end": "23:00",
+    "auto_dimming": 100,      # Brightness (%) when it turns on by itself
     "phones": [],             # [{"name", "mac"}]; empty = presence not used, always "home"
 }
 
 WIZ_PORT = 38899
-WARM_WHITE = {"temp": 2700, "dimming": 100}
+WARM_WHITE_TEMP = 2700
 MOVIE_LIGHT = {"temp": 2700, "dimming": 10}
 HYSTERESIS = 1.5            # Dark ends only above threshold * 1.5, so passing clouds don't flap
 TICK_SECONDS = 60
@@ -437,8 +438,9 @@ class App:
                 if self.bulb.get().get("state"):
                     self.event(f"{reason}: light already on, left as it is")
                 else:
-                    self.bulb.set(state=True, **WARM_WHITE)
-                    self.event(f"{reason}: turned the light on (warm white, 100%)")
+                    dimming = self.settings["auto_dimming"]
+                    self.bulb.set(state=True, temp=WARM_WHITE_TEMP, dimming=dimming)
+                    self.event(f"{reason}: turned the light on (warm white, {dimming}%)")
             except BulbError as exc:
                 log.warning("Schedule could not reach the bulb, retrying next minute: %s", exc)
                 with self.lock:
@@ -613,6 +615,11 @@ class App:
             if not 1 <= threshold <= 1000:
                 raise ValueError("threshold must be between 1 and 1000 W/m²")
             new["threshold"] = threshold
+        if "auto_dimming" in changes:
+            dimming = int(changes["auto_dimming"])
+            if not 10 <= dimming <= 100:
+                raise ValueError("brightness must be between 10 and 100%")
+            new["auto_dimming"] = dimming
         for key in ("window_start", "window_end"):
             if key in changes:
                 parse_hhmm(changes[key])

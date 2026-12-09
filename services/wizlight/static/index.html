@@ -189,6 +189,9 @@
         <label class="wide">Dark below (W/m² of sunlight outside)
           <input type="number" id="threshold" min="1" max="1000" step="5" inputmode="numeric">
         </label>
+        <label class="wide">Brightness when it turns on (%)
+          <input type="number" id="autoDimming" min="10" max="100" step="5" inputmode="numeric">
+        </label>
         <label>Only after <input type="time" id="windowStart"></label>
         <label>Only before <input type="time" id="windowEnd"></label>
       </div>
@@ -346,7 +349,7 @@ function render(s) {
     detail = "The light won't turn on by itself.";
   } else if (sc.dark && sc.in_window && sc.home === false) {
     status = "Dark, nobody home";
-    detail = "The light turns on (warm white, 100%) when someone comes home.";
+    detail = `The light turns on (warm white, ${sc.auto_dimming}%) when someone comes home.`;
   } else if (sc.dark && sc.in_window) {
     status = "Dark inside";
     detail = "It turned on (or was already on) when it got dark. It won't turn on again until it gets dark next time.";
@@ -355,7 +358,7 @@ function render(s) {
     detail = `Turns on only between ${sc.window_start} and ${sc.window_end}.`;
   } else {
     status = "Bright enough";
-    detail = `Turns on (warm white, 100%) when daylight drops below ${sc.threshold} W/m².`;
+    detail = `Turns on (warm white, ${sc.auto_dimming}%) when daylight drops below ${sc.threshold} W/m².`;
   }
   $("schedStatus").textContent = status;
   $("schedDetail").textContent = detail;
@@ -378,9 +381,10 @@ function render(s) {
     w.classList.toggle("bad", !!sc.forecast_error);
   }
 
-  const settingsFocused = ["threshold", "windowStart", "windowEnd"].includes(document.activeElement?.id);
+  const settingsFocused = ["threshold", "autoDimming", "windowStart", "windowEnd"].includes(document.activeElement?.id);
   if (!settingsFocused) {
     $("threshold").value = sc.threshold;
+    $("autoDimming").value = sc.auto_dimming;
     $("windowStart").value = sc.window_start;
     $("windowEnd").value = sc.window_end;
   }
@@ -518,6 +522,7 @@ $("enabled").addEventListener("change", e => {
   send("/api/settings", { schedule_enabled: e.target.checked });
 });
 $("threshold").addEventListener("change", e => send("/api/settings", { threshold: +e.target.value }));
+$("autoDimming").addEventListener("change", e => send("/api/settings", { auto_dimming: +e.target.value }));
 $("windowStart").addEventListener("change", e => send("/api/settings", { window_start: e.target.value }));
 $("windowEnd").addEventListener("change", e => send("/api/settings", { window_end: e.target.value }));
 
