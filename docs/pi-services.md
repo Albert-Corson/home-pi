@@ -66,13 +66,13 @@ server was moved off 80 on 2026-11-12: admin on 8084, HTTPS still on 443 (`webse
   `multi_output` goes to `projector_dmix` (speakers) **and** `loopback_dmix` (Discord), so Spotify and the
   projector can play at the same time. `system/asound.conf` is the Pi's exact `/etc/asound.conf` and
   `system/raspotify.conf` its `/etc/raspotify/conf` (both installed by `system/install.sh`).
-- `dispotify.service` runs from `~/dispotify.instance` (deploy checkout, last commit `ad12177`), not from
-  `~/dispotify` (bare-ish clone used as this repo's `origin`).
+- `dispotify.service` runs from `~/dispotify.instance/services/dispotify` (deploy checkout of `master`, own `venv/` and `.env`
+  there), not from `~/dispotify` (the clone used as this repo's `origin`).
 - Was down 2026-10-25 → 2026-11-12: at boot it started before Pi-hole's DNS was ready
   (`ClientConnectorDNSError … discord.com`), hit the restart limit (5 in 300 s) and gave up.
   Fixed 2026-11-12 in `services/dispotify/dispotify.service`: `After=pihole-FTL.service`, an `ExecStartPre` that waits up
   to 2 min for `discord.com` to resolve, and no restart limit (`StartLimitIntervalSec=0`, retry every 30 s).
-  Not yet tested across a real reboot. Log file: `~/dispotify.instance/logs/dispotify.log`.
+  Not yet tested across a real reboot. Log file: `~/dispotify.instance/services/dispotify/logs/dispotify.log`.
 
 ### Bluetooth receiver (projector audio)
 Full change log and revert steps: `docs/pi-changes.md`. Key facts:
@@ -174,12 +174,11 @@ Follow the wizlight/robovac pattern:
 
 ## Deployed copies vs. this repo
 
-Checked 2026-12-09: every installed file (`/opt/*`, units, `/usr/local/sbin/*`) matches the repo, except
-comments and paths. The copies on the Pi predate the 2026-11-12 reorganisation into `services/`:
-- `~/dispotify.instance` (the bot) is a git checkout at `ad12177` (same code as now), with `bot.py`, `venv/`, `.env`
-  and `logs/` at its root, and the installed unit points there. To update it to the new layout: `git pull`, move
-  `.env`, `venv/` and `logs/` into `services/dispotify/`, then install `services/dispotify/dispotify.service`
-  (its paths already use `~/dispotify.instance/services/dispotify`), `daemon-reload` and restart.
+Checked 2026-12-09: every installed file (`/opt/*`, units, `/usr/local/sbin/*`) matches `master`, except comments
+and paths.
+- `~/dispotify.instance` is a checkout of `master` (origin: the local `~/dispotify`). The bot runs from its
+  `services/dispotify/` folder (`venv/`, `.env`, `logs/` live there, git-ignored). To deploy a bot change:
+  `git pull` there, then restart `dispotify` (with the user's approval).
 - `~/wizlight`, `~/robovac-src`, `~/dashboard` and `~/bt-setup` are rsync'd copies used to run the installers;
   installed code lives in `/opt/<name>` and `/usr/local/sbin`, so the repo layout doesn't matter to running services.
 - `~/dispotify` is the repo's `origin` (the Mac pushes there). It is the only remote: a wiped SD card loses it.

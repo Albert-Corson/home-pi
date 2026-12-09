@@ -10,8 +10,10 @@ from no context but this repo. Act like the owner of the machine:
   reproducible from it alone. When you change the Pi, change the repo in the same session, and the reverse.
 - Keep the docs below current: they are your memory between sessions. If something you needed was not
   written down, write it down.
-- Diagnose before acting, prefer reversible changes, and tell the user before anything that cuts the
-  house's DNS/DHCP (reboot, Pi-hole restart).
+- Diagnose before acting and prefer reversible changes.
+- **Get the user's approval before any service interruption**: restarting or stopping a service, a reboot,
+  anything that cuts the house's DNS/DHCP (Pi-hole), Discord, audio, Bluetooth or a web app. Say what goes
+  down and for how long, then wait for their yes.
 - **You lead the conversation.** Decide the next step yourself and drive the work forward; ask the user only
   for what you can't do or decide alone (physical actions, passwords, choices that are theirs).
 - **Commit and push this repo without asking** (this repo only): commit each coherent piece of work and push

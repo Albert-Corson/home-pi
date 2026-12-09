@@ -68,11 +68,11 @@ On the Pi, recreate the repo that the Mac pushes to, and the deploy checkout eve
 git init -q --bare ~/dispotify
 ```
 
-From the Mac (repo root): `git push origin <branch>` (the branch holding the current state, then `master`).
+From the Mac (repo root): `git push origin master` (`master` is what runs on the Pi).
 Back on the Pi:
 
 ```bash
-git clone -q ~/dispotify ~/dispotify.instance && cd ~/dispotify.instance && git checkout <branch>
+git clone -q ~/dispotify ~/dispotify.instance
 ```
 
 All installers below run from `~/dispotify.instance`, as `acorson` (they call `sudo` themselves).
@@ -154,7 +154,6 @@ Connect device (speakers), `!join` in Discord, connect the projector.
 
 ## What differs from the pre-wipe Pi
 
-Nothing functional. Cosmetic differences: the bot runs from the repo's current layout
-(`~/dispotify.instance/services/dispotify/`) instead of the old flat one, and the `~/wizlight`, `~/robovac-src`,
-`~/dashboard` and `~/bt-setup` copies no longer exist (installers run from `~/dispotify.instance`).
+Nothing functional. The `~/wizlight`, `~/robovac-src`, `~/dashboard` and `~/bt-setup` copies no longer exist
+(installers run from `~/dispotify.instance`).
 Python packages are pinned to the versions that ran on 2026-12-09 (`requirements.txt` of each service).

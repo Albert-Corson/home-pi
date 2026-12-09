@@ -7,6 +7,14 @@ Both snapshots are on the Pi in `/var/tmp/pi-snapshot/{before,after}` (full copy
 Every file on `/` modified after the baseline was also swept (`find -newer`) to make
 sure nothing is missing below.
 
+## 2026-12-09 — Bot deploy checkout moved to `master`
+
+`~/dispotify.instance` fast-forwarded from `ad12177` to `master` (same bot code, new `services/` layout); its
+origin is now the local path `/home/acorson/dispotify`. `.env`, `venv/` and `logs/` moved into
+`services/dispotify/`; `/etc/systemd/system/dispotify.service` replaced by `services/dispotify/dispotify.service`
+(paths only) and the bot restarted. Previous unit: `/var/tmp/dispotify.service.bak-20261209`. Revert: move the
+three back to the checkout root, `git checkout ad12177`, restore the unit, `daemon-reload`, restart.
+
 ## 2026-12-09 — Wi-Fi config lost in a power cut, rewritten offline
 
 After the move the Pi no longer joined the Wi-Fi. Cause: it was unplugged without shutdown and
