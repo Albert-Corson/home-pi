@@ -177,6 +177,4 @@ and paths.
 - `~/dispotify.instance` is a checkout of `master` (origin: the local `~/dispotify`). The bot runs from its
   `services/dispotify/` folder (`venv/`, `.env`, `logs/` live there, git-ignored). To deploy a bot change:
   `git pull` there, then restart `dispotify` (with the user's approval).
-- `~/wizlight`, `~/robovac-src`, `~/dashboard`, `~/bt-setup`: old installer copies from before, to delete (pending the
-  user's OK). Installers now run from `~/dispotify.instance`.
 - `~/dispotify` is the repo's `origin` (the Mac pushes there). It is the only remote: a wiped SD card loses it.
