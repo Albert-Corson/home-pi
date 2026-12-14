@@ -17,7 +17,7 @@ rm -rf "$DEST/files" && mkdir -p "$DEST/files" && chmod 700 "$DEST"
 
 # Files and state, under their absolute path (paths that don't exist are skipped)
 ssh "$PI" 'sudo tar czf - --ignore-failed-read -C / \
-    etc/netplan \
+    etc/NetworkManager/system-connections \
     etc/ssh/ssh_host_ed25519_key etc/ssh/ssh_host_ed25519_key.pub \
     etc/ssh/ssh_host_ecdsa_key etc/ssh/ssh_host_ecdsa_key.pub \
     etc/ssh/ssh_host_rsa_key etc/ssh/ssh_host_rsa_key.pub \

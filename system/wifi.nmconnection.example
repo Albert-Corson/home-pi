@@ -1,0 +1,28 @@
+# The Pi's Wi-Fi, as a NetworkManager keyfile (no netplan: NetworkManager rewrote netplan files on its own,
+# once leaving it empty after a power cut and once switching it to psk-sha256, which the B-box refuses).
+# Install as /etc/NetworkManager/system-connections/wifi.nmconnection (root, 0600), remove /etc/netplan/*.yaml,
+# then: sudo nmcli con reload && sudo nmcli con up "Lakaz mama feat. WiFi"
+# The real file, PSK included, is in secrets/files/etc/NetworkManager/system-connections/.
+[connection]
+id=Lakaz mama feat. WiFi
+type=wifi
+interface-name=wlan0
+autoconnect=true
+# Keep retrying forever: after a power cut the B-box can come up after the Pi
+autoconnect-retries=0
+
+[wifi]
+mode=infrastructure
+ssid=Lakaz mama feat. WiFi
+
+[wifi-security]
+key-mgmt=wpa-psk
+psk=<64-hex PSK from Raspberry Pi Imager's network-config, or the plain password>
+
+[ipv4]
+method=manual
+address1=192.168.1.200/24,192.168.1.254
+dns=127.0.0.1;1.1.1.1;
+
+[ipv6]
+method=auto

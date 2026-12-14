@@ -51,7 +51,7 @@ system/            shared config owned by no single service:
   install.sh         snd-aloop + /etc/asound.conf + Raspotify (+ system/raspotify.conf)
   pihole.sh          Pi-hole settings, blocklists, regex rule (fresh install without a backup)
   backup.sh          run from the Mac: copies the Pi's secrets and state into secrets/
-  wifi.yaml.example  the Pi's Wi-Fi/static IP as netplan (template, no secret)
+  wifi.nmconnection.example  the Pi's Wi-Fi/static IP (template, no secret)
 secrets/           backup of the Pi's secrets and state, IN CLEAR (files/<absolute path>, Pi-hole teleporter zip)
 services/<name>/   one self-contained folder per service: code, systemd units, install.sh, docs
   dispotify/         Discord bot streaming Raspotify to a voice channel

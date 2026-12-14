@@ -14,7 +14,7 @@ one audio card, one Wi-Fi/Bluetooth chip and ~416 MB of RAM.
 | Hardware | Raspberry Pi Zero 2 W Rev 1.0, ~416 MB usable RAM + 415 MB swap (zram), 29 GB SD (5.5 GB used) |
 | OS | Debian 13 (trixie), kernel 6.12 rpt, aarch64 |
 | Network name | `pihole` / `pihole.local`, **192.168.1.200** (Wi-Fi, 2.4 GHz ch. 1), plus a public IPv6 (SLAAC, derived from the MAC; prefix `2001:861:3cc0:3930::/64` since the 2026-12 move) |
-| Network config | NetworkManager connection `netplan-wlan0-Lakaz mama feat. WiFi`, stored by NetworkManager as **`/etc/netplan/90-NM-<uuid>.yaml`** (static IP, gateway 192.168.1.254, DNS 127.0.0.1 + 1.1.1.1); `/etc/NetworkManager/system-connections/` is empty. Never pull the power without `sudo poweroff`: a cut on 2026-12-04 left the Wi-Fi file empty and the Pi offline (see `pi-changes.md`) |
+| Network config | NetworkManager keyfile **`/etc/NetworkManager/system-connections/wifi.nmconnection`** (WPA2-PSK, static IP, gateway 192.168.1.254, DNS 127.0.0.1 + 1.1.1.1, retries forever); `/etc/netplan/` must stay empty: NetworkManager rewrote netplan files on its own, which broke the Wi-Fi twice (see `pi-changes.md`). Never pull the power without `sudo poweroff` |
 | Access | `ssh pihole.local` (user `acorson`, key auth works, `sudo` without password) |
 | Router | Bouygues B-box, admin at `mabbox.bytel.fr` (192.168.1.254), hands out `.lan` names. **The B-box is the house's DHCP server and gives itself as DNS**, so devices don't use Pi-hole unless set to it by hand (Pi-hole's DHCP was turned off on 2026-12-09) |
 | Audio | USB DAC "AB13X USB Audio" (ALSA card `Audio`, only takes 48 kHz S16_LE) on the single USB port; `snd-aloop` loopback (card `Loopback`) for the Discord bot |

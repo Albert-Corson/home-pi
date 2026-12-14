@@ -35,11 +35,6 @@ on first boot (cloud-init applies the settings above).
 From the Mac: `ssh-keygen -R pihole.local` (unless you restore the host keys below), then `ssh pihole.local`.
 
 ```bash
-# Static IP (Pi-hole needs it). NetworkManager stores it in /etc/netplan/90-NM-<uuid>.yaml.
-CON="$(nmcli -t -f NAME,TYPE con show | awk -F: '$2 ~ /wireless/ {print $1; exit}')"
-sudo nmcli con modify "$CON" ipv4.method manual ipv4.addresses 192.168.1.200/24 \
-    ipv4.gateway 192.168.1.254 ipv4.dns "127.0.0.1 1.1.1.1"
-sudo nmcli con up "$CON"      # SSH drops if the IP changed: reconnect to pihole.local
 sudo apt-get update && sudo apt-get full-upgrade -y && sudo apt-get install -y git
 ```
 
@@ -55,10 +50,14 @@ Then on the Pi:
 ```bash
 # SSH host keys: the Mac's known_hosts stays valid
 sudo tar xzf ~/pi-files.tgz -C / etc/ssh && sudo systemctl restart ssh
+# Wi-Fi with the static IP (Pi-hole needs it), as a NetworkManager keyfile: no netplan files
+sudo tar xzf ~/pi-files.tgz -C / etc/NetworkManager/system-connections
+sudo rm -f /etc/netplan/*.yaml
+sudo nmcli con reload && sudo nmcli con up "Lakaz mama feat. WiFi"   # SSH drops if the IP changed: reconnect
 ```
 
-The backed-up `secrets/files/etc/netplan/*.yaml` is the reference for the Wi-Fi settings; [`system/wifi.yaml.example`](../system/wifi.yaml.example)
-is the same thing as a template.
+Without the backup: fill in [`system/wifi.nmconnection.example`](../system/wifi.nmconnection.example) and install it the
+same way.
 
 ## 3. Put the code on the Pi
 
