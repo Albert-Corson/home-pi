@@ -36,7 +36,7 @@ Your bot is now created!
 5. Save the token to your `.env` file:
 
 ```bash
-cd ~/dispotify
+cd ~/home-pi/services/dispotify
 nano .env
 # Add this line (replace with your actual token):
 DISCORD_TOKEN=your_actual_bot_token_here
@@ -112,7 +112,7 @@ After the installation steps of docs/pi-rebuild.md:
 
 ```bash
 # On your Raspberry Pi
-cd ~/dispotify
+cd ~/home-pi/services/dispotify
 source venv/bin/activate
 python bot.py
 ```

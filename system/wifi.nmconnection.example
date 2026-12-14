@@ -2,7 +2,7 @@
 # once leaving it empty after a power cut and once switching it to psk-sha256, which the B-box refuses).
 # Install as /etc/NetworkManager/system-connections/wifi.nmconnection (root, 0600), remove /etc/netplan/*.yaml,
 # then: sudo nmcli con reload && sudo nmcli con up "Lakaz mama feat. WiFi"
-# The real file, PSK included, is in secrets/files/etc/NetworkManager/system-connections/.
+# The real file, PSK included, is in the encrypted backup (secrets.tar.age).
 [connection]
 id=Lakaz mama feat. WiFi
 type=wifi

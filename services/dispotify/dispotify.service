@@ -1,6 +1,6 @@
 [Unit]
 Description=Dispotify - Discord Raspotify Audio Streaming Bot
-Documentation=file:///home/acorson/dispotify.instance/services/dispotify/CLAUDE.md
+Documentation=file:///home/acorson/home-pi/services/dispotify/CLAUDE.md
 # Pi-hole on this Pi is the DNS server: start after it, and keep retrying
 # (the bot gave up for good on 2026-10-25 when DNS wasn't ready at boot)
 After=network-online.target raspotify.service pihole-FTL.service
@@ -12,17 +12,17 @@ StartLimitIntervalSec=0
 Type=simple
 User=acorson
 Group=acorson
-WorkingDirectory=/home/acorson/dispotify.instance/services/dispotify
+WorkingDirectory=/home/acorson/home-pi/services/dispotify
 
 # Environment
 Environment="PYTHONUNBUFFERED=1"
-EnvironmentFile=/home/acorson/dispotify.instance/services/dispotify/.env
+EnvironmentFile=/home/acorson/home-pi/services/dispotify/.env
 
 # Wait up to 2 min for DNS (pihole-FTL is Type=simple, so After= doesn't mean it answers yet)
 ExecStartPre=/bin/sh -c 'for i in $(seq 60); do getent hosts discord.com > /dev/null && exit 0; sleep 2; done; exit 1'
 
 # Start command
-ExecStart=/home/acorson/dispotify.instance/services/dispotify/venv/bin/python /home/acorson/dispotify.instance/services/dispotify/bot.py
+ExecStart=/home/acorson/home-pi/services/dispotify/venv/bin/python /home/acorson/home-pi/services/dispotify/bot.py
 
 # Resource limits (critical for Pi Zero 2 W with 512MB RAM)
 # Limit memory to 128MB (leaves plenty for system, Pi-hole, Raspotify)
@@ -39,7 +39,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/acorson/dispotify.instance/services/dispotify/logs
+ReadWritePaths=/home/acorson/home-pi/services/dispotify/logs
 
 # Logging
 StandardOutput=journal

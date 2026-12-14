@@ -1,19 +1,18 @@
 #!/bin/bash
 # Back up everything the code can't recreate (secrets, pairings, Pi-hole state) into
-# secrets/ in this repo, so a wiped Pi can be rebuilt exactly (docs/pi-rebuild.md).
-# Run from the Mac, at any time (read-only on the Pi), then commit secrets/:
+# secrets.tar.age at the repo root, encrypted to the public key in system/age-recipient.txt,
+# so a wiped Pi can be rebuilt exactly (docs/pi-rebuild.md). Needs `age` (brew install age).
+# Run from the Mac, at any time (read-only on the Pi), then commit secrets.tar.age:
 #   ./system/backup.sh
-#
-# secrets/ holds the Wi-Fi PSK, Discord token, Roborock session, Bluetooth link keys,
-# SSH host keys and Pi-hole's password hash IN CLEAR: this repo must never be pushed
-# anywhere public.
+# Decrypting needs the user's private key (~/.config/home-pi/age-key.txt, copy in their
+# password manager):  age -d -i ~/.config/home-pi/age-key.txt secrets.tar.age | tar x
+# gives secrets/files/<absolute path> and secrets/pihole-teleporter.zip.
 
 set -e
 cd "$(dirname "$0")/.."
-DEST=secrets
 PI="${PI:-pihole.local}"
-
-rm -rf "$DEST/files" && mkdir -p "$DEST/files" && chmod 700 "$DEST"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/secrets/files"
 
 # Files and state, under their absolute path (paths that don't exist are skipped)
 ssh "$PI" 'sudo tar czf - --ignore-failed-read -C / \
@@ -24,15 +23,13 @@ ssh "$PI" 'sudo tar czf - --ignore-failed-read -C / \
     var/lib/bluetooth var/lib/bluealsa \
     etc/wizlight.json var/lib/wizlight \
     var/lib/robovac \
-    home/acorson/dispotify.instance/.env \
-    home/acorson/dispotify.instance/services/dispotify/.env \
-    2>/dev/null' | tar xzf - -C "$DEST/files"
-echo "✓ $DEST/files"
+    home/acorson/home-pi/services/dispotify/.env \
+    2>/dev/null' | tar xzf - -C "$TMP/secrets/files"
 
 # Pi-hole: settings, lists, admin password hash (teleporter zip)
 NAME="$(ssh "$PI" 'cd /tmp && sudo pihole-FTL --teleporter 2>/dev/null | tail -1')"
-ssh "$PI" "sudo cat '/tmp/$NAME' && sudo rm -f '/tmp/$NAME'" > "$DEST/pihole-teleporter.zip"
-echo "✓ $DEST/pihole-teleporter.zip"
+ssh "$PI" "sudo cat '/tmp/$NAME' && sudo rm -f '/tmp/$NAME'" > "$TMP/secrets/pihole-teleporter.zip"
 
-date '+%Y-%m-%d %H:%M %Z' > "$DEST/BACKUP_DATE"
-find "$DEST" -type f | sort
+date '+%Y-%m-%d %H:%M %Z' > "$TMP/secrets/BACKUP_DATE"
+tar cf - -C "$TMP" secrets | age -R system/age-recipient.txt -o secrets.tar.age
+echo "✓ secrets.tar.age ($(find "$TMP/secrets" -type f | wc -l | tr -d " ") files, $(cat "$TMP/secrets/BACKUP_DATE"))"

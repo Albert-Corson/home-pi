@@ -22,7 +22,7 @@ from no context but this repo. Act like the owner of the machine:
 - **You lead the conversation.** Decide the next step yourself and drive the work forward; ask the user only
   for what you can't do or decide alone (physical actions, passwords, choices that are theirs).
 - **Commit and push this repo without asking** (this repo only): commit each coherent piece of work and push
-  it to `origin`.
+  it to both remotes (`origin` = GitHub, `pi`).
 - **No long-lived branches.** `master` is the trunk and must match what is deployed on the Pi. Work on
   `master` directly (or a short branch merged and deleted the same session); unmerged old work is kept as an
   `archive/<name>` tag, not a branch.
@@ -50,9 +50,10 @@ docs/              pi-services.md (map), pi-changes.md (change log), pi-rebuild.
 system/            shared config owned by no single service:
   install.sh         snd-aloop + /etc/asound.conf + Raspotify (+ system/raspotify.conf)
   pihole.sh          Pi-hole settings, blocklists, regex rule (fresh install without a backup)
-  backup.sh          run from the Mac: copies the Pi's secrets and state into secrets/
+  backup.sh          run from the Mac: the Pi's secrets and state → secrets.tar.age (encrypted)
+  age-recipient.txt  public key the backup is encrypted to
   wifi.nmconnection.example  the Pi's Wi-Fi/static IP (template, no secret)
-secrets/           backup of the Pi's secrets and state, IN CLEAR (files/<absolute path>, Pi-hole teleporter zip)
+secrets.tar.age    encrypted backup of the Pi's secrets and state (decrypts to secrets/, git-ignored)
 services/<name>/   one self-contained folder per service: code, systemd units, install.sh, docs
   dispotify/         Discord bot streaming Raspotify to a voice channel
   bluetooth/         Bluetooth receiver for the projector: setup.sh, watchdog, chime, status/ page
@@ -65,12 +66,13 @@ Pi-hole and Raspotify are third-party: their configuration is here (`system/`), 
 
 ## Rules
 
-- **Secrets are backed up in the repo, in clear, by the user's choice** (`secrets/`): Wi-Fi PSK, Discord token,
-  Roborock session, Bluetooth link keys, SSH host keys, Pi-hole password hash. So this repo must **never be
-  pushed anywhere public or shared**; warn the user before adding any remote. Outside `secrets/`, keep secrets
-  out of code and docs. Never print them in full; mask them when showing a file.
-- After changing anything that `secrets/` holds (Wi-Fi, pairings, tokens, Pi-hole settings), rerun
-  `./system/backup.sh` and commit `secrets/`.
+- **Secrets live in the repo only encrypted**, in `secrets.tar.age` (age, to `system/age-recipient.txt`): Wi-Fi PSK,
+  Discord token, Roborock session, Bluetooth link keys, SSH host keys, Pi-hole's teleporter backup. Only the
+  user's private key decrypts it (`~/.config/home-pi/age-key.txt` on their Mac + their password manager); you
+  never need it except to rebuild, and the user types it. Never commit a decrypted `secrets/` or any secret in
+  clear; never print secrets in full, mask them when showing a file.
+- After changing anything the backup holds (Wi-Fi, pairings, tokens, Pi-hole settings), rerun
+  `./system/backup.sh` and commit `secrets.tar.age`.
 - A new service follows "Conventions for a new service" in `docs/pi-services.md`. Install scripts run on the Pi
   as `acorson` and find their files relative to themselves (`$(dirname "$0")`).
 - Pin what you install (Python `requirements.txt` are exact `pip freeze` output), so a rebuild gives the same Pi.
@@ -81,12 +83,12 @@ Pi-hole and Raspotify are third-party: their configuration is here (`system/`), 
 
 ## Deploying
 
-There's no CI. The repo's `origin` is a clone on the Pi (`ssh://pihole.local/home/acorson/dispotify`) — the only
-remote, so it disappears with a wiped SD card. `~/dispotify.instance` on the Pi is a checkout of `master` that
-everything is installed from:
+There's no CI. Remotes: `origin` = GitHub (`git@github.com:Albert-Corson/home-pi.git`, private), `pi` = a bare repo
+on the Pi (`ssh://pihole.local/home/acorson/home-pi.git`), so the Pi needs no GitHub credentials. `~/home-pi` on
+the Pi is a checkout of `master` that everything is installed from:
 
-1. Commit on `master` and push (from the Mac).
-2. `ssh pihole.local 'git -C ~/dispotify.instance pull --ff-only'`.
+1. Commit on `master` and push to both remotes (from the Mac).
+2. `ssh pihole.local 'git -C ~/home-pi pull --ff-only'`.
 3. Run the service's `install.sh` from that checkout (it restarts the service: fine for a change the user asked
    for, otherwise get their approval first).
    The bot has no installer step for updates: restart `dispotify`.

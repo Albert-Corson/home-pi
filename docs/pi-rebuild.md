@@ -1,16 +1,14 @@
 # Rebuilding the Pi from scratch
 
 How to wipe the SD card and get back the Pi exactly as it runs today (state of **2026-12-09**).
-Secrets, pairings and Pi-hole's state are backed up **in this repo**, in [`secrets/`](../secrets/), by
-[`system/backup.sh`](../system/backup.sh) (date in `secrets/BACKUP_DATE`). If they are missing or stale, the
+Secrets, pairings and Pi-hole's state are backed up **in this repo**, encrypted, in `secrets.tar.age`, by
+[`system/backup.sh`](../system/backup.sh) (date in `secrets/BACKUP_DATE` once decrypted). If they are missing or stale, the
 steps still work; the "no backup" notes say what has to be redone by hand.
 
 ## 0. Before wiping
 
-1. **Back up** (from the Mac, Pi online): `./system/backup.sh`, then commit `secrets/`.
-2. **The repo's `origin` is a clone on the Pi** (`ssh://pihole.local/home/acorson/dispotify`): wiping the Pi
-   deletes it. Make sure the Mac's working copy has every commit (`git log origin/master..` is empty and the
-   working tree is committed), or push to another remote first.
+1. **Back up** (from the Mac, Pi online): `./system/backup.sh`, then commit and push `secrets.tar.age`.
+2. The code is on GitHub (`origin`); nothing else is needed from the Pi.
 3. Note what the backup can't hold: the Pi user's password (your choice), Pi-hole's admin password
    (its hash is in the teleporter backup).
 
@@ -38,11 +36,13 @@ From the Mac: `ssh-keygen -R pihole.local` (unless you restore the host keys bel
 sudo apt-get update && sudo apt-get full-upgrade -y && sudo apt-get install -y git
 ```
 
-Copy the backup to the Pi, from the Mac at the repo root:
+Decrypt the backup and copy it to the Pi, from the Mac at the repo root (needs the user's private key and
+`brew install age`):
 
 ```bash
+age -d -i ~/.config/home-pi/age-key.txt secrets.tar.age | tar xf -      # → secrets/ (git-ignored)
 tar czf - -C secrets/files etc var home | ssh pihole.local 'cat > pi-files.tgz'
-scp secrets/pihole-teleporter.zip pihole.local:
+scp secrets/pihole-teleporter.zip pihole.local: && rm -rf secrets
 ```
 
 Then on the Pi:
@@ -64,17 +64,17 @@ same way.
 On the Pi, recreate the repo that the Mac pushes to, and the deploy checkout everything is installed from:
 
 ```bash
-git init -q --bare ~/dispotify
+git init -q --bare ~/home-pi.git
 ```
 
-From the Mac (repo root): `git push origin master` (`master` is what runs on the Pi).
+From the Mac (repo root): `git push pi master` (`master` is what runs on the Pi).
 Back on the Pi:
 
 ```bash
-git clone -q ~/dispotify ~/dispotify.instance
+git clone -q ~/home-pi.git ~/home-pi
 ```
 
-All installers below run from `~/dispotify.instance`, as `acorson` (they call `sudo` themselves).
+All installers below run from `~/home-pi`, as `acorson` (they call `sudo` themselves).
 
 ## 4. Install, in this order
 
@@ -82,7 +82,7 @@ Order matters: the Bluetooth setup defines `projector_dmix`, which `/etc/asound.
 Pi-hole must exist before the web apps register their names; the dashboard goes last.
 
 ```bash
-cd ~/dispotify.instance
+cd ~/home-pi
 ./services/bluetooth/setup.sh Audio        # BlueZ/BlueALSA sink, projector_dmix, watchdog, chime, Wi-Fi powersave off
 ./system/install.sh                        # snd-aloop, /etc/asound.conf, Raspotify + its conf
 curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, upstream Cloudflare, keep the static IP
@@ -122,8 +122,8 @@ sudo chown -R --reference=/var/lib/wizlight /var/lib/wizlight
 sudo tar xzf ~/pi-files.tgz -C / var/lib/robovac
 sudo chown -R robovac:robovac /var/lib/robovac && sudo chmod 600 /var/lib/robovac/auth.json
 # Discord token (the backup may hold it under either path)
-sudo tar xzf ~/pi-files.tgz -C /tmp home/acorson/dispotify.instance
-find /tmp/home -name .env -exec install -m 600 -o acorson -g acorson {} ~/dispotify.instance/services/dispotify/.env \;
+sudo tar xzf ~/pi-files.tgz -C /tmp home/acorson
+find /tmp/home -name .env -exec install -m 600 -o acorson -g acorson {} ~/home-pi/services/dispotify/.env \;
 sudo rm -rf /tmp/home ~/pi-files.tgz ~/pihole-teleporter.zip
 sudo systemctl start bluetooth wizlight robovac dispotify
 sudo systemctl restart bluealsa bluealsa-aplay

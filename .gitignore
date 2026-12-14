@@ -36,5 +36,5 @@ Thumbs.db
 .coverage
 htmlcov/
 
-# Secrets are backed up in the repo on purpose (system/backup.sh)
-!secrets/**
+# Decrypted backup (the encrypted one, secrets.tar.age, is committed)
+secrets/

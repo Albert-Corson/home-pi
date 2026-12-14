@@ -29,7 +29,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 |---|---|---|---|---|---|---|
 | **Pi-hole** | DNS ad-blocking (for devices set to use it; DHCP off), upstream Cloudflare | `pihole-FTL` | 53, **8084** + 443 (admin: `pihole.local:8084/admin`) | not ours (`/opt/pihole`, `/etc/pihole`) — v6 core 6.3 / FTL 6.4.1 | pihole | ~30 MB |
 | **Raspotify** | Spotify Connect receiver "Raspotify" (librespot, 320 kbps) | `raspotify` | Spotify Connect (dynamic TCP port) | not ours, config `/etc/raspotify/conf` (`LIBRESPOT_DEVICE="multi_output"`) | raspotify | ~4 MB |
-| **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel | `dispotify` | — | `services/dispotify/` → `~/dispotify.instance` (separate checkout, own venv and `.env`) | acorson | ≤128 MB |
+| **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel | `dispotify` | — | `services/dispotify/` → `~/home-pi/services/dispotify` (own venv and `.env`) | acorson | ≤128 MB |
 | **Bluetooth receiver** | Pi is an A2DP sink "Dispotify"; projector audio → USB speakers | `bluetooth`, `bluealsa`, `bluealsa-aplay` (+ drop-in) | BT | `services/bluetooth/` (`setup.sh`, `alsa-projector.conf`) | root / bluealsa | small |
 | **BT watchdog** | Every 30 s, reloads `hci_uart` if the chip stops answering, then reconnects the devices that were connected | `dispotify-bt-watchdog.timer` / `.service` | — | `services/bluetooth/watchdog.sh` → `/usr/local/sbin/dispotify-bt-watchdog` | root | — |
 | **BT chime** | Plays a chime on the speakers when a BT device connects | `dispotify-bt-chime` | — | `services/bluetooth/chime.sh` → `/usr/local/sbin/dispotify-bt-chime`, WAV from `services/bluetooth/make_chime.py` → `/usr/local/share/dispotify/bt-connect.wav` | root | ~8 MB |
@@ -66,13 +66,12 @@ server was moved off 80 on 2026-11-12: admin on 8084, HTTPS still on 443 (`webse
   `multi_output` goes to `projector_dmix` (speakers) **and** `loopback_dmix` (Discord), so Spotify and the
   projector can play at the same time. `system/asound.conf` is the Pi's exact `/etc/asound.conf` and
   `system/raspotify.conf` its `/etc/raspotify/conf` (both installed by `system/install.sh`).
-- `dispotify.service` runs from `~/dispotify.instance/services/dispotify` (deploy checkout of `master`, own `venv/` and `.env`
-  there), not from `~/dispotify` (the clone used as this repo's `origin`).
+- `dispotify.service` runs from `~/home-pi/services/dispotify` (deploy checkout of `master`, own `venv/` and `.env` there).
 - Was down 2026-10-25 → 2026-11-12: at boot it started before Pi-hole's DNS was ready
   (`ClientConnectorDNSError … discord.com`), hit the restart limit (5 in 300 s) and gave up.
   Fixed 2026-11-12 in `services/dispotify/dispotify.service`: `After=pihole-FTL.service`, an `ExecStartPre` that waits up
   to 2 min for `discord.com` to resolve, and no restart limit (`StartLimitIntervalSec=0`, retry every 30 s).
-  Not yet tested across a real reboot. Log file: `~/dispotify.instance/services/dispotify/logs/dispotify.log`.
+  Not yet tested across a real reboot. Log file: `~/home-pi/services/dispotify/logs/dispotify.log`.
 
 ### Bluetooth receiver (projector audio)
 Full change log and revert steps: `docs/pi-changes.md`. Key facts:
@@ -143,7 +142,7 @@ User docs in `services/dashboard/README.md`.
 
 Follow the wizlight/robovac pattern:
 - Code in its own folder `services/<name>/` with an `install.sh` run **on the Pi as the regular user**,
-  from `~/dispotify.instance` after `git pull` (see Deploying in `CLAUDE.md`).
+  from `~/home-pi` after `git pull` (see Deploying in `CLAUDE.md`).
 - Install to `/opt/<name>`, config in `/etc/<name>.json`, state via `StateDirectory=` (`/var/lib/<name>`).
 - Dedicated system user, hardening (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`), `MemoryMax=`.
 - Standard library only when possible (no venv); otherwise a venv in `/opt/<name>/venv`.
@@ -157,8 +156,7 @@ Follow the wizlight/robovac pattern:
 - Keep a copy of any file you replace (`/var/tmp/<name>.bak-<date>`) and record the change in `docs/pi-changes.md`.
 
 ## Security state (known, not fixed)
-- `secrets/` in this repo holds the Pi's secrets in clear (user's choice, for rebuilds): the repo must stay private.
-  Its only remote is the clone on the Pi itself.
+- The repo is on GitHub (private) with the Pi's secrets only in `secrets.tar.age`, encrypted to the user's key.
 - No web app has a password: anyone on the home Wi-Fi can use them (btstatus can reset Bluetooth, runs as root;
   the dashboard can restart the services listed in its polkit rule, including Pi-hole).
 - SSH: `PasswordAuthentication yes`, `PermitRootLogin without-password`. Recommended (not done): password login off, root login `no`.
@@ -174,7 +172,5 @@ Follow the wizlight/robovac pattern:
 
 Checked 2026-12-09: every installed file (`/opt/*`, units, `/usr/local/sbin/*`) matches `master`, except comments
 and paths.
-- `~/dispotify.instance` is a checkout of `master` (origin: the local `~/dispotify`). The bot runs from its
-  `services/dispotify/` folder (`venv/`, `.env`, `logs/` live there, git-ignored). To deploy a bot change:
-  `git pull` there, then restart `dispotify` (see the approval rule in `CLAUDE.md`).
-- `~/dispotify` is the repo's `origin` (the Mac pushes there). It is the only remote: a wiped SD card loses it.
+- `~/home-pi` is a checkout of `master` (origin: the local bare repo `~/home-pi.git`, which the Mac pushes to as
+  `pi`). The bot runs from its `services/dispotify/` folder (`venv/`, `.env`, `logs/` live there, git-ignored).

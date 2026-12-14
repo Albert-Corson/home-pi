@@ -4,6 +4,13 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-14 — Repo moved to GitHub as `home-pi`
+
+`~/dispotify` (the Mac's push target) replaced by the bare repo `~/home-pi.git`; the deploy checkout
+`~/dispotify.instance` moved to `~/home-pi` (its `.env`, `venv/`, `logs/` with it) and `dispotify.service` points
+there; bot restarted. The secrets backup is now encrypted (`secrets.tar.age`) and the clear-text copies were
+purged from git history, which rewrote every commit hash.
+
 ## 2026-12-14 — Wi-Fi moved from netplan to a NetworkManager keyfile
 
 After a power cut on 2026-12-13 the Pi stayed off the Wi-Fi again. The netplan file was intact this time, but
@@ -11,7 +18,7 @@ NetworkManager had rewritten it at the 2026-12-09 boot with `key-management: psk
 loaded that and never associated with the B-box. Fixed with the SD card in the Mac (`debugfs -w`): removed
 `/etc/netplan/90-NM-79fe77d9-….yaml`, wrote `/etc/NetworkManager/system-connections/wifi.nmconnection`
 (same SSID, PSK, IP; `key-mgmt=wpa-psk`, `autoconnect-retries=0`). NetworkManager no longer rewrites it by itself.
-Revert: the old netplan file is in git history (`secrets/files/etc/netplan/`).
+Revert: rebuild the netplan file from the keyfile's values (`system/wifi.nmconnection.example`).
 
 ## 2026-12-09 — Dashboard renamed to http://pidash.local
 

@@ -251,7 +251,7 @@ def main():
             print(f"    ALSA_DEVICE=\"{best['device']}\"")
             print(f"    AUDIO_SAMPLE_RATE={best['rate']}")
             print()
-            print("  Edit: /home/acorson/dispotify.instance/services/dispotify/.env")
+            print("  Edit: /home/acorson/home-pi/services/dispotify/.env")
         else:
             print("✓ Current configuration should work!")
             print()
