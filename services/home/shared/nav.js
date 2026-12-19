@@ -7,6 +7,7 @@
     ["/bluetooth/", "Bluetooth"],
     ["/vacuum/", "Vacuum"],
     ["/pihole/", "Pi-hole"],   // Pi-hole's own UI: it can't load this bar
+    ["/system/", "System"],
   ];
   const path = location.pathname;
   // Longest matching prefix wins, so "/" is current only on the hub itself

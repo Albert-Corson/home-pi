@@ -1,6 +1,7 @@
-# Home dashboard
+# System dashboard
 
-The hub of **http://home.local** (served at `/` by nginx, see `services/home/`).
+The technical page of **http://home.local/system/** (served by nginx, see `services/home/`; the home page `/`
+holds the everyday controls).
 
 - **Links** to the web apps on the same name: `/light/`, `/bluetooth/`, `/vacuum/`, `/pihole/` (Pi-hole admin).
 - **Pi health**: CPU, load, memory, swap (zram), temperature and throttling (`vcgencmd`), storage, Wi-Fi signal,

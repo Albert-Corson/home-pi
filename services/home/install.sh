@@ -32,6 +32,8 @@ dpkg -s avahi-utils > /dev/null 2>&1 || sudo apt-get install -y avahi-utils
 
 sudo install -d /opt/home/shared
 sudo install -m 644 shared/home.css shared/nav.js /opt/home/shared/
+sudo install -d /opt/home/www
+sudo install -m 644 www/index.html /opt/home/www/
 sudo install -m 644 nginx-home.conf /etc/nginx/sites-available/home
 sudo ln -sf ../sites-available/home /etc/nginx/sites-enabled/home
 sudo rm -f /etc/nginx/sites-enabled/default

@@ -4,6 +4,13 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-19 — Home page with each app's controls; dashboard moved to /system/
+
+`http://home.local/` is now a static page (`/opt/home/www/index.html`, served by nginx) with the core actions of
+each app; the technical dashboard moved to `/system/` (still port 8083). Other unknown paths return 404 instead of
+reaching the dashboard. Revert: deploy the previous `services/home/` and `services/dashboard/`, rerun both installers,
+`sudo rm -r /opt/home/www`.
+
 ## 2026-12-19 — One name for every web app: http://home.local (nginx)
 
 New `services/home/`: Debian's `nginx` on port 80 (site

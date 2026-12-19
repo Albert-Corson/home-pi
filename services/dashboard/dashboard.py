@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Home dashboard for the Raspberry Pi (the hub of http://home.local): links to the web apps, health of the Pi
+"""System dashboard for the Raspberry Pi (http://home.local/system/): links to the web apps, health of the Pi
 and of each service, logs, and restart buttons.
 
   GET  /                 the page (index.html)

@@ -4,7 +4,8 @@ Every web app on the Pi is reached through one name, **http://home.local**, from
 
 | Path | App | Behind it |
 |---|---|---|
-| `/` | Home dashboard (the hub) | `127.0.0.1:8083` |
+| `/` | Home page: the main controls of each app (`www/index.html`, static) | `/opt/home/www/` |
+| `/system/` | Technical dashboard (Pi health, services, logs, restarts) | `127.0.0.1:8083` |
 | `/light/` | WiZ light | `:8080` |
 | `/bluetooth/` | Bluetooth receiver | `:8081` |
 | `/vacuum/` | Roborock vacuum | `:8082` |
@@ -14,6 +15,9 @@ Every web app on the Pi is reached through one name, **http://home.local**, from
 - **nginx** (Debian package) on port 80, config `nginx-home.conf` → `/etc/nginx/sites-available/home` (Debian's
   default site is disabled), `MemoryMax` drop-in `nginx-limits.conf`. Install/update: `./install.sh` (see
   Deploying in the root `CLAUDE.md`); run the dashboard's installer first, it frees port 80.
+- **Home page** (`www/index.html`): one card per app with its core actions (light on/off and brightness,
+  Bluetooth status and pairing, vacuum clean/pause/dock and Roborock routines), calling each app's own API through
+  its prefix (`/light/api/…`). No backend of its own: when an app's API changes, check this page too.
 - **Name**: `home-mdns` publishes `home.local` over mDNS (Apple devices only resolve `.local` that way), and the
   installer puts `home.local` in Pi-hole's `dns.hosts` for the others. `pihole.local` stays the Pi's hostname (SSH).
 - The installer also removes what came before (2026-12-19): the `*-mdns` units and Pi-hole records of
@@ -40,7 +44,7 @@ Each app's `<head>` includes:
 (absolute paths on purpose: served at the root by the proxy, whatever the app's prefix).
 
 - **`nav.js`** inserts a `<header class="home-nav">` at the top of `<body>`: Home `/`, Light `/light/`,
-  Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Pi-hole `/pihole/`, the current one marked
+  Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Pi-hole `/pihole/`, System `/system/`, the current one marked
   `aria-current="page"`. Apps don't draw a competing top bar, and don't style bare `header`/`nav` elements.
   Pi-hole's own UI can't load it: it only gets the link.
 - **`home.css`**: light and dark (`prefers-color-scheme`), system font. Variables: `--bg`, `--surface`,

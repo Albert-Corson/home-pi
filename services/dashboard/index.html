@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
-<title>Home</title>
+<title>System</title>
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
 <style>
@@ -84,7 +84,7 @@
 <body>
 <main>
   <div class="page-head">
-    <h1 id="title">Home</h1>
+    <h1 id="title">System</h1>
     <span class="muted small num" id="subtitle">Loading…</span>
   </div>
 
@@ -257,7 +257,7 @@ function render() {
   if (!state) return;
   const h = state.host;
   $("title").textContent = h.hostname;
-  document.title = `${h.hostname} · Home`;
+  document.title = `${h.hostname} · System`;
   $("subtitle").textContent = `Up ${duration(h.uptime)} · updated ${new Date(state.now * 1000).toLocaleTimeString()}`;
   renderAlerts(); renderLinks(); renderTiles(); renderGroups(); renderProcs();
 }

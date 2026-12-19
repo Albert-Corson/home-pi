@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home</title>
+<link rel="stylesheet" href="/_shared/home.css">
+<script src="/_shared/nav.js" defer></script>
+<!-- Home page of http://home.local: the main controls of each app, through the apps' own APIs
+     (/light/api/…, /bluetooth/api/…, /vacuum/api/…). Static, served by nginx from /opt/home/www.
+     The full pages stay one tap away (title links); the technical dashboard is /system/. -->
+<style>
+  main { max-width: 980px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left)) 32px; }
+  .card h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .card h2 a { color: inherit; }
+  .card h2 .more { margin-left: auto; font-size: 13px; font-weight: 500; }
+  .status { font-size: 17px; font-weight: 600; margin: 6px 0 2px; }
+  .sub { color: var(--text-muted); font-size: 13px; margin-bottom: 12px; min-height: 1.4em; }
+  .big { width: 100%; padding: 14px; font-size: 16px; font-weight: 600; }
+  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .actions button { padding: 12px 6px; }
+  .slider { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .slider input { flex: 1; }
+  .section { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+             color: var(--text-muted); margin: 14px 0 6px; }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .item { display: flex; align-items: center; gap: 8px; }
+  .item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .err { color: var(--err); font-size: 13px; margin-top: 8px; min-height: 0; }
+  .err:empty { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="grid">
+
+    <section class="card" id="light">
+      <h2><a href="/light/">Light</a> <span id="light-badge" class="badge">…</span><a class="more" href="/light/">More</a></h2>
+      <div class="sub" id="light-sub"></div>
+      <button class="big" id="light-toggle" disabled>…</button>
+      <div class="slider">
+        <span class="muted">Brightness</span>
+        <input type="range" id="light-dim" min="10" max="100" step="5" disabled>
+        <span id="light-dim-val" class="muted" style="width:3em;text-align:right"></span>
+      </div>
+      <div class="err" id="light-err"></div>
+    </section>
+
+    <section class="card" id="bt">
+      <h2><a href="/bluetooth/">Bluetooth</a> <span id="bt-badge" class="badge">…</span><a class="more" href="/bluetooth/">More</a></h2>
+      <div class="status" id="bt-status">…</div>
+      <div class="sub" id="bt-sub"></div>
+      <button class="big" id="bt-pair" disabled>Pair a new device</button>
+      <div id="bt-new"></div>
+      <div class="err" id="bt-err"></div>
+    </section>
+
+    <section class="card" id="vac">
+      <h2><a href="/vacuum/">Vacuum</a> <span id="vac-badge" class="badge">…</span><a class="more" href="/vacuum/">More</a></h2>
+      <div class="status" id="vac-status">…</div>
+      <div class="sub" id="vac-sub"></div>
+      <div class="actions">
+        <button class="primary" id="vac-clean" disabled>Clean</button>
+        <button id="vac-pause" disabled>Pause</button>
+        <button id="vac-dock" disabled>Dock</button>
+      </div>
+      <div id="vac-routines"></div>
+      <div class="err" id="vac-err"></div>
+    </section>
+
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function call(url, body, method = "POST") {
+  const opts = { method, cache: "no-store" };
+  if (method === "POST") { opts.headers = { "Content-Type": "application/json" }; opts.body = JSON.stringify(body || {}); }
+  const r = await fetch(url, opts);
+  let data = {};
+  try { data = await r.json(); } catch {}
+  if (!r.ok || data.ok === false || data.error) throw new Error(data.error || `${r.status} ${r.statusText}`);
+  return data;
+}
+function badge(el, text, kind) { el.textContent = text; el.className = "badge" + (kind ? " " + kind : ""); }
+// Runs an action from a button: disables it meanwhile, shows the error under the card, then refreshes
+async function act(btn, errEl, fn, refresh) {
+  btn.disabled = true; errEl.textContent = "";
+  try { await fn(); } catch (e) { errEl.textContent = e.message; }
+  await refresh();
+}
+
+/* ---------- Light (/light/api) ---------- */
+let light = null, dimming = false;
+async function refreshLight() {
+  try {
+    light = (await call("/light/api/state", null, "GET")).bulb;
+    $("light-err").textContent = light.error || "";
+  } catch (e) { light = null; $("light-err").textContent = e.message; }
+  const ok = light && light.state !== undefined && light.state !== null;
+  const on = ok && light.state;
+  badge($("light-badge"), !ok ? "Unreachable" : on ? "On" : "Off", !ok ? "err" : on ? "ok" : "");
+  $("light-sub").textContent = ok ? (on ? `${light.dimming ?? "?"}% brightness` : "The light is off") : "";
+  const t = $("light-toggle");
+  t.disabled = !ok; t.textContent = on ? "Turn off" : "Turn on"; t.className = "big" + (on ? "" : " primary");
+  const d = $("light-dim");
+  d.disabled = !on;
+  if (!dimming && ok && light.dimming) { d.value = light.dimming; $("light-dim-val").textContent = light.dimming + "%"; }
+}
+$("light-toggle").onclick = e => act(e.target, $("light-err"),
+  () => call("/light/api/light", { on: !(light && light.state) }), refreshLight);
+$("light-dim").oninput = e => { dimming = true; $("light-dim-val").textContent = e.target.value + "%"; };
+$("light-dim").onchange = async e => {
+  try { await call("/light/api/light", { dimming: +e.target.value }); $("light-err").textContent = ""; }
+  catch (err) { $("light-err").textContent = err.message; }
+  dimming = false; refreshLight();
+};
+
+/* ---------- Bluetooth (/bluetooth/api) ---------- */
+let bt = null;
+async function refreshBt() {
+  try { bt = await call("/bluetooth/api/status", null, "GET"); $("bt-err").textContent = ""; }
+  catch (e) { bt = null; $("bt-err").textContent = e.message; }
+  const p = $("bt-pair");
+  if (!bt) { badge($("bt-badge"), "Unreachable", "err"); $("bt-status").textContent = "—"; p.disabled = true; return; }
+  const devices = bt.devices || [];
+  const connected = devices.filter(d => d.connected && d.source);
+  const target = devices.find(d => d.target);
+  if (!bt.chip_ok) badge($("bt-badge"), "Chip not responding", "err");
+  else if (bt.resetting) badge($("bt-badge"), "Restarting", "warn");
+  else if (bt.streaming) badge($("bt-badge"), "Playing", "ok");
+  else if (connected.length) badge($("bt-badge"), "Connected", "ok");
+  else badge($("bt-badge"), "Idle", "");
+  $("bt-status").textContent = connected.length ? connected.map(d => d.name || d.address).join(", ") : "No device connected";
+  $("bt-sub").textContent = target ? `Target source: ${target.name || target.address}` : "No target source chosen";
+  const pairing = bt.pairing || {};
+  if (pairing.active) {
+    const left = Math.max(0, Math.round(pairing.until - Date.now() / 1000));
+    p.textContent = `Stop pairing (${left} s) — pick "Dispotify" on the device`;
+    p.className = "big";
+  } else { p.textContent = "Pair a new device"; p.className = "big primary"; }
+  p.disabled = !bt.chip_ok || bt.resetting;
+  const fresh = (pairing.new || []).filter(n => !devices.find(d => d.address === n.address && d.target));
+  $("bt-new").innerHTML = fresh.length ? `<div class="section">Just paired</div><div class="list">${fresh.map(n =>
+    `<div class="item"><span class="name">${esc(n.name || n.address)}</span>
+     <button class="primary" data-target="${esc(n.address)}">Set as target</button></div>`).join("")}</div>` : "";
+}
+$("bt-pair").onclick = e => act(e.target, $("bt-err"),
+  () => call("/bluetooth/api/pairing", { action: bt && bt.pairing && bt.pairing.active ? "stop" : "start" }), refreshBt);
+$("bt-new").onclick = e => {
+  const b = e.target.closest("button[data-target]");
+  if (b) act(b, $("bt-err"), () => call("/bluetooth/api/target", { address: b.dataset.target }), refreshBt);
+};
+
+/* ---------- Vacuum (/vacuum/api) ---------- */
+const CLEANING = ["cleaning", "spot_cleaning", "zoned_cleaning", "segment_cleaning", "going_to_target", "mapping"];
+let vac = null, routinesLoaded = false;
+async function refreshVac() {
+  try { vac = await call("/vacuum/api/state", null, "GET"); $("vac-err").textContent = ""; }
+  catch (e) { vac = null; $("vac-err").textContent = e.message; }
+  const btns = ["vac-clean", "vac-pause", "vac-dock"].map($);
+  if (!vac || !vac.logged_in || !vac.status) {
+    badge($("vac-badge"), !vac ? "Unreachable" : !vac.logged_in ? "Signed out" : "Connecting", !vac ? "err" : "warn");
+    $("vac-status").textContent = "—";
+    $("vac-sub").innerHTML = vac && !vac.logged_in ? 'Sign in on the <a href="/vacuum/">vacuum page</a>.' : "";
+    btns.forEach(b => b.disabled = true);
+    return;
+  }
+  const s = vac.status, st = s.state;
+  const cleaning = CLEANING.includes(st), paused = st === "paused";
+  const docked = !!s.charging || ["charging", "charging_complete", "emptying_the_bin", "washing_the_mop"].includes(st);
+  const err = s.error_label || (st === "error" ? "Error" : null);
+  badge($("vac-badge"), err ? "Error" : cleaning ? "Cleaning" : docked ? "Docked" : (s.state_label || st),
+        err ? "err" : cleaning ? "ok" : "");
+  $("vac-status").textContent = err || s.state_label || st;
+  $("vac-sub").textContent = `Battery ${s.battery ?? "?"}%` + (cleaning && s.clean_area_m2 ? ` · ${s.clean_area_m2} m² so far` : "");
+  const [clean, pause, dock] = btns;
+  clean.textContent = paused ? "Resume" : "Clean";
+  clean.disabled = cleaning; pause.disabled = !cleaning; dock.disabled = docked && !paused;
+  if (!routinesLoaded) loadRoutines();
+}
+async function loadRoutines() {
+  routinesLoaded = true;
+  try {
+    const { routines } = await call("/vacuum/api/routines", null, "GET");
+    $("vac-routines").innerHTML = routines.length ? `<div class="section">Routines</div><div class="row" style="gap:8px">${
+      routines.map(r => `<button data-routine="${r.id}">▶ ${esc(r.name)}</button>`).join("")}</div>` : "";
+  } catch { routinesLoaded = false; }
+}
+$("vac-clean").onclick = e => act(e.target, $("vac-err"),
+  () => call("/vacuum/api/action/" + (vac && vac.status.state === "paused" ? "resume" : "start")), refreshVac);
+$("vac-pause").onclick = e => act(e.target, $("vac-err"), () => call("/vacuum/api/action/pause"), refreshVac);
+$("vac-dock").onclick = e => act(e.target, $("vac-err"), () => call("/vacuum/api/action/dock"), refreshVac);
+$("vac-routines").onclick = e => {
+  const b = e.target.closest("button[data-routine]");
+  if (b) act(b, $("vac-err"), () => call("/vacuum/api/routines/run", { id: +b.dataset.routine }), async () => {
+    b.disabled = false; await refreshVac();
+  });
+};
+
+/* ---------- refresh loop: only while the page is visible ---------- */
+const refreshAll = () => Promise.allSettled([refreshLight(), refreshBt(), refreshVac()]);
+let timer = null;
+function schedule() {
+  clearInterval(timer);
+  if (document.visibilityState === "visible") { refreshAll(); timer = setInterval(refreshAll, 3000); }
+}
+document.addEventListener("visibilitychange", schedule);
+schedule();
+</script>
+</body>
+</html>
