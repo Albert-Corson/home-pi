@@ -1,14 +1,18 @@
 [Unit]
-Description=Dispotify: Bluetooth receiver status page (http://bluetooth.local:8081)
+Description=Dispotify: Bluetooth receiver page (http://home.local/bluetooth/, port 8081)
 After=network-online.target bluetooth.service
 Wants=network-online.target
 
 [Service]
 ExecStart=/usr/bin/python3 /opt/btstatus/btstatus.py
 Environment=PYTHONUNBUFFERED=1 BTSTATUS_PORT=8081
-# Root: RSSI/link quality (raw HCI), the journal and starting the reset unit
+# Root: RSSI/link quality (raw HCI), the journal, the reset unit and pairing
+# /var/lib/btstatus/target: the chosen source, also read by the watchdog
+StateDirectory=btstatus
 Restart=always
 RestartSec=5
+# bt-agent (pairing window) ignores SIGTERM: don't wait 90 s for it on stop
+TimeoutStopSec=5
 MemoryMax=40M
 ProtectHome=yes
 PrivateTmp=yes

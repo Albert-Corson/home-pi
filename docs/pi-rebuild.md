@@ -93,7 +93,7 @@ curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, u
 `sudo pihole setpassword`. Either way, check `sudo pihole-FTL --config webserver.port` says `…8084…` (not 80).
 
 ```bash
-./services/bluetooth/status/install.sh     # port 8081
+./services/bluetooth/status/install.sh     # http://home.local/bluetooth/ (port 8081)
 ./services/dispotify/install.sh            # venv + packages; then .env (below) and the unit
 ./services/wizlight/install.sh             # port 8080
 ./services/robovac/install.sh              # port 8082 (Pillow builds slowly on the Zero)
@@ -114,7 +114,8 @@ With `~/pi-files.tgz` on the Pi (tar paths have no leading `/`):
 
 ```bash
 sudo systemctl stop bluetooth wizlight robovac dispotify
-# Bluetooth pairings (projector, Edifier speaker) and BlueALSA volumes. Same Pi = same adapter address.
+# Bluetooth pairings (source devices, Edifier speaker) and BlueALSA volumes. Same Pi = same adapter address.
+# The target source (/var/lib/btstatus/target) is not backed up: pick it again on the Bluetooth page.
 sudo tar xzf ~/pi-files.tgz -C / var/lib/bluetooth var/lib/bluealsa
 # wizlight: config and the phone list used for presence
 sudo tar xzf ~/pi-files.tgz -C / etc/wizlight.json var/lib/wizlight
@@ -131,7 +132,8 @@ sudo systemctl restart bluealsa bluealsa-aplay
 ```
 
 Without a backup:
-- **Bluetooth**: `./services/bluetooth/pair.sh`, then pick "Dispotify" on the projector; same for the Edifier speaker.
+- **Bluetooth**: on http://home.local/bluetooth/, "Ouvrir l'appairage", pick "Dispotify" on the source device
+  (TV…) and choose it as the target; same window for the Edifier speaker (or `./services/bluetooth/pair.sh`).
 - **wizlight**: add the phone again on http://home.local/light/ (presence list).
 - **robovac**: log in once on http://home.local/vacuum/ (Roborock e-mail + code).
 - **Discord**: token from the Discord developer portal (`services/dispotify/setup_discord_bot.md`) into
@@ -150,7 +152,7 @@ free -m                                     # ~280 MB used of 416 with everythin
 ```
 
 Then from the Mac: http://home.local shows every service green (and its top bar opens each app); play something on the "Raspotify" Spotify
-Connect device (speakers), `!join` in Discord, connect the projector.
+Connect device (speakers), `!join` in Discord, connect the Bluetooth source device.
 
 ## What differs from the pre-wipe Pi
 

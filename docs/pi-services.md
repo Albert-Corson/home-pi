@@ -30,10 +30,10 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **Pi-hole** | DNS ad-blocking (for devices set to use it; DHCP off), upstream Cloudflare | `pihole-FTL` | 53, **8084** on loopback (admin: `home.local/pihole/`) | not ours (`/opt/pihole`, `/etc/pihole`) — v6 core 6.3 / FTL 6.4.1 | pihole | ~30 MB |
 | **Raspotify** | Spotify Connect receiver "Raspotify" (librespot, 320 kbps) | `raspotify` | Spotify Connect (dynamic TCP port) | not ours, config `/etc/raspotify/conf` (`LIBRESPOT_DEVICE="multi_output"`) | raspotify | ~4 MB |
 | **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel | `dispotify` | — | `services/dispotify/` → `~/home-pi/services/dispotify` (own venv and `.env`) | acorson | ≤128 MB |
-| **Bluetooth receiver** | Pi is an A2DP sink "Dispotify"; projector audio → USB speakers | `bluetooth`, `bluealsa`, `bluealsa-aplay` (+ drop-in) | BT | `services/bluetooth/` (`setup.sh`, `alsa-projector.conf`) | root / bluealsa | small |
-| **BT watchdog** | Every 30 s, reloads `hci_uart` if the chip stops answering, then reconnects the devices that were connected | `dispotify-bt-watchdog.timer` / `.service` | — | `services/bluetooth/watchdog.sh` → `/usr/local/sbin/dispotify-bt-watchdog` | root | — |
+| **Bluetooth receiver** | Pi is an A2DP sink "Dispotify"; a source device's audio → USB speakers | `bluetooth`, `bluealsa`, `bluealsa-aplay` (+ drop-in) | BT | `services/bluetooth/` (`setup.sh`, `alsa-projector.conf`) | root / bluealsa | small |
+| **BT watchdog** | Every 30 s, reloads `hci_uart` if the chip stops answering, then calls back the target source (no target: the devices that were connected) | `dispotify-bt-watchdog.timer` / `.service` | — | `services/bluetooth/watchdog.sh` → `/usr/local/sbin/dispotify-bt-watchdog` | root | — |
 | **BT chime** | Plays a chime on the speakers when a BT device connects | `dispotify-bt-chime` | — | `services/bluetooth/chime.sh` → `/usr/local/sbin/dispotify-bt-chime`, WAV from `services/bluetooth/make_chime.py` → `/usr/local/share/dispotify/bt-connect.wav` | root | ~8 MB |
-| **btstatus** | Status page of the BT receiver + "reset Bluetooth" button | `btstatus`, `dispotify-bt-reset` (oneshot, = watchdog `--force`) | **8081**, `home.local/bluetooth/` | `services/bluetooth/status/` → `/opt/btstatus`, installer `status/install.sh` | root | ≤40 MB |
+| **btstatus** | BT receiver page: status, paired devices, pairing, target source, "reset Bluetooth" button | `btstatus`, `dispotify-bt-reset` (oneshot, = watchdog `--force`) | **8081**, `home.local/bluetooth/` | `services/bluetooth/status/` → `/opt/btstatus`, state `/var/lib/btstatus/target`, installer `status/install.sh` | root | ≤40 MB |
 | **wizlight** | WiZ bulb control: web app, auto-on at dusk when someone is home (phone presence), optionally dims when a chosen Bluetooth device connects (set in the web app) | `wizlight` | **8080**, `home.local/light/` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac` | **8082**, `home.local/vacuum/` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
 | **home** | http://home.local: nginx reverse proxy (one path per app), shared look `/_shared/`, the `home.local` name | `nginx` (+ drop-in), `home-mdns` | **80**, `home.local` | `services/home/` → `/etc/nginx/sites-available/home`, `/opt/home/shared` | root + www-data | ~10 MB, ≤40 MB |
@@ -77,21 +77,30 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
   to 2 min for `discord.com` to resolve, and no restart limit (`StartLimitIntervalSec=0`, retry every 30 s).
   Not yet tested across a real reboot. Log file: `~/home-pi/services/dispotify/logs/dispotify.log`.
 
-### Bluetooth receiver (projector audio)
+### Bluetooth receiver (source device audio)
 Full change log and revert steps: `docs/pi-changes.md`. Key facts:
-- Source: XGIMI MoGo 2 Pro projector `50:E4:78:60:99:55` (paired, trusted). Also paired, must be kept:
-  Edifier speaker `64:68:76:03:A5:7F`.
-- `bluealsa-aplay` plays to `projector_out` (plug → `projector_dmix` on `hw:Audio,0`, 170 ms buffer ≈ +85 ms delay).
+- Managed from its page (`home.local/bluetooth/`): connected device, pairing, connect/disconnect/forget, and the
+  **target source** (`/var/lib/btstatus/target`, one MAC), the only device the Pi calls by itself (btstatus
+  auto-connect with backoff, watchdog call-back). No target = old behaviour (call back whatever was connected).
+- Paired: XGIMI MoGo 2 Pro projector `50:E4:78:60:99:55` (the source until the 2026-12 move; a TV will replace
+  it), Edifier R1280DBs speaker `64:68:76:03:A5:7F`. **Keep the Edifier**: it is the BlueALSA output device in
+  `/etc/asound.conf` (`pcm.bluetooth`, `defaults.bluealsa.device`; why bluealsa keeps `-p a2dp-source`). The page
+  reads `/etc/asound.conf` and refuses to forget any device named there.
+- `bluealsa-aplay` plays to `projector_out` (plug → `projector_dmix` on `hw:Audio,0`, 170 ms buffer ≈ +85 ms
+  delay). The ALSA names keep "projector" (other services use them); they mean "BT receiver output".
 - The Wi-Fi and Bluetooth share one chip (BCM43436/CYW). It **freezes silently** during A2DP: BlueZ still
-  says "connected" but every HCI command times out, and the projector can't reconnect. Wi-Fi power saving was
+  says "connected" but every HCI command times out, and the source can't reconnect. Wi-Fi power saving was
   the main trigger (now off via `/etc/NetworkManager/conf.d/99-wifi-powersave-off.conf`); the watchdog covers
   the remaining freezes. Next step if it gets worse: `krnbt_baudrate` in `config.txt` (needs a reboot).
 - The Pi sits right next to the router (Wi-Fi at -11 dBm, 2.4 GHz ch. 1, the band Bluetooth uses).
   Moving it 1–2 m away was suggested, not done.
-- The projector reconnects on its own only at power-on, not after a drop: hence the watchdog reconnecting
-  previously-connected devices. The projector can also act as a BT sink — connect in the source role only.
+- The projector reconnected on its own only at power-on, not after a drop: hence the call-backs. It can also act
+  as a BT sink, so sources are connected with the A2DP source profile only (`bluetoothctl connect <mac> 0000110a-…`).
+  Whether a TV accepts a connection started by the Pi is unknown until it arrives.
 - Netflix drops more than Spotify (likely the projector's own Wi-Fi competing with its BT).
-- `bt-agent` ignores SIGTERM (needs SIGKILL). Pairing right after removing a device can fail while BlueZ is busy: retry.
+- `bt-agent` ignores SIGTERM (needs SIGKILL; btstatus kills it, `TimeoutStopSec=5`). Pairing right after removing
+  a device can fail while BlueZ is busy: retry. Always give one-shot `bluetoothctl` a non-terminal stdin and a
+  `timeout`: otherwise it stays interactive and never exits.
 
 ### wizlight
 User docs in `services/wizlight/README.md`. Cross-service points:
@@ -148,7 +157,7 @@ User docs in `services/dashboard/README.md`.
 |---|---|---|
 | USB speaker `hw:Audio,0` | Raspotify, bluealsa-aplay, chime | Always open it through `projector_dmix` / `projector_out`, never `hw:` directly (else "device busy"). 48 kHz S16_LE only |
 | Loopback `hw:Loopback,0,0` | Raspotify → Dispotify | Through `loopback_dmix`; `multi` only works when both slaves are dmix with identical params |
-| BT chip (`hci0`) | BT receiver, watchdog, btstatus, wizlight (reads), Wi-Fi | Anything that restarts `bluetooth` may trigger reconnect logic in wizlight/chime. The watchdog reloads `hci_uart` and restarts `bluetooth`, `bluealsa`, `bluealsa-aplay` |
+| BT chip (`hci0`) | BT receiver, watchdog, btstatus (pairing, connects), wizlight (reads), Wi-Fi | Anything that restarts `bluetooth` may trigger reconnect logic in wizlight/chime. The watchdog reloads `hci_uart` and restarts `bluetooth`, `bluealsa`, `bluealsa-aplay`. btstatus pages the target at most every 30 s → 10 min while it is away |
 | Wi-Fi (same chip) | everything networked | Keep power saving off. Heavy Wi-Fi traffic can cause BT dropouts |
 | DNS / Pi-hole | whole house + every service needing internet | Units needing DNS at boot: `After=pihole-FTL.service` is not enough (it's `Type=simple`); wait for resolution or retry without a start limit (see `services/dispotify/dispotify.service`) |
 | System D-Bus | wizlight, chime, avahi-publish | `DynamicUser=` units **can't** reach the system bus on this Pi → use a real system user (`useradd --system`) |
@@ -176,7 +185,8 @@ Follow the wizlight/robovac pattern:
 
 ## Security state (known, not fixed)
 - The repo is on GitHub (private) with the Pi's secrets only in `secrets.tar.age`, encrypted to the user's key.
-- No web app has a password: anyone on the home Wi-Fi can use them (btstatus can reset Bluetooth, runs as root;
+- No web app has a password: anyone on the home Wi-Fi can use them (btstatus can reset Bluetooth, open a pairing window
+  and forget devices, runs as root;
   the dashboard can restart the services listed in its polkit rule, including Pi-hole).
 - SSH: `PasswordAuthentication yes`, `PermitRootLogin without-password`. Recommended (not done): password login off, root login `no`.
 - nginx (home.local) listens on IPv4 only on purpose. Other services listen on IPv6 too and the Pi has a public IPv6; there is no firewall on the Pi (no ufw/nftables).

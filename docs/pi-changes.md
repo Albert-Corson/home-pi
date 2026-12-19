@@ -33,6 +33,19 @@ The projector coupling (dim on connect, no auto-on while connected) became the o
 deleted. Revert: deploy the previous `services/wizlight/` and remove the three `bt_*` keys from `state.json`
 (harmless if left: the old code ignores them).
 
+## 2026-12-19 — Bluetooth receiver managed from its page, target source
+
+After the move the projector is no longer in the speakers' room and a TV will be the source: the page
+(`services/bluetooth/status/`) now manages paired devices, pairing and the **target source**
+(`/var/lib/btstatus/target`, created by `StateDirectory=` in `btstatus.service`), which the watchdog reads to
+call that device back after a reset instead of "whatever was connected". Sources are now connected with the A2DP
+source profile only. The page moved behind the home.local proxy (`/bluetooth/`): `btstatus-mdns.service` and
+the `bluetooth.local` Pi-hole record are no longer created by `status/install.sh` (removed by the proxy work).
+No target is set at install: until one is chosen the watchdog behaves as before.
+
+Revert: check out the previous `services/bluetooth/` and rerun `status/install.sh` (restores the units, the
+watchdog and the page), then `sudo rm -r /var/lib/btstatus`. Pairings made from the page stay until forgotten.
+
 ## 2026-12-14 — Repo moved to GitHub as `home-pi`
 
 `~/dispotify` (the Mac's push target) replaced by the bare repo `~/home-pi.git`; the deploy checkout

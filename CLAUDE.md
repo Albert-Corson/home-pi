@@ -56,7 +56,7 @@ system/            shared config owned by no single service:
 secrets.tar.age    encrypted backup of the Pi's secrets and state (decrypts to secrets/, git-ignored)
 services/<name>/   one self-contained folder per service: code, systemd units, install.sh, docs
   dispotify/         Discord bot streaming Raspotify to a voice channel
-  bluetooth/         Bluetooth receiver for the projector: setup.sh, watchdog, chime, status/ page
+  bluetooth/         Bluetooth receiver (source device → speakers): setup.sh, watchdog, chime, status/ page
   wizlight/          WiZ light control
   robovac/           Roborock vacuum web control
   home/              http://home.local: nginx (one path per app), home.local name, shared look /_shared/
