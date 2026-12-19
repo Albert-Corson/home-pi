@@ -6,14 +6,14 @@ obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<
 
 ## 2026-12-19 — One name for every web app: http://home.local (nginx)
 
-**Draft, not deployed yet.** New `services/home/`: Debian's `nginx` on port 80 (site
+New `services/home/`: Debian's `nginx` on port 80 (site
 `/etc/nginx/sites-available/home`, Debian's `default` site link removed, `MemoryMax` drop-in
 `/etc/systemd/system/nginx.service.d/home.conf`), shared look in `/opt/home/shared/`, `home-mdns` unit, Pi-hole
 record `home.local`. Paths: `/` dashboard, `/light/`, `/bluetooth/`, `/vacuum/`, `/pihole/`.
 - Dashboard moved from port 80 to 8083 (no more `CAP_NET_BIND_SERVICE`).
 - Pi-hole: `webserver.paths.prefix` `""` → `"/pihole"`, `webserver.port` `8084o,443os,[::]:8084o,[::]:443os` →
-  `127.0.0.1:8084o,[::1]:8084o` (admin only through nginx, no HTTPS). The `pihole` CLI's API commands are
-  expected to break (see `services/home/README.md`).
+  `127.0.0.1:8084o,[::1]:8084o` (admin only through nginx, no HTTPS). The `pihole` CLI's API commands broke as
+  expected ("API not available", confirmed on deploy; see `services/home/README.md`).
 - Removed: units `dashboard-mdns`, `robovac-mdns`, `wizlight-mdns`, `btstatus-mdns` (disabled, files deleted from
   `/etc/systemd/system`) and the Pi-hole records `pidash.local`, `light.local`, `bluetooth.local`, `vacuum.local`.
 - Previous Pi-hole config: `/var/tmp/pihole.toml.bak-<deploy date>-home` (saved by the installer).

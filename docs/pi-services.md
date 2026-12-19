@@ -56,7 +56,7 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
 - Local DNS records live in `dns.hosts` (read: `sudo pihole-FTL --config dns.hosts`): `mabbox.bytel.fr`
   (192.168.1.254) and `home.local` → 192.168.1.200. Installers rewrite the whole list — keep the others when you add one.
 - Admin UI at http://home.local/pihole/ through nginx (`webserver.paths.prefix = "/pihole"`). Side effect: the
-  `pihole` CLI commands that use the API (`enable`/`disable`, list edits, `-q`, `arpflush`) should fail; see
+  `pihole` CLI commands that use the API (`enable`/`disable`, list edits, `-q`, `arpflush`) fail ("API not available", confirmed 2026-12-19; use the web UI or `curl 127.0.0.1:8084/api/…`); see
   `services/home/README.md`.
 - Since 2026-12-09 the house gets DHCP and DNS from the B-box: only the Pi itself (and devices set by hand)
   queries Pi-hole, so a Pi outage no longer cuts the house's internet. Its DHCP range (.1–.200) is still set, inactive.

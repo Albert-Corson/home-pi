@@ -61,7 +61,7 @@ server listens on loopback only (`127.0.0.1:8084`, `[::1]:8084`; no more HTTPS o
 pages would be broken anyway.
 
 Gotcha: FTL advertises its API to the `pihole` CLI with the prefix (`http://127.0.0.1:8084/pihole/api/`),
-which FTL itself doesn't serve. So **CLI commands that go through the API should fail** ("API not available";
+which FTL itself doesn't serve. So **CLI commands that go through the API fail** (confirmed on the 2026-12-19 deploy) ("API not available";
 read from FTL 6.4.1's source, not tried):
 `pihole enable|disable`, `pihole allow|deny|…` (list edits), `pihole -q`, `pihole arpflush`. Use the web UI,
 or `sudo pihole-FTL --config …` for settings. `pihole -g`, `pihole setpassword`, `pihole-FTL --teleporter`
