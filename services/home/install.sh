@@ -26,7 +26,8 @@ fi
 
 # Debian trixie's nginx (1.26). Not pinned to a Debian revision: security updates replace it in the
 # archive, so a pinned revision would stop installing. Same for avahi-utils, like the other installers.
-dpkg -s nginx > /dev/null 2>&1 || sudo apt-get install -y nginx
+# apt-get update first: stale package lists point at security revisions the mirror no longer has (404)
+dpkg -s nginx > /dev/null 2>&1 || { sudo apt-get update -q && sudo apt-get install -y nginx; }
 dpkg -s avahi-utils > /dev/null 2>&1 || sudo apt-get install -y avahi-utils
 
 sudo install -d /opt/home/shared
