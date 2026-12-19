@@ -1,8 +1,8 @@
 # Home dashboard
 
-One page for the whole Pi: **http://pidash.local**
+The hub of **http://home.local** (served at `/` by nginx, see `services/home/`).
 
-- **Links** to the web apps: Pi-hole admin (`pihole.local:8084/admin`), Bluetooth status, WiZ light, vacuum.
+- **Links** to the web apps on the same name: `/light/`, `/bluetooth/`, `/vacuum/`, `/pihole/` (Pi-hole admin).
 - **Pi health**: CPU, load, memory, swap (zram), temperature and throttling (`vcgencmd`), storage, Wi-Fi signal,
   with a 30-minute history.
 - **Services**, grouped by app: state, uptime, CPU, RAM / `MemoryMax`, swapped memory, automatic restarts,
@@ -21,15 +21,15 @@ The service runs as the unprivileged system user `dashboard`. `systemctl restart
 from `GROUPS` by `python3 dashboard.py --polkit-rules`, so the code and the rule can't drift apart.
 
 Not restartable from here on purpose: `bluetooth`, `bluealsa`, `bluealsa-aplay` (use **Reset Bluetooth**,
-which restarts them in the right order and reconnects the projector), and `ssh`.
+which restarts them in the right order and reconnects the Bluetooth source device), and `ssh`.
 
 Restarts that affect other people ask for confirmation with a warning (Pi-hole cuts DNS for devices using it,
 Raspotify stops the music, the bot leaves the voice channel).
 
 ## Adding a service
 
-Add it to `GROUPS` in `dashboard.py` (unit, whether it can be restarted, an optional warning), then rerun
-`./install.sh` on the Pi so the polkit rule is regenerated.
+Add it to `GROUPS` in `dashboard.py` (unit, whether it can be restarted, an optional warning, its path on
+home.local), then rerun `./install.sh` on the Pi so the polkit rule is regenerated.
 
 ## Install / update
 
@@ -38,8 +38,8 @@ See Deploying in the root `CLAUDE.md` (installer: `services/dashboard/install.sh
 - Code: `/opt/dashboard`. No configuration or state files.
 - Logs: `journalctl -u dashboard -f`
 - Standard library only; about 20 MB of RAM (`MemoryMax=40M`).
-- Port 80 as a non-root user via `AmbientCapabilities=CAP_NET_BIND_SERVICE`. Pi-hole's web server was moved off
-  port 80 to make room (admin on 8084, HTTPS still on 443).
+- Port 8083, behind nginx (it had port 80 itself until 2026-12-19). Uses the shared look (`/_shared/`), and
+  relative URLs like every app behind the proxy.
 - Groups `systemd-journal` (read the logs) and `video` (`vcgencmd`).
-- Listens on IPv4 only. No password: anyone on the home network can restart the listed services.
+- Listens on IPv4 only (also reachable directly on :8083). No password: anyone on the home network can restart the listed services.
 - The journal on this Pi is kept in memory with a small size cap, so logs only go back about a day.

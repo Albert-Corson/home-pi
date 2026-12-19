@@ -1,5 +1,5 @@
 [Unit]
-Description=Roborock vacuum web control (http://vacuum.local:8082)
+Description=Roborock vacuum web control (port 8082, served as http://home.local/vacuum/)
 Wants=network-online.target
 After=network-online.target
 

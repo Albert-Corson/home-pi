@@ -1,5 +1,5 @@
 [Unit]
-Description=Home dashboard: links, Pi health, service status and restarts (http://pidash.local)
+Description=Home dashboard: links, Pi health, service status and restarts (http://home.local, behind nginx)
 Wants=network-online.target
 After=network-online.target
 
@@ -13,10 +13,9 @@ RestartSec=5
 User=dashboard
 Group=dashboard
 SupplementaryGroups=systemd-journal video
-Environment=PYTHONUNBUFFERED=1 DASHBOARD_PORT=80
-# Port 80 without root (Pi-hole's admin moved to 8084)
-AmbientCapabilities=CAP_NET_BIND_SERVICE
-CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+# Served at http://home.local/ by nginx (services/home)
+Environment=PYTHONUNBUFFERED=1 DASHBOARD_PORT=8083
+CapabilityBoundingSet=
 MemoryMax=40M
 Nice=5
 ProtectSystem=strict

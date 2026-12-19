@@ -1,6 +1,6 @@
 # Rebuilding the Pi from scratch
 
-How to wipe the SD card and get back the Pi exactly as it runs today (state of **2026-12-09**).
+How to wipe the SD card and get back the Pi exactly as it runs today (state of **2026-12-19**).
 Secrets, pairings and Pi-hole's state are backed up **in this repo**, encrypted, in `secrets.tar.age`, by
 [`system/backup.sh`](../system/backup.sh) (date in `secrets/BACKUP_DATE` once decrypted). If they are missing or stale, the
 steps still work; the "no backup" notes say what has to be redone by hand.
@@ -79,7 +79,7 @@ All installers below run from `~/home-pi`, as `acorson` (they call `sudo` themse
 ## 4. Install, in this order
 
 Order matters: the Bluetooth setup defines `projector_dmix`, which `/etc/asound.conf` and Raspotify use;
-Pi-hole must exist before the web apps register their names; the dashboard goes last.
+Pi-hole must have left port 80 before nginx is installed; the dashboard, then `services/home`, go last.
 
 ```bash
 cd ~/home-pi
@@ -90,14 +90,15 @@ curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, u
 
 **Pi-hole settings** — with the backup: `sudo pihole-FTL --teleporter ~/pihole-teleporter.zip`
 (settings, lists, admin password), then `sudo pihole -g`. Without it: `./system/pihole.sh` then
-`sudo pihole setpassword`. Either way, check `sudo pihole-FTL --config webserver.port` says `8084…`.
+`sudo pihole setpassword`. Either way, check `sudo pihole-FTL --config webserver.port` says `…8084…` (not 80).
 
 ```bash
-./services/bluetooth/status/install.sh     # http://bluetooth.local:8081
+./services/bluetooth/status/install.sh     # port 8081
 ./services/dispotify/install.sh            # venv + packages; then .env (below) and the unit
-./services/wizlight/install.sh             # http://light.local:8080
-./services/robovac/install.sh              # http://vacuum.local:8082 (Pillow builds slowly on the Zero)
-./services/dashboard/install.sh            # http://pidash.local
+./services/wizlight/install.sh             # port 8080
+./services/robovac/install.sh              # port 8082 (Pillow builds slowly on the Zero)
+./services/dashboard/install.sh            # port 8083
+./services/home/install.sh                 # nginx: http://home.local (+ /light/ /bluetooth/ /vacuum/ /pihole/)
 ```
 
 Dispotify unit (after its `.env` exists):
@@ -131,8 +132,8 @@ sudo systemctl restart bluealsa bluealsa-aplay
 
 Without a backup:
 - **Bluetooth**: `./services/bluetooth/pair.sh`, then pick "Dispotify" on the projector; same for the Edifier speaker.
-- **wizlight**: add the phone again on http://light.local:8080 (presence list).
-- **robovac**: log in once on http://vacuum.local:8082 (Roborock e-mail + code).
+- **wizlight**: add the phone again on http://home.local/light/ (presence list).
+- **robovac**: log in once on http://home.local/vacuum/ (Roborock e-mail + code).
 - **Discord**: token from the Discord developer portal (`services/dispotify/setup_discord_bot.md`) into
   `services/dispotify/.env` (template `.env.example`).
 
@@ -141,14 +142,14 @@ Without a backup:
 ```bash
 systemctl --failed                          # nothing
 systemctl is-active pihole-FTL raspotify dispotify bluetooth bluealsa bluealsa-aplay \
-    btstatus wizlight robovac dashboard dispotify-bt-watchdog.timer
-sudo pihole-FTL --config dns.hosts          # mabbox.bytel.fr + bluetooth/vacuum/home/light.local
+    btstatus wizlight robovac dashboard nginx home-mdns dispotify-bt-watchdog.timer
+sudo pihole-FTL --config dns.hosts          # mabbox.bytel.fr + home.local
 dig +short @127.0.0.1 example.com           # Pi-hole answers
 bluetoothctl devices Paired                 # XGIMI MoGo 2 Pro, EDIFIER R1280DBs
 free -m                                     # ~280 MB used of 416 with everything running
 ```
 
-Then from the Mac: http://pidash.local shows every service green; play something on the "Raspotify" Spotify
+Then from the Mac: http://home.local shows every service green (and its top bar opens each app); play something on the "Raspotify" Spotify
 Connect device (speakers), `!join` in Discord, connect the projector.
 
 ## What differs from the pre-wipe Pi
