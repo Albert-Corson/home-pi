@@ -92,16 +92,21 @@ Full change log and revert steps: `docs/pi-changes.md`. Key facts:
 ### wizlight
 User docs in `services/wizlight/README.md`. Cross-service points:
 - Bulb: WiZ `d8a01136f084` (currently 192.168.1.125, found by MAC broadcast on UDP 38899, no cloud).
-- Reads the projector's connection from BlueZ over D-Bus → depends on the Bluetooth stack and the
-  `bluetooth` group. A reconnect within 2 min (watchdog reset) is ignored on purpose.
+- Bluetooth device (was "projector" until 2026-12-19; on/off, device and dim level set in the web app,
+  stored in `state.json`): lists paired devices (`busctl --json=short ... GetManagedObjects`) and watches
+  the chosen one with `dbus-monitor` on BlueZ → depends on the Bluetooth stack and the `bluetooth` group.
+  Switched off = no `dbus-monitor` running. A reconnect within 2 min (watchdog reset) is ignored on purpose.
+  Initially the projector `50:E4:78:60:99:55` (migrated from `/etc/wizlight.json`'s `projector` key);
+  the user moved and plans to switch it off or to the TV.
 - Fetches Open-Meteo every 30 min (needs internet + DNS).
 - Presence (added 2026-11-15): only auto-turns on when a listed phone is home. Every 30 s it reads the ARP
   table (`ip -4 neigh`) and pokes the phones' addresses with empty UDP packets so the kernel re-checks them
   with unicast ARP; locked iPhones ignore ping and broadcast ARP (`arping` failed for the iPhone). Every
   5 min at most it pokes all of 192.168.1.1–254 to find a phone's new address. No capability needed
   (`CapabilityBoundingSet=` is empty). Phone list is in `/var/lib/wizlight/state.json`; currently
-  "Albert's iPhone" `52:08:33:af:a6:1d` (iPhone.lan, 192.168.1.158), the user's phone.
-- Projector dimming never tested with a real connection; not tested on iPhone.
+  "Albert's iPhone" `52:08:33:af:a6:1d` (iPhone.lan, 192.168.1.158), the user's phone, and
+  "Cindy's iPhone" `82:fa:a1:08:9e:bf`.
+- Bluetooth dimming never tested with a real connection (only with faked BlueZ); not tested on iPhone.
 - The user wants it movable to its own repo later.
 
 ### robovac

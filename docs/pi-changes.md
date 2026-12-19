@@ -4,6 +4,15 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-19 — wizlight: Bluetooth device set in the web app
+
+The projector coupling (dim on connect, no auto-on while connected) became the optional "Bluetooth device"
+(on/off, device, dim level) stored in `/var/lib/wizlight/state.json` (`bt_enabled`, `bt_device`,
+`bt_dimming`). At the first start of the new code, `bt_device` is taken from `/etc/wizlight.json`'s
+`projector` key, so the behaviour is unchanged until the user changes it; that key is then unused and can be
+deleted. Revert: deploy the previous `services/wizlight/` and remove the three `bt_*` keys from `state.json`
+(harmless if left: the old code ignores them).
+
 ## 2026-12-14 — Repo moved to GitHub as `home-pi`
 
 `~/dispotify` (the Mac's push target) replaced by the bare repo `~/home-pi.git`; the deploy checkout

@@ -3,70 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#16130f">
 <title>Light</title>
+<link rel="stylesheet" href="/_shared/home.css">
+<script src="/_shared/nav.js" defer></script>
 <style>
-  :root {
-    --bg: #f6f3ee;
-    --card: #ffffff;
-    --text: #1f1b16;
-    --muted: #7a7166;
-    --line: #e7e1d8;
-    --accent: #e8913a;
-    --accent-text: #ffffff;
-    --off: #d9d3ca;
-    --bad: #c4462f;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #16130f;
-      --card: #221e19;
-      --text: #f1ebe2;
-      --muted: #a39887;
-      --line: #342e27;
-      --accent: #f0a050;
-      --accent-text: #1a140d;
-      --off: #3d362e;
-      --bad: #ef7d64;
-    }
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    -webkit-tap-highlight-color: transparent;
-  }
+  /* Colours, fonts, .card, .row, .muted, .switch, buttons and inputs come from /_shared/home.css
+     (served by the home.local proxy): only this app's layout and controls here */
   main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
-  header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
-  h1 { font-size: 28px; margin: 0; }
-  h2 { font-size: 17px; margin: 0; }
-  .muted { color: var(--muted); font-size: 14px; }
-  .bad { color: var(--bad); }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 18px;
-    padding: 18px;
-    margin-bottom: 16px;
-  }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .page-title { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+  .page-title h1 { margin: 0; }
+  h2 { margin: 0; }
+  .card { margin-bottom: 16px; }
+  .bad { color: var(--err); }
   .power {
-    width: 100%;
-    border: 0;
-    border-radius: 14px;
-    padding: 18px;
-    font-size: 18px;
-    font-weight: 600;
-    background: var(--off);
-    color: var(--text);
-    cursor: pointer;
-    transition: background .2s;
+    width: 100%; border: 0; border-radius: var(--radius); padding: 18px;
+    font-size: 18px; font-weight: 600; background: var(--surface-2); color: var(--text);
+    cursor: pointer; transition: background .2s;
   }
   .power.on { background: var(--glow, var(--accent)); color: #1a140d; }
   label.field { display: block; margin-top: 18px; }
-  label.field .row { margin-bottom: 8px; font-size: 15px; }
+  label.field .row { margin-bottom: 8px; }
   input[type=range] { width: 100%; height: 32px; margin: 0; accent-color: var(--accent); }
   #temp { accent-color: #c9a46a; }
   .temp-track {
@@ -76,61 +32,39 @@
   .swatches { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
   .swatch {
     width: 38px; height: 38px; border-radius: 50%;
-    border: 2px solid var(--line); cursor: pointer; padding: 0;
+    border: 2px solid var(--border); cursor: pointer; padding: 0;
   }
   input[type=color] {
-    width: 38px; height: 38px; border: 2px solid var(--line); border-radius: 50%;
+    width: 38px; height: 38px; border: 2px solid var(--border); border-radius: 50%;
     padding: 0; background: none; cursor: pointer; overflow: hidden;
   }
   input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
   input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
-  .chip {
-    border: 1px solid var(--line); background: transparent; color: var(--text);
-    border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer;
-  }
-  .switch { position: relative; width: 50px; height: 30px; flex: none; }
-  .switch input { opacity: 0; width: 0; height: 0; }
-  .switch span {
-    position: absolute; inset: 0; border-radius: 15px; background: var(--off);
-    transition: background .2s; cursor: pointer;
-  }
-  .switch span::after {
-    content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
-    border-radius: 50%; background: #fff; transition: transform .2s;
-  }
-  .switch input:checked + span { background: var(--accent); }
-  .switch input:checked + span::after { transform: translateX(20px); }
+  .chip { border-radius: 999px; padding: 8px 14px; }
   .status { font-size: 20px; font-weight: 600; margin: 14px 0 4px; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 14px 0 0; font-size: 15px; }
-  dt { color: var(--muted); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 14px 0 0; }
+  dt { color: var(--text-muted); }
   dd { margin: 0; text-align: right; }
   .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
-  .settings label { font-size: 13px; color: var(--muted); }
+  .settings label { font-size: 13px; color: var(--text-muted); }
   .settings label.wide { grid-column: 1 / -1; }
-  .settings input {
-    display: block; width: 100%; margin-top: 4px; font: inherit; color: var(--text);
-    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
-  }
-  button.link {
-    border: 0; background: none; padding: 0 0 0 6px; font: inherit;
-    color: var(--accent); cursor: pointer;
-  }
-  button.link:disabled { color: var(--muted); cursor: default; }
-  details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 16px; }
-  ul.events { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; }
-  ul.list { list-style: none; padding: 0; margin: 10px 0; font-size: 15px; }
+  .settings input { display: block; width: 100%; margin-top: 4px; }
+  button.link { border: 0; background: none; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; }
+  button.link:disabled { color: var(--text-muted); cursor: default; }
+  details summary { cursor: pointer; color: var(--text-muted); margin-top: 16px; }
+  ul.events, ul.list { list-style: none; padding: 0; margin: 10px 0; }
   ul.list li {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 0; border-top: 1px solid var(--line);
+    padding: 8px 0; border-top: 1px solid var(--border);
   }
   ul.list li > div { min-width: 0; overflow-wrap: anywhere; }
   ul.list .chip { flex: none; padding: 6px 12px; }
-  .here { color: #3a9a4a; }
-  ul.events li { padding: 8px 0; border-top: 1px solid var(--line); }
-  ul.events time { color: var(--muted); margin-right: 6px; }
+  .here { color: var(--ok); }
+  ul.events li { padding: 8px 0; border-top: 1px solid var(--border); }
+  ul.events time { color: var(--text-muted); margin-right: 6px; }
   .toast {
     position: fixed; left: 16px; right: 16px; bottom: 20px; margin: 0 auto; max-width: 448px;
-    background: var(--bad); color: #fff; padding: 12px 16px; border-radius: 12px;
+    background: var(--err); color: #fff; padding: 12px 16px; border-radius: var(--radius);
     opacity: 0; transition: opacity .2s; pointer-events: none;
   }
   .toast.show { opacity: 1; }
@@ -139,10 +73,10 @@
 </head>
 <body>
 <main>
-  <header>
+  <div class="page-title">
     <h1>Light</h1>
     <span class="muted" id="conn">Connecting…</span>
-  </header>
+  </div>
 
   <section class="card">
     <button class="power" id="power">…</button>
@@ -178,7 +112,6 @@
       <dt>Daylight outside</dt><dd id="light">…</dd>
       <dt>Next turn-on</dt><dd id="nextOn">…</dd>
       <dt>At home</dt><dd id="home">…</dd>
-      <dt>Projector</dt><dd id="projector">…</dd>
       <dt>Weather</dt>
       <dd><span id="weather">…</span> <button class="link" id="refreshWeather">Refresh</button></dd>
     </dl>
@@ -217,6 +150,25 @@
       <ul class="events" id="events"></ul>
     </details>
   </section>
+
+  <section class="card">
+    <div class="row">
+      <h2>Bluetooth device</h2>
+      <label class="switch"><input type="checkbox" id="btEnabled"><span></span></label>
+    </div>
+    <div class="status" id="btStatus">…</div>
+    <div class="muted" id="btDetail"></div>
+    <details id="btBox">
+      <summary>Device and brightness</summary>
+      <p class="muted">Devices paired with the Pi (pair a new one from the Bluetooth page).</p>
+      <ul class="list" id="btDevices"><li>Loading…</li></ul>
+      <div class="settings">
+        <label class="wide">Brightness when it connects (%)
+          <input type="number" id="btDimming" min="10" max="100" step="5" inputmode="numeric">
+        </label>
+      </div>
+    </details>
+  </section>
 </main>
 <div class="toast" id="toast"></div>
 
@@ -249,7 +201,7 @@ async function api(path, body) {
 
 async function refresh() {
   try {
-    render(await api("/api/state"));
+    render(await api("api/state"));
   } catch (e) {
     $("conn").textContent = "Pi not reachable";
     $("conn").classList.add("bad");
@@ -372,7 +324,7 @@ function render(s) {
     : present.length ? present.join(", ") : "nobody";
   $("awayMin").textContent = sc.away_after_minutes;
   renderPhones(sc.phones);
-  $("projector").textContent = s.projector.connected ? "connected" : "not connected";
+  renderBluetooth(s.bluetooth);
   const w = $("weather");
   if (sc.forecast_error && !sc.forecast_updated) {
     w.textContent = "unavailable"; w.classList.add("bad");
@@ -381,12 +333,13 @@ function render(s) {
     w.classList.toggle("bad", !!sc.forecast_error);
   }
 
-  const settingsFocused = ["threshold", "autoDimming", "windowStart", "windowEnd"].includes(document.activeElement?.id);
+  const settingsFocused = ["threshold", "autoDimming", "windowStart", "windowEnd", "btDimming"].includes(document.activeElement?.id);
   if (!settingsFocused) {
     $("threshold").value = sc.threshold;
     $("autoDimming").value = sc.auto_dimming;
     $("windowStart").value = sc.window_start;
     $("windowEnd").value = sc.window_end;
+    $("btDimming").value = s.bluetooth.dimming;
   }
 
   const ul = $("events");
@@ -433,13 +386,56 @@ function renderPhones(phones) {
       sub.textContent = p.last_seen ? `away, last seen ${ago(p.last_seen)}` : "never seen";
     }
     return item(p.name, sub, "Remove", () => {
-      if (confirm(`Remove ${p.name}?`)) send("/api/phones", { remove: p.mac });
+      if (confirm(`Remove ${p.name}?`)) send("api/phones", { remove: p.mac });
     });
   }));
 }
 
+function renderBluetooth(bt) {
+  if (!isBusy("btEnabled")) $("btEnabled").checked = bt.enabled;
+  const label = bt.name || bt.address;
+  let status, detail;
+  if (!bt.enabled) {
+    status = "Off";
+    detail = "The light ignores Bluetooth.";
+  } else if (!bt.address) {
+    status = "No device chosen";
+    detail = "Choose one below.";
+  } else {
+    status = `${label}: ${bt.connected ? "connected" : "not connected"}`;
+    detail = `When it connects to the Pi, the light is dimmed to ${bt.dimming}% (if it is on), `
+      + "and it doesn't turn on by itself while it stays connected.";
+  }
+  $("btStatus").textContent = status;
+  $("btDetail").textContent = detail;
+}
+
+async function loadBtDevices() {
+  const ul = $("btDevices");
+  try {
+    const { devices } = await api("api/bluetooth/devices");
+    const chosen = state?.bluetooth.address;
+    ul.replaceChildren(...(devices.length ? devices.map(d => {
+      const sub = document.createElement("span");
+      sub.textContent = `${d.address} · ${d.connected ? "connected" : "not connected"}`
+        + (d.paired ? "" : " · not paired");
+      if (d.connected) sub.className = "here";
+      const li = item(d.name || "Unknown device", sub,
+                      d.address === chosen ? "Stop using" : "Use",
+                      async () => {
+                        await send("api/settings", { bt_device: d.address === chosen ? "" : d.address });
+                        loadBtDevices();
+                      });
+      if (d.address === chosen) li.querySelector(".chip").classList.add("primary");
+      return li;
+    }) : [item("No paired device", null)]));
+  } catch (err) {
+    ul.replaceChildren(item("Could not list devices", err.message));
+  }
+}
+
 async function addPhone(mac, name) {
-  await send("/api/phones", { add: { mac, name } });
+  await send("api/phones", { add: { mac, name } });
   $("devices").hidden = true;
 }
 
@@ -448,7 +444,7 @@ $("findDevices").addEventListener("click", async e => {
   btn.disabled = true;
   btn.textContent = "Searching…";
   try {
-    const { devices } = await api("/api/devices");
+    const { devices } = await api("api/devices");
     const ul = $("devices");
     ul.replaceChildren(...devices.map(d => item(
       d.name || "Unknown device", `${d.ip} · ${d.mac}`,
@@ -473,17 +469,17 @@ $("addPhone").addEventListener("click", async () => {
 
 $("power").addEventListener("click", () => {
   if (!state || state.bulb.error) return refresh();
-  send("/api/light", { on: !state.bulb.state });
+  send("api/light", { on: !state.bulb.state });
 });
 
-const sendDimming = throttled(v => send("/api/light", { dimming: v }), 300);
+const sendDimming = throttled(v => send("api/light", { dimming: v }), 300);
 $("dimming").addEventListener("input", e => {
   hold("dimming");
   $("dimmingVal").textContent = `${e.target.value}%`;
   sendDimming(+e.target.value);
 });
 
-const sendTemp = throttled(v => send("/api/light", { temp: v }), 300);
+const sendTemp = throttled(v => send("api/light", { temp: v }), 300);
 $("temp").addEventListener("input", e => {
   hold("temp");
   $("tempVal").textContent = `${e.target.value} K`;
@@ -494,7 +490,7 @@ function hexToRgb(hex) {
   const n = parseInt(hex.slice(1), 16);
   return { r: n >> 16, g: (n >> 8) & 255, b: n & 255 };
 }
-const sendColor = throttled(hex => send("/api/light", { color: hexToRgb(hex) }), 300);
+const sendColor = throttled(hex => send("api/light", { color: hexToRgb(hex) }), 300);
 $("color").addEventListener("input", e => { hold("color"); sendColor(e.target.value); });
 
 for (const hex of SWATCHES) {
@@ -502,7 +498,7 @@ for (const hex of SWATCHES) {
   btn.className = "swatch";
   btn.style.background = hex;
   btn.setAttribute("aria-label", `Colour ${hex}`);
-  btn.addEventListener("click", () => send("/api/light", { color: hexToRgb(hex) }));
+  btn.addEventListener("click", () => send("api/light", { color: hexToRgb(hex) }));
   $("swatches").insertBefore(btn, $("color"));
 }
 
@@ -510,21 +506,27 @@ $("refreshWeather").addEventListener("click", async e => {
   const btn = e.target;
   btn.disabled = true;
   btn.textContent = "Updating…";
-  await send("/api/weather/refresh", {});
+  await send("api/weather/refresh", {});
   btn.disabled = false;
   btn.textContent = "Refresh";
 });
 
-$("warm").addEventListener("click", () => send("/api/light", { temp: 2700, dimming: 100 }));
+$("warm").addEventListener("click", () => send("api/light", { temp: 2700, dimming: 100 }));
 
 $("enabled").addEventListener("change", e => {
   hold("enabled");
-  send("/api/settings", { schedule_enabled: e.target.checked });
+  send("api/settings", { schedule_enabled: e.target.checked });
 });
-$("threshold").addEventListener("change", e => send("/api/settings", { threshold: +e.target.value }));
-$("autoDimming").addEventListener("change", e => send("/api/settings", { auto_dimming: +e.target.value }));
-$("windowStart").addEventListener("change", e => send("/api/settings", { window_start: e.target.value }));
-$("windowEnd").addEventListener("change", e => send("/api/settings", { window_end: e.target.value }));
+$("btEnabled").addEventListener("change", e => {
+  hold("btEnabled");
+  send("api/settings", { bt_enabled: e.target.checked });
+});
+$("btDimming").addEventListener("change", e => send("api/settings", { bt_dimming: +e.target.value }));
+$("btBox").addEventListener("toggle", e => { if (e.target.open) loadBtDevices(); });
+$("threshold").addEventListener("change", e => send("api/settings", { threshold: +e.target.value }));
+$("autoDimming").addEventListener("change", e => send("api/settings", { auto_dimming: +e.target.value }));
+$("windowStart").addEventListener("change", e => send("api/settings", { window_start: e.target.value }));
+$("windowEnd").addEventListener("change", e => send("api/settings", { window_end: e.target.value }));
 
 function startPolling() {
   clearInterval(pollTimer);

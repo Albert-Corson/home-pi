@@ -5,7 +5,8 @@
 - Serves a small web app to control it.
 - Turns it on (warm white, brightness set in the app) when the apartment gets dark, estimated from
   the weather forecast (solar radiation) and the time of day.
-- Dims it to 10% when the projector connects over Bluetooth, if it was on.
+- Optionally dims it when a chosen Bluetooth device (e.g. a TV) connects to the Pi, if it was on,
+  and then doesn't turn it on by itself while that device is connected. Set up in the web app.
 - Only turns it on when someone is home: presence = one of the listed phones
   answered on the Wi-Fi recently (unicast ARP checks by the kernel).
 
@@ -37,7 +38,6 @@ DEFAULT_CONFIG = {
     "latitude": 48.8534,   # Paris
     "longitude": 2.3488,
     "port": 8080,
-    "projector": "50:E4:78:60:99:55",
     # A locked iPhone can stay silent for minutes: only call it gone after this long
     "away_after_minutes": 15,
 }
@@ -48,11 +48,13 @@ DEFAULT_SETTINGS = {
     "window_end": "23:00",
     "auto_dimming": 100,      # Brightness (%) when it turns on by itself
     "phones": [],             # [{"name", "mac"}]; empty = presence not used, always "home"
+    "bt_enabled": True,       # React to the Bluetooth device below at all
+    "bt_device": "",          # Its address (AA:BB:...); "" = none chosen
+    "bt_dimming": 10,         # Brightness (%) set when it connects
 }
 
 WIZ_PORT = 38899
 WARM_WHITE_TEMP = 2700
-MOVIE_LIGHT = {"temp": 2700, "dimming": 10}
 HYSTERESIS = 1.5            # Dark ends only above threshold * 1.5, so passing clouds don't flap
 TICK_SECONDS = 60
 FORECAST_REFRESH = 30 * 60
@@ -234,7 +236,7 @@ class Forecast:
 def norm_mac(mac):
     mac = str(mac).strip().lower().replace("-", ":")
     if not MAC_RE.match(mac):
-        raise ValueError(f"not a Wi-Fi address: {mac!r} (expected aa:bb:cc:dd:ee:ff)")
+        raise ValueError(f"not a valid address: {mac!r} (expected aa:bb:cc:dd:ee:ff)")
     return mac
 
 
@@ -329,12 +331,20 @@ class App:
         self.next_refresh = 0.0
         self.state_path = os.path.join(STATE_DIR, "state.json")
         self.settings = dict(DEFAULT_SETTINGS)
+        # Before 2026-12-19 the device was the "projector" key of /etc/wizlight.json: it is the
+        # initial value until the web app saves a choice to state.json
+        if config.get("projector"):
+            self.settings["bt_device"] = config["projector"].upper()
         self.dark = False
         self.dusk = False       # Dark and inside the active hours
         self.want_on = False    # Dusk and someone home: the light should have been turned on
         self.events = deque(maxlen=30)
-        self.projector_connected = False
-        self.last_projector_disconnect = 0.0
+        self.bt_connected = False
+        self.bt_name = None     # The device's name in BlueZ, None if BlueZ doesn't know it
+        self.last_bt_disconnect = 0.0
+        self.bt_generation = 0  # Bumped when the Bluetooth settings change: stale events are ignored
+        self.bt_wake = threading.Event()
+        self.bt_proc = None
         self.seen = {}          # mac -> {"ip", "last_seen"}
         self.phone_present = {}
         self.last_sweep = 0.0
@@ -431,8 +441,8 @@ class App:
                                "the light will turn on when someone comes back")
                 return
             reason = "Got dark" if got_dark else "Someone came home after dark"
-        if self.projector_connected:
-            self.event(f"{reason}, but the projector is connected: left the light as it is")
+        if self.settings["bt_enabled"] and self.bt_connected:
+            self.event(f"{reason}, but {self.bt_label()} is connected: left the light as it is")
         else:
             try:
                 if self.bulb.get().get("state"):
@@ -624,61 +634,119 @@ class App:
             if key in changes:
                 parse_hhmm(changes[key])
                 new[key] = changes[key]
+        if "bt_enabled" in changes:
+            new["bt_enabled"] = bool(changes["bt_enabled"])
+        if "bt_device" in changes:
+            new["bt_device"] = norm_mac(changes["bt_device"]).upper() if changes["bt_device"] else ""
+        if "bt_dimming" in changes:
+            dimming = int(changes["bt_dimming"])
+            if not 10 <= dimming <= 100:
+                raise ValueError("brightness must be between 10 and 100%")
+            new["bt_dimming"] = dimming
         with self.lock:
+            old = self.settings
             self.settings = new
             self._save()
+        if (old["bt_enabled"], old["bt_device"]) != (new["bt_enabled"], new["bt_device"]):
+            self.restart_bt_watch()
+            if not new["bt_enabled"]:
+                self.event("Bluetooth device: no longer watched")
+            elif new["bt_device"]:
+                self.event(f"Bluetooth device: now watching {new['bt_device']}")
         threading.Thread(target=self.tick, daemon=True).start()
 
-    # --- projector
+    # --- Bluetooth device
 
-    def on_projector(self, connected):
+    def bt_label(self):
+        return self.bt_name or self.settings["bt_device"] or "the Bluetooth device"
+
+    def bt_status(self):
+        return {"enabled": self.settings["bt_enabled"], "address": self.settings["bt_device"],
+                "name": self.bt_name, "dimming": self.settings["bt_dimming"],
+                "connected": self.settings["bt_enabled"] and self.bt_connected}
+
+    def restart_bt_watch(self):
+        """Apply new Bluetooth settings: the watcher starts over with them."""
+        with self.lock:
+            self.bt_generation += 1
+            self.bt_connected = False
+            self.last_bt_disconnect = 0.0
+            self.bt_wake.set()
+            proc = self.bt_proc
+        if proc:
+            proc.terminate()
+
+    def on_bt(self, connected, generation):
         now = time.time()
-        was_connected = self.projector_connected
-        self.projector_connected = connected
+        with self.lock:
+            if generation != self.bt_generation:
+                return  # Settings changed since this event was read
+            was_connected = self.bt_connected
+            self.bt_connected = connected
+        label = self.bt_label()
         if not connected:
             if was_connected:
-                self.last_projector_disconnect = now
-                log.info("Projector disconnected")
+                self.last_bt_disconnect = now
+                log.info("%s disconnected", label)
             return
         if was_connected:
             return
-        if now - self.last_projector_disconnect < RECONNECT_GRACE:
-            log.info("Projector reconnected shortly after a disconnect: light left as it is")
+        if now - self.last_bt_disconnect < RECONNECT_GRACE:
+            log.info("%s reconnected shortly after a disconnect: light left as it is", label)
             return
+        dimming = self.settings["bt_dimming"]
         for attempt in range(2):
             try:
                 if self.bulb.get().get("state"):
-                    self.bulb.set(**MOVIE_LIGHT)
-                    self.event("Projector connected: dimmed the light (warm white, 10%)")
+                    self.bulb.set(temp=WARM_WHITE_TEMP, dimming=dimming)
+                    self.event(f"{label} connected: dimmed the light (warm white, {dimming}%)")
                 else:
-                    self.event("Projector connected: light is off, left as it is")
+                    self.event(f"{label} connected: light is off, left as it is")
                 return
             except BulbError as exc:
                 if attempt:
-                    self.event(f"Projector connected, but the bulb did not answer ({exc})")
+                    self.event(f"{label} connected, but the bulb did not answer ({exc})")
                 else:
                     time.sleep(3)
 
-    def projector_loop(self):
-        address = self.config["projector"].upper()
-        path = "/org/bluez/hci0/dev_" + address.replace(":", "_")
-        match = ("type='signal',interface='org.freedesktop.DBus.Properties',"
-                 f"member='PropertiesChanged',path='{path}'")
+    def bt_loop(self):
+        """Watch the chosen device's connection in BlueZ. Idle (no dbus-monitor) when the
+        feature is off or no device is chosen; restarts whenever the settings change."""
         while True:
+            with self.lock:
+                self.bt_wake.clear()
+                generation = self.bt_generation
+                address = self.settings["bt_device"] if self.settings["bt_enabled"] else ""
+            if not address:
+                self.bt_name = None
+                self.bt_wake.wait()
+                continue
+            path = "/org/bluez/hci0/dev_" + address.replace(":", "_")
+            match = ("type='signal',interface='org.freedesktop.DBus.Properties',"
+                     f"member='PropertiesChanged',path='{path}'")
             # Start watching before reading the current state, so no change is missed
-            proc = subprocess.Popen(["dbus-monitor", "--system", match],
-                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             try:
-                out = subprocess.run(
-                    ["busctl", "get-property", "org.bluez", path, "org.bluez.Device1", "Connected"],
-                    capture_output=True, text=True, timeout=10).stdout.strip()
-                connected = out == "b true"
-                if connected != self.projector_connected:
-                    # Already connected at startup: not a new session, don't touch the light
-                    self.projector_connected = connected
-                    log.info("Projector is %s", "connected" if connected else "not connected")
-            except (subprocess.TimeoutExpired, OSError):
-                pass
+                proc = subprocess.Popen(["dbus-monitor", "--system", match], text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            except OSError as exc:
+                log.warning("Cannot watch Bluetooth (%s), retrying in 60 s", exc)
+                self.bt_wake.wait(60)
+                continue
+            with self.lock:
+                self.bt_proc = proc
+                if self.bt_wake.is_set():
+                    proc.terminate()  # Settings changed meanwhile
+            device = next((d for d in bluetooth_devices() if d["address"] == address), None)
+            with self.lock:
+                if generation == self.bt_generation:
+                    self.bt_name = device["name"] if device else None
+                    connected = bool(device and device["connected"])
+                    if connected != self.bt_connected:
+                        # Already connected when the watch starts: not a new session, don't
+                        # touch the light
+                        self.bt_connected = connected
+                        log.info("%s is %s", self.bt_label(),
+                                 "connected" if connected else "not connected")
             key = False
             for line in proc.stdout:
                 line = line.strip()
@@ -686,12 +754,40 @@ class App:
                     key = True
                     continue
                 if key and "boolean" in line:
-                    threading.Thread(target=self.on_projector,
-                                     args=("boolean true" in line,), daemon=True).start()
+                    threading.Thread(target=self.on_bt, args=("boolean true" in line, generation),
+                                     daemon=True).start()
                 key = False
             proc.wait()
+            with self.lock:
+                self.bt_proc = None
+            if self.bt_wake.is_set():
+                continue
             log.warning("dbus-monitor exited, restarting in 5 s")
-            time.sleep(5)
+            self.bt_wake.wait(5)
+
+
+def bluetooth_devices():
+    """Devices BlueZ knows (paired or seen): [{"address", "name", "paired", "connected"}]."""
+    try:
+        out = subprocess.run(
+            ["busctl", "--json=short", "call", "org.bluez", "/",
+             "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"],
+            capture_output=True, text=True, timeout=10).stdout
+        objects = json.loads(out)["data"][0]
+    except (subprocess.TimeoutExpired, OSError, ValueError, KeyError, IndexError):
+        return []
+    rows = []
+    for interfaces in objects.values():
+        dev = interfaces.get("org.bluez.Device1")
+        if not dev or "Address" not in dev:
+            continue
+        value = lambda key, default: dev.get(key, {}).get("data", default)
+        rows.append({"address": value("Address", "").upper(),
+                     "name": value("Alias", "") or value("Name", ""),
+                     "paired": bool(value("Paired", False)),
+                     "connected": bool(value("Connected", False))})
+    rows.sort(key=lambda r: (not r["connected"], not r["paired"], r["name"].lower()))
+    return rows
 
 
 # ---------------------------------------------------------------- web
@@ -738,7 +834,7 @@ def make_handler(app):
             except BulbError as exc:
                 bulb = {"error": str(exc)}
             return {"bulb": bulb, "schedule": app.schedule_status(),
-                    "projector": {"connected": app.projector_connected}}
+                    "bluetooth": app.bt_status()}
 
         def do_GET(self):
             if self.path in ("/", "/index.html"):
@@ -751,6 +847,12 @@ def make_handler(app):
                 self._json(200, self._state())
             elif self.path == "/api/devices":
                 self._json(200, {"devices": app.devices()})
+            elif self.path == "/api/bluetooth/devices":
+                chosen = app.settings["bt_device"]
+                devices = [d for d in bluetooth_devices() if d["paired"] or d["address"] == chosen]
+                app.bt_name = next((d["name"] for d in devices if d["address"] == chosen),
+                                   app.bt_name)
+                self._json(200, {"devices": devices})
             else:
                 self._json(404, {"error": "not found"})
 
@@ -799,7 +901,7 @@ def main():
     os.makedirs(STATE_DIR, exist_ok=True)
     app = App(load_config())
     threading.Thread(target=app.schedule_loop, daemon=True).start()
-    threading.Thread(target=app.projector_loop, daemon=True).start()
+    threading.Thread(target=app.bt_loop, daemon=True).start()
     threading.Thread(target=app.presence_loop, daemon=True).start()
     server = ThreadingHTTPServer(("", int(app.config["port"])), make_handler(app))
     server.daemon_threads = True
