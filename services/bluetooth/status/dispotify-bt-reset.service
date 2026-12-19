@@ -1,5 +1,5 @@
 [Unit]
-Description=Dispotify: reset the Bluetooth chip and reconnect the projector (status page button)
+Description=Dispotify: reset the Bluetooth chip and call the target source back (status page button)
 
 [Service]
 Type=oneshot

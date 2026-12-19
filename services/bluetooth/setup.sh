@@ -1,6 +1,6 @@
 #!/bin/bash
 # Turn the Raspberry Pi into a Bluetooth audio receiver (A2DP sink).
-# Audio sent from a Bluetooth source (e.g. a video projector) is played
+# Audio sent from a Bluetooth source device (e.g. a TV) is played
 # on the wired speakers.
 #
 # Usage: ./services/bluetooth/setup.sh <speaker_card> [bluetooth_name]
@@ -57,7 +57,7 @@ set_general_key() {
 set_general_key Name "$BT_NAME"
 set_general_key Class 0x200414              # Audio/Video: Loudspeaker
 set_general_key DiscoverableTimeout 180     # Only discoverable while pairing
-set_general_key FastConnectable true        # Faster reconnects from the projector
+set_general_key FastConnectable true        # Faster reconnects from the source
 set_general_key JustWorksRepairing always   # Accept re-pairing from a known device
 echo "✓ Updated $MAIN_CONF"
 
@@ -160,6 +160,6 @@ fi
 echo ""
 echo "=== Bluetooth Receiver Setup Complete ==="
 echo ""
-echo "Next step: pair the projector"
-echo "  ./services/bluetooth/pair.sh"
-echo "  Then select '$BT_NAME' in the projector's Bluetooth audio menu."
+echo "Next step: install the web page (services/bluetooth/status/install.sh), then pair"
+echo "the source device from it (Ajouter un appareil) and choose it as the target,"
+echo "or run ./services/bluetooth/pair.sh and select '$BT_NAME' on the device."

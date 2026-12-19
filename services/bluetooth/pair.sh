@@ -1,6 +1,7 @@
 #!/bin/bash
 # Make the Pi discoverable for a limited time so a Bluetooth source
-# (e.g. a video projector) can pair. Pairing is accepted without a PIN,
+# (e.g. a TV) can pair. The web page (status/) does the same with a button
+# and lets you pick the new device as the target source. Pairing is accepted without a PIN,
 # and paired devices are trusted so they can reconnect automatically.
 #
 # Usage: ./services/bluetooth/pair.sh [seconds]   (default: 120)
@@ -38,7 +39,7 @@ AGENT_PID=$!
 
 NAME=$(bluetoothctl show | sed -n 's/^\s*Alias: //p')
 echo "Discoverable as '$NAME' for ${DURATION}s."
-echo "Select it in the projector's Bluetooth audio menu now..."
+echo "Select it in the source device's Bluetooth audio menu now..."
 
 KNOWN="$(paired_devices)"
 END=$((SECONDS + DURATION))
