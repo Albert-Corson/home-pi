@@ -2,10 +2,10 @@
 
 Controls the WiZ bulb from the Pi, with no WiZ account or cloud (local UDP API on port 38899). The Wiz app on the phone keeps working alongside it.
 
-- **Web app:** `http://light.local:8080` (port 80 belongs to the home dashboard, http://pidash.local). The name is announced over Bonjour/mDNS by `wizlight-mdns.service` (iPhones and Macs only look up `.local` names that way) and is also a Pi-hole local DNS record for other devices. Both point to the Pi's current address at install time; rerun `install.sh` if the Pi's address changes. On/off, brightness, white temperature, colour, and the status of the automatic turn-on.
-- **Automatic turn-on:** when the apartment gets dark and someone is home, the light turns on in warm white (2700 K), at the brightness set in the web app (Settings, default 100%). If nobody is home, it turns on when someone comes back (while it's still dark). It acts once each time, so turning it off by hand sticks. It never turns the light off, and it leaves the light alone if it is already on or the projector is connected.
+- **Web app:** `http://home.local/light/` (the home page's reverse proxy forwards it to port 8080, so the page only uses relative URLs, plus the shared `/_shared/home.css` and `nav.js` served by the proxy). On/off, brightness, white temperature, colour, the automatic turn-on and the Bluetooth device.
+- **Automatic turn-on:** when the apartment gets dark and someone is home, the light turns on in warm white (2700 K), at the brightness set in the web app (Settings, default 100%). If nobody is home, it turns on when someone comes back (while it's still dark). It acts once each time, so turning it off by hand sticks. It never turns the light off, and it leaves the light alone if it is already on or the Bluetooth device is connected.
 - **Presence:** someone is home when one of the phones listed in the web app (Phones) was seen on the Wi-Fi in the last 15 minutes. With no phone listed, it acts as if someone is always home.
-- **Projector:** when the XGIMI projector connects over Bluetooth and the light is on, it is set to warm white at 10%. A reconnect within 2 minutes of a disconnect (e.g. the Bluetooth watchdog resetting the chip) is ignored.
+- **Bluetooth device** (optional, card "Bluetooth device" in the web app): when the chosen device (one of those paired with the Pi, e.g. a TV) connects to the Pi and the light is on, it is set to warm white at the chosen brightness (default 10%); while it stays connected, the automatic turn-on leaves the light alone. A reconnect within 2 minutes of a disconnect (e.g. the Bluetooth watchdog resetting the chip) is ignored, and so is a device already connected when it is chosen or when wizlight starts. Switched off, wizlight doesn't watch Bluetooth at all. Changes apply at once, no restart.
 - **Bulb lookup by MAC:** the bulb is found by broadcast and its address is looked up again whenever it stops answering, so a new DHCP address doesn't matter.
 
 ## How "dark" is decided
@@ -36,7 +36,7 @@ Limits:
 
 See Deploying in the root `CLAUDE.md` (installer: `services/wizlight/install.sh`).
 
-- Code: `/opt/wizlight`, config: `/etc/wizlight.json` (bulb MAC, location for the weather, port, projector address, `away_after_minutes`; restart after editing), phone list in the web app, state and settings: `/var/lib/wizlight/state.json`.
+- Code: `/opt/wizlight`, config: `/etc/wizlight.json` (bulb MAC, location for the weather, port, `away_after_minutes`; restart after editing). Everything set in the web app (schedule, phones, Bluetooth device) is in `/var/lib/wizlight/state.json`. A `projector` key left in `/etc/wizlight.json` (the Bluetooth device before 2026-12-19) is only read as the initial device when `state.json` has none.
 - Logs: `journalctl -u wizlight -f`
 - Standard library only; uses about 20 MB of RAM.
 - The web app has no password: anyone on the home network can use it.
