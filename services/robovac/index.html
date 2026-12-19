@@ -3,54 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
 <title>Aspirateur</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%233b82f6'/><circle cx='50' cy='50' r='16' fill='white'/></svg>">
+<link rel="stylesheet" href="/_shared/home.css">
+<script src="/_shared/nav.js" defer></script>
 <style>
+/* Colours, base elements, .card/.grid/.row/.switch come from /_shared/home.css (services/home).
+   Only this app's layout and components are here. */
 :root {
-  --bg: #f4f5f7; --card: #ffffff; --text: #16181d; --muted: #6b7280; --line: #e5e7eb;
-  --accent: #2563eb; --accent-soft: #dbe7ff; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
-  --btn: #eef0f3; --btn-hover: #e2e5ea; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.04);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --btn-hover: color-mix(in srgb, var(--text) 8%, var(--surface-2));
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1115; --card: #181b21; --text: #e8eaef; --muted: #9aa1ad; --line: #2a2e36;
-    --accent: #5b8cff; --accent-soft: #1d2a47; --ok: #34d399; --warn: #fbbf24; --bad: #f87171;
-    --btn: #232730; --btn-hover: #2c313c; --shadow: none;
-  }
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text);
-  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 body { padding-bottom: env(safe-area-inset-bottom); }
 .wrap { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; }
-header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0 12px; }
-header h1 { font-size: 20px; margin: 0; font-weight: 650; }
-header .sub { color: var(--muted); font-size: 13px; }
+.app-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0 12px; }
+.app-head h1 { font-size: 20px; margin: 0; font-weight: 650; }
+.app-head .sub { color: var(--text-muted); font-size: 13px; }
 .grow { flex: 1; }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-  background: var(--btn); font-size: 12.5px; color: var(--muted); white-space: nowrap; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
-nav { display: flex; gap: 4px; overflow-x: auto; margin: 0 -16px 14px; padding: 0 16px; scrollbar-width: none; }
-nav::-webkit-scrollbar { display: none; }
-nav button { flex: none; border: 0; background: transparent; color: var(--muted); padding: 8px 14px;
+  background: var(--surface-2); font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--err); }
+#tabs { display: flex; gap: 4px; overflow-x: auto; margin: 0 -16px 14px; padding: 0 16px; scrollbar-width: none; }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs button { flex: none; border: 0; background: transparent; color: var(--text-muted); padding: 8px 14px;
   border-radius: 999px; font: inherit; font-weight: 550; cursor: pointer; }
-nav button.on { background: var(--accent); color: #fff; }
+#tabs button.on { background: var(--accent); color: #fff; }
 .tab { display: none; } .tab.on { display: block; }
-.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); min-width: 0; }
-.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; font-weight: 650;
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin: 0 0 12px; font-weight: 650;
   display: flex; align-items: center; gap: 8px; }
 .card h2 .grow { flex: 1; }
 .span2 { grid-column: 1 / -1; }
-button.b { border: 0; background: var(--btn); color: var(--text); font: inherit; font-weight: 550; padding: 10px 14px;
+button.b { border: 0; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 550; padding: 10px 14px;
   border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 42px; transition: background .12s, transform .05s; }
 button.b:hover { background: var(--btn-hover); }
 button.b:active { transform: scale(.97); }
 button.b.primary { background: var(--accent); color: #fff; }
-button.b.danger { color: var(--bad); }
+button.b.danger { color: var(--err); }
 button.b.small { min-height: 32px; padding: 5px 10px; font-size: 13px; border-radius: 8px; }
 button.b:disabled { opacity: .45; cursor: default; }
 button.b svg { width: 18px; height: 18px; flex: none; }
@@ -59,76 +51,69 @@ button.b svg { width: 18px; height: 18px; flex: none; }
 .actions .b svg { width: 22px; height: 22px; }
 .hero { display: flex; gap: 18px; align-items: center; margin-bottom: 14px; }
 .ring { --p: 0; width: 92px; height: 92px; border-radius: 50%; flex: none; display: grid; place-items: center;
-  background: conic-gradient(var(--ring, var(--ok)) calc(var(--p) * 1%), var(--btn) 0); }
-.ring > div { width: 76px; height: 76px; border-radius: 50%; background: var(--card); display: grid; place-items: center; text-align: center; }
-.ring b { font-size: 22px; display: block; line-height: 1.1; } .ring small { color: var(--muted); font-size: 11px; }
+  background: conic-gradient(var(--ring, var(--ok)) calc(var(--p) * 1%), var(--surface-2) 0); }
+.ring > div { width: 76px; height: 76px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; text-align: center; }
+.ring b { font-size: 22px; display: block; line-height: 1.1; } .ring small { color: var(--text-muted); font-size: 11px; }
 .state { font-size: 22px; font-weight: 650; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
-.kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.kv dt { color: var(--text-muted); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .alert { border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.alert.bad { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.alert.bad { background: color-mix(in srgb, var(--err) 14%, transparent); }
 .alert.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 .alert.info { background: var(--accent-soft); }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
-.seg button { border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13.5px;
+.seg button { border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 13.5px;
   padding: 7px 12px; border-radius: 999px; cursor: pointer; }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .field { margin-bottom: 14px; } .field:last-child { margin-bottom: 0; }
-.field > label, .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
-.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.field > label, .lbl { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
+.row { gap: 10px; }
 .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
-.room { border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; user-select: none;
+.room { border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; user-select: none;
   font-weight: 550; background: transparent; color: var(--text); font: inherit; text-align: left; }
 .room.on { border-color: var(--accent); background: var(--accent-soft); }
-.room small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
-.mapbox { position: relative; overflow: auto; border-radius: 10px; background: var(--btn); max-height: 75vh; touch-action: pan-x pan-y; }
+.room small { display: block; color: var(--text-muted); font-weight: 400; font-size: 12px; }
+.mapbox { position: relative; overflow: auto; border-radius: 10px; background: var(--surface-2); max-height: 75vh; touch-action: pan-x pan-y; }
 .mapbox.drawing { touch-action: none; }
 .mapinner { position: relative; width: 100%; margin: 0 auto; }
 .mapinner img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .mapinner svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .maptools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
-.empty { color: var(--muted); text-align: center; padding: 40px 10px; }
-.bar { height: 8px; border-radius: 99px; background: var(--btn); overflow: hidden; margin-top: 6px; }
+.empty { color: var(--text-muted); text-align: center; padding: 40px 10px; }
+.bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
 .bar > i { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
 .cons { display: grid; gap: 14px; }
 .cons .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.cons small { color: var(--muted); }
+.cons small { color: var(--text-muted); }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-th { text-align: left; color: var(--muted); font-weight: 550; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
-th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); }
+th { text-align: left; color: var(--text-muted); font-weight: 550; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tablewrap { overflow-x: auto; }
-.switch { position: relative; width: 46px; height: 26px; flex: none; }
-.switch input { opacity: 0; width: 0; height: 0; }
-.switch span { position: absolute; inset: 0; background: var(--btn-hover); border-radius: 99px; cursor: pointer; transition: .15s; }
-.switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
-.switch input:checked + span { background: var(--accent); }
-.switch input:checked + span::after { transform: translateX(20px); }
-.setting { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.setting { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .setting:last-child { border-bottom: 0; }
-.setting .t { flex: 1; } .setting .t small { display: block; color: var(--muted); font-size: 12.5px; }
-input[type=range] { width: 100%; accent-color: var(--accent); }
-input[type=text], input[type=email], input[type=time], textarea, select {
-  font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+.setting .t { flex: 1; } .setting .t small { display: block; color: var(--text-muted); font-size: 12.5px; }
+input[type=range] { width: 100%; }
+input[type=text], input[type=email], input[type=time], textarea, select { padding: 9px 10px; }
 textarea { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 13px; min-height: 64px; }
-pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; font-size: 12px; max-height: 340px; margin: 8px 0 0; }
+pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow: auto; font-size: 12px; max-height: 340px; margin: 8px 0 0; }
 .pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); gap: 8px; justify-content: center; margin: 10px 0; }
 .pad .b { min-height: 64px; touch-action: none; }
 .log { font-size: 13px; max-height: 260px; overflow: auto; }
-.log div { padding: 4px 0; border-bottom: 1px dashed var(--line); display: flex; gap: 10px; }
-.log time { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
-.log .error { color: var(--bad); }
+.log div { padding: 4px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; }
+.log time { color: var(--text-muted); font-variant-numeric: tabular-nums; flex: none; }
+.log .error { color: var(--err); }
 .login { max-width: 420px; margin: 8vh auto; }
-.login p { color: var(--muted); }
+.login p { color: var(--text-muted); }
 .login input { width: 100%; margin-bottom: 10px; }
 #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
   background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; transition: .2s; max-width: 90vw; z-index: 10; }
 #toast.show { opacity: 1; transform: translateX(-50%); }
-#toast.err { background: var(--bad); color: #fff; }
-.muted { color: var(--muted); } .hide { display: none !important; }
+#toast.err { background: var(--err); color: #fff; }
+.hide { display: none !important; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
 .stats b { font-size: 22px; display: block; font-variant-numeric: tabular-nums; }
-.stats small { color: var(--muted); font-size: 12px; }
+.stats small { color: var(--text-muted); font-size: 12px; }
 @media (max-width: 520px) { .stats b { font-size: 18px; } .hero { gap: 12px; } .ring { width: 80px; height: 80px; } .ring > div { width: 66px; height: 66px; } }
 </style>
 </head>
@@ -152,29 +137,29 @@ pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; 
         <button class="b" onclick="show('loginStep1');hide('loginStep2')">Changer d'e-mail</button>
       </div>
     </div>
-    <p id="loginError" class="hide" style="color:var(--bad)"></p>
+    <p id="loginError" class="hide" style="color:var(--err)"></p>
   </div>
 </section>
 
 <!-- App -->
 <section id="appView" class="hide">
-<header>
+<div class="app-head">
   <div>
     <h1 id="devName">Aspirateur</h1>
     <div class="sub" id="devSub"></div>
   </div>
   <div class="grow"></div>
   <span class="badge" id="connBadge"><i class="dot"></i><span>…</span></span>
-</header>
+</div>
 
-<nav id="tabs">
+<div id="tabs">
   <button data-tab="ctl" class="on">Contrôle</button>
   <button data-tab="map">Carte & pièces</button>
   <button data-tab="maint">Entretien</button>
   <button data-tab="hist">Historique</button>
   <button data-tab="set">Réglages</button>
   <button data-tab="adv">Avancé</button>
-</nav>
+</div>
 
 <div id="alerts"></div>
 
@@ -349,7 +334,7 @@ pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; 
     <h2>Compte</h2>
     <p class="muted" id="acct"></p>
     <div class="row">
-      <button class="b small" onclick="api('/api/reconnect').then(()=>toast('Reconnexion…'))">Reconnecter</button>
+      <button class="b small" onclick="api('api/reconnect').then(()=>toast('Reconnexion…'))">Reconnecter</button>
       <button class="b small danger" onclick="logout()">Se déconnecter</button>
     </div>
   </div>
@@ -362,8 +347,8 @@ pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; 
   <div class="card">
     <h2>Télécommande (expérimental)</h2>
     <p class="muted" style="margin-top:0;font-size:13px">Tous les modèles ne l'acceptent pas. Maintiens un bouton pour avancer.</p>
-    <div class="row"><button class="b small" onclick="api('/api/rc/start').then(()=>toast('Télécommande active'))">Activer</button>
-      <button class="b small" onclick="api('/api/rc/end').then(()=>toast('Télécommande coupée'))">Désactiver</button></div>
+    <div class="row"><button class="b small" onclick="api('api/rc/start').then(()=>toast('Télécommande active'))">Activer</button>
+      <button class="b small" onclick="api('api/rc/end').then(()=>toast('Télécommande coupée'))">Désactiver</button></div>
     <div class="pad">
       <span></span><button class="b" data-rc="0,0.3">▲</button><span></span>
       <button class="b" data-rc="1,0">◀</button><button class="b" data-rc="0,0">■</button><button class="b" data-rc="-1,0">▶</button>
@@ -424,16 +409,16 @@ async function api(path, data, method) {
 /* ---------- login ---------- */
 async function loginRequest() {
   const email = $('email').value.trim();
-  try { await api('/api/login/request', { email }); $('emailShown').textContent = email; hide('loginStep1'); show('loginStep2'); $('code').focus(); hide('loginError'); }
+  try { await api('api/login/request', { email }); $('emailShown').textContent = email; hide('loginStep1'); show('loginStep2'); $('code').focus(); hide('loginError'); }
   catch (e) { $('loginError').textContent = e.message; show('loginError'); }
 }
 async function loginCode() {
-  try { await api('/api/login/code', { code: $('code').value }); toast('Connecté'); poll(); }
+  try { await api('api/login/code', { code: $('code').value }); toast('Connecté'); poll(); }
   catch (e) { $('loginError').textContent = e.message; show('loginError'); }
 }
 async function logout() {
   if (!confirm('Se déconnecter du compte Roborock ? Il faudra redemander un code.')) return;
-  await api('/api/logout'); poll();
+  await api('api/logout'); poll();
 }
 
 /* ---------- tabs ---------- */
@@ -447,8 +432,8 @@ $('tabs').onclick = e => {
 try { const t = localStorage.getItem('tab'); if (t) document.querySelector(`#tabs [data-tab="${t}"]`)?.click(); } catch { }
 
 /* ---------- actions ---------- */
-async function act(name) { await api('/api/action/' + name); toast({ start: 'Nettoyage lancé', pause: 'Pause', stop: 'Arrêt', dock: 'Retour à la base', spot: 'Nettoyage localisé', locate: 'Le robot va parler', resume: 'Reprise', collect_dust: 'Vidage du bac' }[name] || 'OK'); poll(); }
-async function setVal(what, value, extra) { await api('/api/set/' + what, { value, ...extra }); toast('Enregistré'); setTimeout(poll, 900); }
+async function act(name) { await api('api/action/' + name); toast({ start: 'Nettoyage lancé', pause: 'Pause', stop: 'Arrêt', dock: 'Retour à la base', spot: 'Nettoyage localisé', locate: 'Le robot va parler', resume: 'Reprise', collect_dust: 'Vidage du bac' }[name] || 'OK'); poll(); }
+async function setVal(what, value, extra) { await api('api/set/' + what, { value, ...extra }); toast('Enregistré'); setTimeout(poll, 900); }
 
 function seg(el, items, current, onPick) {
   el.innerHTML = items.map(i => `<button data-v="${esc(i.v)}" class="${String(i.v) === String(current) ? 'on' : ''}">${esc(i.l)}</button>`).join('');
@@ -474,7 +459,7 @@ function toggleRoom(id) { selected.has(id) ? selected.delete(id) : selected.add(
 function selectAllRooms() { const l = roomsList(); if (selected.size === l.length) selected.clear(); else l.forEach(r => selected.add(r.id)); renderRooms(); drawOverlay(); renderMapActions(); }
 async function cleanRooms() {
   if (!selected.size) return toast('Choisis au moins une pièce', true);
-  await api('/api/clean/rooms', { segments: [...selected], repeat }); toast('Nettoyage des pièces lancé'); poll();
+  await api('api/clean/rooms', { segments: [...selected], repeat }); toast('Nettoyage des pièces lancé'); poll();
 }
 
 /* ---------- map ---------- */
@@ -583,9 +568,9 @@ function renderMapActions() {
   if ($('segRepeat2')) seg($('segRepeat2'), [1, 2, 3].map(v => ({ v, l: '×' + v })), repeat, v => { repeat = +v; renderRepeat(); renderMapActions(); });
 }
 function renderRepeat() { seg($('segRepeat'), [1, 2, 3].map(v => ({ v, l: '×' + v })), repeat, v => { repeat = +v; renderRepeat(); renderMapActions(); }); }
-async function cleanZones() { await api('/api/clean/zones', { zones, repeat }); toast('Nettoyage des zones lancé'); zones = []; drawOverlay(); renderMapActions(); poll(); }
-async function goTo() { await api('/api/goto', { x: gotoPt[0], y: gotoPt[1] }); toast('Le robot y va'); poll(); }
-async function refreshMap() { toast('Carte en cours de mise à jour…'); await api('/api/map/refresh'); poll(); }
+async function cleanZones() { await api('api/clean/zones', { zones, repeat }); toast('Nettoyage des zones lancé'); zones = []; drawOverlay(); renderMapActions(); poll(); }
+async function goTo() { await api('api/goto', { x: gotoPt[0], y: gotoPt[1] }); toast('Le robot y va'); poll(); }
+async function refreshMap() { toast('Carte en cours de mise à jour…'); await api('api/map/refresh'); poll(); }
 function sizeMap() {
   const m = S?.map; if (!m?.width) return;
   // zoom 1: whole map visible (fits 70% of the viewport height); above: wider than the box, scrollable
@@ -598,7 +583,7 @@ function renderMap() {
   const m = S.map;
   if (!m.version) { show('mapEmpty'); hide('mapinner'); $('mapAge').textContent = ''; return; }
   hide('mapEmpty'); show('mapinner'); sizeMap();
-  if (m.version !== lastMapV) { lastMapV = m.version; $('mapImg').src = '/api/map.png?v=' + m.version; }
+  if (m.version !== lastMapV) { lastMapV = m.version; $('mapImg').src = 'api/map.png?v=' + m.version; }
   $('mapAge').textContent = m.age != null ? `il y a ${fmtAge(m.age)}` : '';
   if (!drag) drawOverlay();
   const maps = S.settings.maps || [];
@@ -625,8 +610,8 @@ function render() {
   // alerts
   let al = '';
   if (S.auth_problem) al += `<div class="alert bad">${esc(S.auth_problem)} <button class="b small" onclick="logout()">Se reconnecter</button></div>`;
-  if (S.error) al += `<div class="alert warn">${esc(S.error)} <button class="b small" onclick="api('/api/reconnect')">Réessayer</button></div>`;
-  if (s.error) al += `<div class="alert bad"><b>Erreur :</b> ${esc(s.error_label || s.error)} <span class="grow"></span><button class="b small" onclick="api('/api/resolve_error').then(()=>{toast('Erreur acquittée');poll()})">C'est réglé</button></div>`;
+  if (S.error) al += `<div class="alert warn">${esc(S.error)} <button class="b small" onclick="api('api/reconnect')">Réessayer</button></div>`;
+  if (s.error) al += `<div class="alert bad"><b>Erreur :</b> ${esc(s.error_label || s.error)} <span class="grow"></span><button class="b small" onclick="api('api/resolve_error').then(()=>{toast('Erreur acquittée');poll()})">C'est réglé</button></div>`;
   if (s.dock_error) al += `<div class="alert bad"><b>Base :</b> ${esc(L(s.dock_error))}</div>`;
   if (s.water_shortage) al += `<div class="alert warn">Réservoir d'eau vide</div>`;
   $('alerts').innerHTML = al;
@@ -636,7 +621,7 @@ function render() {
   $('bat').textContent = s.battery != null ? bat + '%' : '–';
   $('batLbl').textContent = s.charging ? 'en charge' : 'batterie';
   $('batRing').style.setProperty('--p', bat);
-  $('batRing').style.setProperty('--ring', bat < 20 ? 'var(--bad)' : bat < 40 ? 'var(--warn)' : 'var(--ok)');
+  $('batRing').style.setProperty('--ring', bat < 20 ? 'var(--err)' : bat < 40 ? 'var(--warn)' : 'var(--ok)');
   $('stateLbl').textContent = s.state_label || '–';
   $('stateSub').textContent = [s.fan_name && 'Aspiration ' + L(s.fan_name), s.water_name && s.mop_attached ? 'Eau ' + L(s.water_name) : null].filter(Boolean).join(' · ');
   const paused = s.state === 'paused' || (s.in_cleaning && s.in_cleaning !== 'complete' && s.state !== 'cleaning' && !String(s.state).includes('cleaning'));
@@ -679,7 +664,7 @@ function render() {
   const cons = st.consumables || [];
   $('cons').innerHTML = cons.length ? cons.map(c => `<div>
     <div class="top"><b>${esc(c.label)}</b><span>${c.percent}%</span></div>
-    <div class="bar"><i style="width:${c.percent}%;background:${c.percent < 10 ? 'var(--bad)' : c.percent < 25 ? 'var(--warn)' : 'var(--ok)'}"></i></div>
+    <div class="bar"><i style="width:${c.percent}%;background:${c.percent < 10 ? 'var(--err)' : c.percent < 25 ? 'var(--warn)' : 'var(--ok)'}"></i></div>
     <div class="row" style="margin-top:4px"><small>${c.unit === 'h' ? `${c.used} h utilisées sur ${c.life} h · reste ~${c.left_h} h` : `${c.used} utilisations sur ${c.life}`}</small><span class="grow"></span>
     ${c.resettable ? `<button class="b small" onclick="resetCons('${c.key}','${esc(c.label)}')">Remis à neuf</button>` : ''}</div></div>`).join('')
     : '<span class="muted">Pas encore de données.</span>';
@@ -723,19 +708,19 @@ function render() {
 
 async function resetCons(key, label) {
   if (!confirm(`Remettre « ${label} » à 100 % ? À faire après l'avoir nettoyé ou remplacé.`)) return;
-  await api('/api/consumable/reset', { key }); toast('Remis à zéro'); poll();
+  await api('api/consumable/reset', { key }); toast('Remis à zéro'); poll();
 }
 async function saveDnd() { await setVal('dnd', $('dndOn').checked, { start: $('dndStart').value, end: $('dndEnd').value }); }
 $('dndOn').onchange = saveDnd;
 
 async function loadRoutines() {
   try {
-    const { routines } = await api('/api/routines', undefined, 'GET');
+    const { routines } = await api('api/routines', undefined, 'GET');
     $('routines').innerHTML = routines.length ? `<div class="row">${routines.map(r => `<button class="b small" onclick="runRoutine(${r.id},'${esc(r.name)}')">▶ ${esc(r.name)}</button>`).join('')}</div>`
       : 'Aucune routine. Tu peux en créer dans l’app Roborock, elles apparaîtront ici.';
   } catch (e) { $('routines').textContent = 'Indisponible : ' + e.message; }
 }
-async function runRoutine(id, name) { if (!confirm(`Lancer la routine « ${name} » ?`)) return; await api('/api/routines/run', { id }); toast('Routine lancée'); }
+async function runRoutine(id, name) { if (!confirm(`Lancer la routine « ${name} » ?`)) return; await api('api/routines/run', { id }); toast('Routine lancée'); }
 
 const DAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 function cronFr(c) {
@@ -746,15 +731,15 @@ function cronFr(c) {
 }
 async function loadSchedules() {
   try {
-    const { schedules } = await api('/api/schedules', undefined, 'GET');
+    const { schedules } = await api('api/schedules', undefined, 'GET');
     $('schedules').innerHTML = schedules.length ? schedules.map(j => `<div class="setting"><div class="t">${esc(cronFr(j.cron))}<small>${j.repeated ? 'Récurrent' : 'Une fois'}${j.param ? ' · ' + esc(JSON.stringify(j.param).slice(0, 80)) : ''}</small></div>
       <label class="switch"><input type="checkbox" ${j.enabled ? 'checked' : ''} onchange="toggleSchedule(${j.id}, this.checked)"><span></span></label></div>`).join('')
       : '<span class="muted">Aucune programmation. Crée-les dans l’app Roborock, tu pourras les activer ou désactiver ici.</span>';
   } catch (e) { $('schedules').textContent = 'Indisponible : ' + e.message; }
 }
-async function toggleSchedule(id, enabled) { await api('/api/schedules/toggle', { id, enabled }); toast(enabled ? 'Programmation activée' : 'Programmation désactivée'); }
+async function toggleSchedule(id, enabled) { await api('api/schedules/toggle', { id, enabled }); toast(enabled ? 'Programmation activée' : 'Programmation désactivée'); }
 async function loadFirmware() {
-  try { const { firmware } = await api('/api/firmware', undefined, 'GET'); $('fwOut').textContent = JSON.stringify(firmware, null, 2); show('fwOut'); }
+  try { const { firmware } = await api('api/firmware', undefined, 'GET'); $('fwOut').textContent = JSON.stringify(firmware, null, 2); show('fwOut'); }
   catch (e) { }
 }
 
@@ -766,16 +751,16 @@ const CMDS = ['get_status', 'get_consumable', 'get_clean_summary', 'get_timer', 
 $('cmdList').innerHTML = CMDS.map(c => `<option value="${c}">`).join('');
 async function sendRaw() {
   try {
-    const r = await api('/api/raw', { cmd: $('rawCmd').value, params: $('rawParams').value });
+    const r = await api('api/raw', { cmd: $('rawCmd').value, params: $('rawParams').value });
     $('rawOut').textContent = JSON.stringify(r.result, null, 2);
   } catch (e) { $('rawOut').textContent = 'Erreur : ' + e.message; }
   show('rawOut');
 }
-async function loadRaw() { const r = await api('/api/status/raw', undefined, 'GET'); $('rawStatus').textContent = JSON.stringify(r, null, 2); }
+async function loadRaw() { const r = await api('api/status/raw', undefined, 'GET'); $('rawStatus').textContent = JSON.stringify(r, null, 2); }
 
 let rcTimer = null;
 document.querySelectorAll('[data-rc]').forEach(b => {
-  const go = () => { const [omega, velocity] = b.dataset.rc.split(',').map(Number); api('/api/rc/move', { omega, velocity, duration: 500 }).catch(() => { }); };
+  const go = () => { const [omega, velocity] = b.dataset.rc.split(',').map(Number); api('api/rc/move', { omega, velocity, duration: 500 }).catch(() => { }); };
   b.addEventListener('pointerdown', e => { e.preventDefault(); go(); clearInterval(rcTimer); rcTimer = setInterval(go, 450); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearInterval(rcTimer)));
 });
@@ -785,7 +770,7 @@ let pollT = null, extrasLoaded = false;
 async function poll() {
   clearTimeout(pollT);
   try {
-    const r = await fetch('/api/state'); S = await r.json();
+    const r = await fetch('api/state'); S = await r.json();
     if (!S.logged_in) {
       show('loginView'); hide('appView');
       if (S.awaiting_code) { $('emailShown').textContent = S.email; hide('loginStep1'); show('loginStep2'); }

@@ -4,6 +4,26 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-19 — One name for every web app: http://home.local (nginx)
+
+**Draft, not deployed yet.** New `services/home/`: Debian's `nginx` on port 80 (site
+`/etc/nginx/sites-available/home`, Debian's `default` site link removed, `MemoryMax` drop-in
+`/etc/systemd/system/nginx.service.d/home.conf`), shared look in `/opt/home/shared/`, `home-mdns` unit, Pi-hole
+record `home.local`. Paths: `/` dashboard, `/light/`, `/bluetooth/`, `/vacuum/`, `/pihole/`.
+- Dashboard moved from port 80 to 8083 (no more `CAP_NET_BIND_SERVICE`).
+- Pi-hole: `webserver.paths.prefix` `""` → `"/pihole"`, `webserver.port` `8084o,443os,[::]:8084o,[::]:443os` →
+  `127.0.0.1:8084o,[::1]:8084o` (admin only through nginx, no HTTPS). The `pihole` CLI's API commands are
+  expected to break (see `services/home/README.md`).
+- Removed: units `dashboard-mdns`, `robovac-mdns`, `wizlight-mdns`, `btstatus-mdns` (disabled, files deleted from
+  `/etc/systemd/system`) and the Pi-hole records `pidash.local`, `light.local`, `bluetooth.local`, `vacuum.local`.
+- Previous Pi-hole config: `/var/tmp/pihole.toml.bak-<deploy date>-home` (saved by the installer).
+
+Revert: `git revert` the commit, then on the Pi `sudo systemctl disable --now nginx home-mdns`,
+`sudo rm /etc/systemd/system/home-mdns.service /etc/systemd/system/nginx.service.d/home.conf`,
+`sudo apt-get purge nginx nginx-common`, restore the Pi-hole values above with `sudo pihole-FTL --config …`
+(prefix first), and rerun the dashboard, robovac, wizlight and btstatus installers of the reverted checkout
+(they recreate their names and `*-mdns` units).
+
 ## 2026-12-19 — wizlight: Bluetooth device set in the web app
 
 The projector coupling (dim on connect, no auto-on while connected) became the optional "Bluetooth device"

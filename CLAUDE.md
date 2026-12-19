@@ -39,7 +39,7 @@ Debian 13 trixie. It runs Pi-hole, but the house gets DHCP and DNS from the B-bo
 | [docs/pi-services.md](docs/pi-services.md) | **Always, first.** Map of the machine: services, ports, units, shared resources (one audio card, one Wi-Fi/BT chip, ~416 MB RAM), cross-service rules, known issues, security state |
 | [docs/pi-changes.md](docs/pi-changes.md) | Before touching `/etc`, packages or units: every system change made so far, newest first, with how to revert. Add an entry for each change you make |
 | [docs/pi-rebuild.md](docs/pi-rebuild.md) | Rebuilding the Pi from scratch (flash, network, install order, restoring secrets, checks). Keep it working: update it whenever the install changes |
-| `services/<name>/README.md` | Working on one service (wizlight, dashboard, bluetooth) |
+| `services/<name>/README.md` | Working on one service (home, wizlight, dashboard, bluetooth). Any web page: `services/home/README.md` (paths, relative URLs, shared look) |
 | [services/dispotify/CLAUDE.md](services/dispotify/CLAUDE.md) | Working on the Discord bot (audio pipeline, buffering, Discord limits) |
 
 ## Layout
@@ -59,7 +59,8 @@ services/<name>/   one self-contained folder per service: code, systemd units, i
   bluetooth/         Bluetooth receiver for the projector: setup.sh, watchdog, chime, status/ page
   wizlight/          WiZ light control
   robovac/           Roborock vacuum web control
-  dashboard/         home page with every service's state, logs and restart buttons
+  home/              http://home.local: nginx (one path per app), home.local name, shared look /_shared/
+  dashboard/         hub page at home.local/: every service's state, logs and restart buttons
 ```
 
 Pi-hole and Raspotify are third-party: their configuration is here (`system/`), not their code.

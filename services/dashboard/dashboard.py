@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Home dashboard for the Raspberry Pi: links to the web apps, health of the Pi
+"""Home dashboard for the Raspberry Pi (the hub of http://home.local): links to the web apps, health of the Pi
 and of each service, logs, and restart buttons.
 
   GET  /                 the page (index.html)
@@ -25,7 +25,7 @@ import urllib.parse
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(os.environ.get("DASHBOARD_PORT", "80"))
+PORT = int(os.environ.get("DASHBOARD_PORT", "8083"))
 STATIC_DIR = os.path.dirname(os.path.abspath(__file__))
 USER = "dashboard"
 
@@ -37,19 +37,19 @@ TOP_PROCESSES = 8
 LOG_LINES = 80
 
 R = "restart"
-# Each group: a card on the page. "url" adds an Open button.
+# Each group: a card on the page. "url" (a path on home.local, see services/home) adds an Open button.
 # Units: (unit, allowed verb or None, warning shown before restarting, journalctl args or None)
 GROUPS = [
     {
-        "id": "pihole", "name": "Pi-hole", "url": "http://pihole.local:8084/admin/",
+        "id": "pihole", "name": "Pi-hole", "url": "/pihole/",
         "about": "DNS ad-blocking (devices set to use it)",
         "units": [
             ("pihole-FTL.service", R, "DNS stops for a few seconds for the Pi's services and devices using Pi-hole.", None),
         ],
     },
     {
-        "id": "bluetooth", "name": "Bluetooth receiver", "url": "http://bluetooth.local:8081",
-        "about": "Projector audio to the speakers",
+        "id": "bluetooth", "name": "Bluetooth receiver", "url": "/bluetooth/",
+        "about": "Bluetooth audio to the speakers",
         "units": [
             ("bluetooth.service", None, None, None),
             ("bluealsa.service", None, None, None),
@@ -57,27 +57,24 @@ GROUPS = [
             ("dispotify-bt-watchdog.timer", R, None, ["-t", "dispotify-bt-watchdog"]),
             ("dispotify-bt-chime.service", R, None, None),
             ("btstatus.service", R, None, None),
-            ("btstatus-mdns.service", R, None, None),
         ],
         "actions": [
             {"id": "bt-reset", "label": "Reset Bluetooth", "unit": "dispotify-bt-reset.service",
-             "warning": "Reloads the Bluetooth chip and reconnects the projector: projector audio stops for about 15 s."},
+             "warning": "Reloads the Bluetooth chip and reconnects the Bluetooth source device: its audio stops for about 15 s."},
         ],
     },
     {
-        "id": "wizlight", "name": "WiZ light", "url": "http://light.local:8080",
+        "id": "wizlight", "name": "WiZ light", "url": "/light/",
         "about": "Light control, auto-on at dusk",
         "units": [
             ("wizlight.service", R, None, None),
-            ("wizlight-mdns.service", R, None, None),
         ],
     },
     {
-        "id": "robovac", "name": "Vacuum", "url": "http://vacuum.local:8082",
+        "id": "robovac", "name": "Vacuum", "url": "/vacuum/",
         "about": "Roborock control and map",
         "units": [
             ("robovac.service", R, None, None),
-            ("robovac-mdns.service", R, None, None),
         ],
     },
     {
@@ -90,10 +87,11 @@ GROUPS = [
     },
     {
         "id": "system", "name": "System", "url": None,
-        "about": "This dashboard and name announcements",
+        "about": "home.local (web entry point), this dashboard and name announcements",
         "units": [
+            ("nginx.service", R, "Every page on home.local goes away for a few seconds.", None),
             ("dashboard.service", R, "This page goes away for a few seconds.", None),
-            ("dashboard-mdns.service", R, None, None),
+            ("home-mdns.service", R, None, None),
             ("avahi-daemon.service", R, "The .local names disappear for a few seconds on Apple devices.", None),
         ],
     },

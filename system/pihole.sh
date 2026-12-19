@@ -4,8 +4,8 @@
 #   ./system/pihole.sh
 #
 # Covers every setting changed from Pi-hole's defaults, the blocklists and the regex rule.
-# Not covered: the admin password (`sudo pihole setpassword`) and the web apps' local
-# names (each service installer adds its own entry to dns.hosts).
+# Not covered: the admin password (`sudo pihole setpassword`) and the home.local record
+# (services/home/install.sh adds it to dns.hosts).
 # A teleporter backup (system/backup.sh) restores all of this at once instead.
 
 set -e
@@ -27,11 +27,13 @@ set_cfg dhcp.start 192.168.1.1
 set_cfg dhcp.end 192.168.1.200
 set_cfg dhcp.router 192.168.1.254
 
-# Admin on 8084: port 80 belongs to the home dashboard
-set_cfg webserver.port '8084o,443os,[::]:8084o,[::]:443os'
+# Admin only through nginx at http://home.local/pihole/ (port 80 is nginx's): loopback port 8084,
+# links prefixed with /pihole. services/home/install.sh sets the same two values.
+set_cfg webserver.port '127.0.0.1:8084o,[::1]:8084o'
+set_cfg webserver.paths.prefix /pihole
 set_cfg webserver.interface.theme default-darker
 
-# Router admin name; keep the entries the service installers added
+# Router admin name; keep the entries the installers added
 HOSTS="$(sudo python3 - <<'PY'
 import json, tomllib
 with open("/etc/pihole/pihole.toml", "rb") as f:
