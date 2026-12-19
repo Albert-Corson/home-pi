@@ -132,8 +132,8 @@ sudo systemctl restart bluealsa bluealsa-aplay
 ```
 
 Without a backup:
-- **Bluetooth**: on http://home.local/bluetooth/, "Ouvrir l'appairage", pick "Dispotify" on the source device
-  (TV…) and choose it as the target; same window for the Edifier speaker (or `./services/bluetooth/pair.sh`).
+- **Bluetooth**: on http://home.local/bluetooth/, "Open pairing", pick "Dispotify" on the source device
+  (TV…) and "Set as target"; same window for the Edifier speaker (or `./services/bluetooth/pair.sh`).
 - **wizlight**: add the phone again on http://home.local/light/ (presence list).
 - **robovac**: log in once on http://home.local/vacuum/ (Roborock e-mail + code).
 - **Discord**: token from the Discord developer portal (`services/dispotify/setup_discord_bot.md`) into

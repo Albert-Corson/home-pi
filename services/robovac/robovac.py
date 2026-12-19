@@ -180,7 +180,7 @@ class Robot:
 
     async def submit_code(self, code: str) -> None:
         if self.pending_login is None:
-            raise RoborockException("Demande d'abord un code")
+            raise RoborockException("Request a code first")
         self.user_data = await self.pending_login.code_login_v4(code.strip())
         self.pending_login = None
         self.auth_problem = None
@@ -217,8 +217,8 @@ class Robot:
             devices = await self.manager.get_devices()
             vacs = [d for d in devices if d.v1_properties is not None]
             if not vacs:
-                names = ", ".join(f"{d.name} ({d.product.model})" for d in devices) or "aucun"
-                self.last_error = f"Aucun aspirateur compatible (protocole V1) trouvé. Appareils : {names}"
+                names = ", ".join(f"{d.name} ({d.product.model})" for d in devices) or "none"
+                self.last_error = f"No compatible vacuum (V1 protocol) found. Devices: {names}"
                 return
             self.device = vacs[0]
             self.props = self.device.v1_properties
@@ -228,11 +228,11 @@ class Robot:
                 await asyncio.sleep(0.5)
             await self.flush_cache()
             self.options = {}
-            self.add_event("info", f"Connecté à {self.device.name}")
+            self.add_event("info", f"Connected to {self.device.name}")
             self._poll_task = asyncio.create_task(self._poll_loop())
             self._map_task = asyncio.create_task(self._map_loop())
         except Exception as e:  # noqa: BLE001
-            self.last_error = f"Connexion impossible : {e}"
+            self.last_error = f"Can't connect: {e}"
             log.exception("start failed")
         finally:
             self.connecting = False
@@ -258,7 +258,7 @@ class Robot:
             log.warning("cache flush failed: %s", e)
 
     def _on_unauthorized(self) -> None:
-        self.auth_problem = "La session Roborock a expiré ou est refusée : reconnecte-toi."
+        self.auth_problem = "The Roborock session expired or was rejected: sign in again."
         log.warning(self.auth_problem)
 
     def add_event(self, level: str, msg: str) -> None:
@@ -287,7 +287,7 @@ class Robot:
                     self._compute_options()
                 st = self.status.get("state")
                 if prev_state and st != prev_state:
-                    self.add_event("info", f"État : {self.status.get('state_label', st)}")
+                    self.add_event("info", f"State: {self.status.get('state_label', st)}")
                     self._map_wanted.set()
                 prev_state = st
                 now = time.time()
@@ -299,7 +299,7 @@ class Robot:
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
-                self.last_error = f"Robot injoignable : {e}"
+                self.last_error = f"Robot unreachable: {e}"
                 log.warning("poll failed: %s", e)
             await asyncio.sleep(STATUS_EVERY_ACTIVE if self._active() else STATUS_EVERY_IDLE)
 
@@ -337,13 +337,13 @@ class Robot:
         names["charging"] = state in ("charging", "charging_complete") or enum_name(st.charge_status) == "charging"
         self.status = {
             "state": state,
-            "state_label": STATE_FR.get(state, state),
+            "state_label": STATE_LABELS.get(state, state),
             "battery": st.battery,
             "clean_time": st.clean_time,
             "clean_area_m2": st.square_meter_clean_area,
             "clean_percent": st.clean_percent,
             "error": err if err not in (None, "none") else None,
-            "error_label": ERROR_FR.get(err, err) if err not in (None, "none") else None,
+            "error_label": ERROR_LABELS.get(err, err) if err not in (None, "none") else None,
             "dock_error": dock_err if dock_err not in (None, "ok", "none") else None,
             "fan_power": st.fan_power,
             "water_box_mode": st.water_box_mode,
@@ -405,7 +405,7 @@ class Robot:
                 out[key] = res[0] if isinstance(res, list) and len(res) == 1 else res
         try:
             await p.maps.refresh()
-            out["maps"] = [{"flag": m.map_flag, "name": m.name or f"Carte {m.map_flag + 1}"} for m in p.maps.map_info or []]
+            out["maps"] = [{"flag": m.map_flag, "name": m.name or f"Map {m.map_flag + 1}"} for m in p.maps.map_info or []]
         except Exception as e:  # noqa: BLE001
             log.debug("maps failed: %s", e)
         try:
@@ -427,11 +427,11 @@ class Robot:
                 continue
             if key.endswith("_times"):  # counted in uses, not seconds
                 left = max(0, 100 - round(v * 100 / life_h))
-                out.append({"key": key, "label": CONSUMABLE_FR.get(key, key), "used": v, "unit": "fois",
+                out.append({"key": key, "label": CONSUMABLE_LABELS.get(key, key), "used": v, "unit": "uses",
                             "life": life_h, "percent": left, "resettable": key in _RESETTABLE})
             else:
                 used_h = v / 3600
-                out.append({"key": key, "label": CONSUMABLE_FR.get(key, key), "used": round(used_h, 1),
+                out.append({"key": key, "label": CONSUMABLE_LABELS.get(key, key), "used": round(used_h, 1),
                             "unit": "h", "life": life_h, "percent": max(0, round(100 - used_h * 100 / life_h)),
                             "left_h": max(0, round(life_h - used_h)), "resettable": key in _RESETTABLE})
         return out
@@ -478,7 +478,7 @@ class Robot:
         rooms = []
         for num, room in (md.rooms or {}).items():
             rooms.append({
-                "id": num, "name": room_names.get(num) or room.name or f"Pièce {num}",
+                "id": num, "name": room_names.get(num) or room.name or f"Room {num}",
                 "x0": room.x0, "y0": room.y0, "x1": room.x1, "y1": room.y1,
                 "px": room.pos_x, "py": room.pos_y,
             })
@@ -520,7 +520,7 @@ class Robot:
 
     async def send(self, cmd: str, params: Any = None) -> Any:
         if self.props is None:
-            raise RoborockException("Robot non connecté")
+            raise RoborockException("Robot not connected")
         async with self._lock:
             res = await self.props.command.send(cmd, params)
         log.info("cmd %s %s -> %s", cmd, params, res)
@@ -597,39 +597,39 @@ def _camel(s: str) -> str:
 
 _RESETTABLE = {a.value for a in ConsumableAttribute}
 
-STATE_FR = {
-    "starting": "Démarrage", "charger_disconnected": "Hors base", "idle": "En attente",
-    "remote_control_active": "Télécommande", "cleaning": "Nettoyage", "returning_home": "Retour à la base",
-    "manual_mode": "Mode manuel", "charging": "En charge", "charging_problem": "Problème de charge",
-    "paused": "En pause", "spot_cleaning": "Nettoyage localisé", "error": "Erreur",
-    "shutting_down": "Extinction", "updating": "Mise à jour", "docking": "Amarrage",
-    "going_to_target": "Va vers la cible", "zoned_cleaning": "Nettoyage de zone",
-    "segment_cleaning": "Nettoyage de pièces", "emptying_the_bin": "Vidage du bac",
-    "washing_the_mop": "Lavage serpillière", "going_to_wash_the_mop": "Va laver la serpillière",
-    "charging_complete": "Chargé", "device_offline": "Hors ligne", "locked": "Verrouillé",
-    "air_drying_stopping": "Fin du séchage", "mapping": "Cartographie", "sleeping": "En veille",
-    "unknown": "Inconnu",
+STATE_LABELS = {
+    "starting": "Starting", "charger_disconnected": "Off the dock", "idle": "Idle",
+    "remote_control_active": "Remote control", "cleaning": "Cleaning", "returning_home": "Returning to dock",
+    "manual_mode": "Manual mode", "charging": "Charging", "charging_problem": "Charging problem",
+    "paused": "Paused", "spot_cleaning": "Spot cleaning", "error": "Error",
+    "shutting_down": "Shutting down", "updating": "Updating", "docking": "Docking",
+    "going_to_target": "Going to target", "zoned_cleaning": "Zone cleaning",
+    "segment_cleaning": "Room cleaning", "emptying_the_bin": "Emptying the bin",
+    "washing_the_mop": "Washing the mop", "going_to_wash_the_mop": "Going to wash the mop",
+    "charging_complete": "Charged", "device_offline": "Offline", "locked": "Locked",
+    "air_drying_stopping": "Drying finished", "mapping": "Mapping", "sleeping": "Sleeping",
+    "unknown": "Unknown",
 }
-ERROR_FR = {
-    "lidar_blocked": "Capteur laser bloqué", "bumper_stuck": "Pare-chocs coincé", "wheels_suspended": "Roues suspendues",
-    "cliff_sensor_error": "Capteur de vide sale", "main_brush_jammed": "Brosse principale bloquée",
-    "side_brush_jammed": "Brosse latérale bloquée", "wheels_jammed": "Roues bloquées", "robot_trapped": "Robot coincé",
-    "no_dustbin": "Bac absent", "low_battery": "Batterie faible", "charging_error": "Erreur de charge",
-    "battery_error": "Erreur batterie", "wall_sensor_dirty": "Capteur mural sale", "robot_tilted": "Robot incliné",
-    "side_brush_error": "Erreur brosse latérale", "fan_error": "Erreur ventilateur", "dock": "Erreur de base",
-    "optical_flow_sensor_dirt": "Capteur optique sale", "vertical_bumper_pressed": "Pare-chocs avant appuyé",
-    "dock_locator_error": "Base introuvable", "return_to_dock_fail": "Échec du retour à la base",
-    "nogo_zone_detected": "Zone interdite détectée", "camera_error": "Erreur caméra", "wall_sensor_error": "Erreur capteur mural",
-    "vibrarise_jammed": "Serpillière bloquée", "robot_on_carpet": "Robot sur un tapis", "filter_blocked": "Filtre bouché",
-    "invisible_wall_detected": "Mur virtuel détecté", "cannot_cross_carpet": "Ne peut pas traverser le tapis",
-    "internal_error": "Erreur interne", "clean_tank_empty": "Réservoir d'eau vide", "mopping_roller_jammed": "Rouleau bloqué",
-    "strainer_error": "Erreur filtre de base", "water_carriage_drop": "Support serpillière tombé",
+ERROR_LABELS = {
+    "lidar_blocked": "Laser sensor blocked", "bumper_stuck": "Bumper stuck", "wheels_suspended": "Wheels suspended",
+    "cliff_sensor_error": "Cliff sensor dirty", "main_brush_jammed": "Main brush jammed",
+    "side_brush_jammed": "Side brush jammed", "wheels_jammed": "Wheels jammed", "robot_trapped": "Robot trapped",
+    "no_dustbin": "Dustbin missing", "low_battery": "Low battery", "charging_error": "Charging error",
+    "battery_error": "Battery error", "wall_sensor_dirty": "Wall sensor dirty", "robot_tilted": "Robot tilted",
+    "side_brush_error": "Side brush error", "fan_error": "Fan error", "dock": "Dock error",
+    "optical_flow_sensor_dirt": "Optical sensor dirty", "vertical_bumper_pressed": "Front bumper pressed",
+    "dock_locator_error": "Dock not found", "return_to_dock_fail": "Couldn't return to dock",
+    "nogo_zone_detected": "No-go zone detected", "camera_error": "Camera error", "wall_sensor_error": "Wall sensor error",
+    "vibrarise_jammed": "Mop jammed", "robot_on_carpet": "Robot on a carpet", "filter_blocked": "Filter clogged",
+    "invisible_wall_detected": "Virtual wall detected", "cannot_cross_carpet": "Can't cross the carpet",
+    "internal_error": "Internal error", "clean_tank_empty": "Water tank empty", "mopping_roller_jammed": "Roller jammed",
+    "strainer_error": "Dock filter error", "water_carriage_drop": "Mop mount fell off",
 }
-CONSUMABLE_FR = {
-    "main_brush_work_time": "Brosse principale", "side_brush_work_time": "Brosse latérale",
-    "filter_work_time": "Filtre", "sensor_dirty_time": "Capteurs (nettoyage)",
-    "strainer_work_times": "Filtre de la base", "cleaning_brush_work_times": "Brosse de la base",
-    "dust_collection_work_times": "Sac à poussière",
+CONSUMABLE_LABELS = {
+    "main_brush_work_time": "Main brush", "side_brush_work_time": "Side brush",
+    "filter_work_time": "Filter", "sensor_dirty_time": "Sensors (cleaning)",
+    "strainer_work_times": "Dock filter", "cleaning_brush_work_times": "Dock brush",
+    "dust_collection_work_times": "Dust bag",
 }
 
 # ---------- HTTP ----------
@@ -653,11 +653,11 @@ async def errors(request: web.Request, handler):
     except web.HTTPException:
         raise
     except RoborockException as e:
-        robot.add_event("error", f"{request.path} : {e}")
+        robot.add_event("error", f"{request.path}: {e}")
         return fail(str(e) or type(e).__name__)
     except Exception as e:  # noqa: BLE001
         log.exception("handler failed")
-        robot.add_event("error", f"{request.path} : {e}")
+        robot.add_event("error", f"{request.path}: {e}")
         return fail(f"{type(e).__name__}: {e}", 500)
 
 
@@ -697,7 +697,7 @@ async def map_refresh(_):
 async def login_request(request):
     email = (await body(request)).get("email", "").strip()
     if "@" not in email:
-        return fail("Adresse e-mail invalide")
+        return fail("Invalid email address")
     await robot.request_code(email)
     return ok()
 
@@ -740,9 +740,9 @@ async def action(request):
     elif name in SIMPLE:
         cmd = SIMPLE[name]
     else:
-        return fail("Action inconnue", 404)
+        return fail("Unknown action", 404)
     res = await robot.send(cmd)
-    robot.add_event("info", f"Commande : {name}")
+    robot.add_event("info", f"Command: {name}")
     asyncio.create_task(robot.after_command())
     return ok(result=res)
 
@@ -759,13 +759,13 @@ async def clean_rooms(request):
     segs = [int(s) for s in b.get("segments", [])]
     repeat = max(1, min(3, int(b.get("repeat", 1))))
     if not segs:
-        return fail("Aucune pièce choisie")
+        return fail("No room selected")
     try:
         res = await robot.send("app_segment_clean", [{"segments": segs, "repeat": repeat}])
     except RoborockException:
         res = await robot.send("app_segment_clean", segs)  # older firmware: plain list
     names = {r["id"]: r["name"] for r in robot.slow.get("rooms", [])}
-    robot.add_event("info", "Nettoyage : " + ", ".join(names.get(s, str(s)) for s in segs) + f" ×{repeat}")
+    robot.add_event("info", "Cleaning: " + ", ".join(names.get(s, str(s)) for s in segs) + f" ×{repeat}")
     asyncio.create_task(robot.after_command())
     return ok(result=res)
 
@@ -779,9 +779,9 @@ async def clean_zones(request):
         x0, y0, x1, y1 = (int(v) for v in z)
         zones.append([min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1), repeat])
     if not zones:
-        return fail("Aucune zone")
+        return fail("No zone")
     res = await robot.send("app_zoned_clean", zones)
-    robot.add_event("info", f"Nettoyage de {len(zones)} zone(s) ×{repeat}")
+    robot.add_event("info", f"Cleaning {len(zones)} zone(s) ×{repeat}")
     asyncio.create_task(robot.after_command())
     return ok(result=res)
 
@@ -790,7 +790,7 @@ async def clean_zones(request):
 async def goto(request):
     b = await body(request)
     res = await robot.send("app_goto_target", [int(b["x"]), int(b["y"])])
-    robot.add_event("info", f"Aller à ({int(b['x'])}, {int(b['y'])})")
+    robot.add_event("info", f"Go to ({int(b['x'])}, {int(b['y'])})")
     asyncio.create_task(robot.after_command())
     return ok(result=res)
 
@@ -840,8 +840,8 @@ async def set_value(request):
     elif what == "collision_avoid":
         await robot.send("set_collision_avoid_status", {"status": 1 if v else 0})
     else:
-        return fail("Réglage inconnu", 404)
-    robot.add_event("info", f"Réglage {what} → {v}")
+        return fail("Unknown setting", 404)
+    robot.add_event("info", f"Setting {what} → {v}")
     robot.slow_at = 0 if what not in ("fan", "water", "mop", "cleaning_mode") else robot.slow_at
     asyncio.create_task(robot.after_command())
     return ok()
@@ -851,7 +851,7 @@ async def set_value(request):
 async def consumable_reset(request):
     key = (await body(request)).get("key")
     await robot.props.consumables.reset_consumable(ConsumableAttribute.from_str(key))
-    robot.add_event("info", f"Consommable remis à zéro : {CONSUMABLE_FR.get(key, key)}")
+    robot.add_event("info", f"Consumable reset: {CONSUMABLE_LABELS.get(key, key)}")
     robot.slow_at = 0
     return ok()
 
@@ -894,10 +894,10 @@ async def schedule_toggle(request):
     jobs = await client.get_schedules(robot.user_data, robot.device.duid)
     job = next((j for j in jobs if j.id == int(b["id"])), None)
     if job is None:
-        return fail("Programmation introuvable", 404)
+        return fail("Schedule not found", 404)
     job.enabled = bool(b["enabled"])
     await client.update_job(robot.user_data, robot.device.duid, HomeDataSchedule.from_dict(job.as_dict()))
-    robot.add_event("info", f"Programmation {job.id} {'activée' if job.enabled else 'désactivée'}")
+    robot.add_event("info", f"Schedule {job.id} {'enabled' if job.enabled else 'disabled'}")
     return ok()
 
 
@@ -911,7 +911,7 @@ async def routines(_):
 async def routine_run(request):
     rid = int((await body(request))["id"])
     await robot.props.routines.execute_routine(rid)
-    robot.add_event("info", f"Routine {rid} lancée")
+    robot.add_event("info", f"Routine {rid} started")
     asyncio.create_task(robot.after_command())
     return ok()
 
@@ -929,12 +929,12 @@ async def raw(request):
     b = await body(request)
     cmd = str(b.get("cmd", "")).strip()
     if not cmd:
-        return fail("Commande vide")
+        return fail("Empty command")
     params = b.get("params")
     if isinstance(params, str):
         params = json.loads(params) if params.strip() else None
     res = await robot.send(cmd, params)
-    robot.add_event("info", f"Commande brute : {cmd}")
+    robot.add_event("info", f"Raw command: {cmd}")
     return ok(result=jsonable(res))
 
 

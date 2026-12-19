@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
-<title>Aspirateur</title>
+<title>Vacuum</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%233b82f6'/><circle cx='50' cy='50' r='16' fill='white'/></svg>">
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
@@ -123,18 +123,18 @@ pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px
 <!-- Login -->
 <section id="loginView" class="hide">
   <div class="card login">
-    <h2>Connexion au compte Roborock</h2>
-    <p>Nécessaire une seule fois pour récupérer la clé de l'aspirateur. Ensuite, le Pi lui parle directement sur le réseau local.</p>
+    <h2>Sign in to Roborock</h2>
+    <p>Needed only once, to get the vacuum's key. After that, the Pi talks to it directly on the local network.</p>
     <div id="loginStep1">
-      <input id="email" type="email" placeholder="E-mail du compte Roborock" autocomplete="email">
-      <button class="b primary" style="width:100%" onclick="loginRequest()">Recevoir un code par e-mail</button>
+      <input id="email" type="email" placeholder="Roborock account email" autocomplete="email">
+      <button class="b primary" style="width:100%" onclick="loginRequest()">Email me a code</button>
     </div>
     <div id="loginStep2" class="hide">
-      <p>Un code a été envoyé à <b id="emailShown"></b>.</p>
-      <input id="code" type="text" inputmode="numeric" placeholder="Code reçu" autocomplete="one-time-code">
+      <p>A code was sent to <b id="emailShown"></b>.</p>
+      <input id="code" type="text" inputmode="numeric" placeholder="Code" autocomplete="one-time-code">
       <div class="row">
-        <button class="b primary grow" onclick="loginCode()">Se connecter</button>
-        <button class="b" onclick="show('loginStep1');hide('loginStep2')">Changer d'e-mail</button>
+        <button class="b primary grow" onclick="loginCode()">Sign in</button>
+        <button class="b" onclick="show('loginStep1');hide('loginStep2')">Change email</button>
       </div>
     </div>
     <p id="loginError" class="hide" style="color:var(--err)"></p>
@@ -145,7 +145,7 @@ pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px
 <section id="appView" class="hide">
 <div class="app-head">
   <div>
-    <h1 id="devName">Aspirateur</h1>
+    <h1 id="devName">Vacuum</h1>
     <div class="sub" id="devSub"></div>
   </div>
   <div class="grow"></div>
@@ -153,90 +153,90 @@ pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px
 </div>
 
 <div id="tabs">
-  <button data-tab="ctl" class="on">Contrôle</button>
-  <button data-tab="map">Carte & pièces</button>
-  <button data-tab="maint">Entretien</button>
-  <button data-tab="hist">Historique</button>
-  <button data-tab="set">Réglages</button>
-  <button data-tab="adv">Avancé</button>
+  <button data-tab="ctl" class="on">Control</button>
+  <button data-tab="map">Map & rooms</button>
+  <button data-tab="maint">Maintenance</button>
+  <button data-tab="hist">History</button>
+  <button data-tab="set">Settings</button>
+  <button data-tab="adv">Advanced</button>
 </div>
 
 <div id="alerts"></div>
 
-<!-- Contrôle -->
+<!-- Control -->
 <div class="tab on" id="tab-ctl">
 <div class="grid">
   <div class="card">
     <div class="hero">
-      <div class="ring" id="batRing"><div><span><b id="bat">–</b><small id="batLbl">batterie</small></span></div></div>
+      <div class="ring" id="batRing"><div><span><b id="bat">–</b><small id="batLbl">battery</small></span></div></div>
       <div>
         <div class="state" id="stateLbl">–</div>
         <div class="muted" id="stateSub"></div>
       </div>
     </div>
     <div class="actions">
-      <button class="b primary" id="btnStart" onclick="act('start')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span>Nettoyer</span></button>
+      <button class="b primary" id="btnStart" onclick="act('start')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span>Clean</span></button>
       <button class="b" onclick="act('pause')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>Pause</button>
       <button class="b" onclick="act('stop')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg>Stop</button>
-      <button class="b" onclick="act('dock')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Base</button>
+      <button class="b" onclick="act('dock')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Dock</button>
       <button class="b" onclick="act('spot')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg>Spot</button>
-      <button class="b" onclick="act('locate')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>Où es-tu ?</button>
+      <button class="b" onclick="act('locate')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>Locate</button>
     </div>
     <div class="row" style="margin-top:8px" id="dockActions"></div>
   </div>
 
   <div class="card">
-    <h2>Nettoyage en cours</h2>
+    <h2>Current clean</h2>
     <div class="stats">
-      <div><b id="cTime">–</b><small>durée</small></div>
-      <div><b id="cArea">–</b><small>surface</small></div>
-      <div><b id="cPct">–</b><small>progression</small></div>
+      <div><b id="cTime">–</b><small>time</small></div>
+      <div><b id="cArea">–</b><small>area</small></div>
+      <div><b id="cPct">–</b><small>progress</small></div>
     </div>
     <dl class="kv" style="margin-top:14px" id="ctlKv"></dl>
   </div>
 
   <div class="card">
-    <h2>Mode de nettoyage</h2>
+    <h2>Cleaning mode</h2>
     <div class="field" id="fCleanMode"><label>Mode</label><div class="seg" id="segCleanMode"></div></div>
-    <div class="field"><label>Aspiration</label><div class="seg" id="segFan"></div></div>
-    <div class="field" id="fWater"><label>Débit d'eau (serpillière)</label><div class="seg" id="segWater"></div></div>
-    <div class="field" id="fMop"><label>Trajet de la serpillière</label><div class="seg" id="segMop"></div></div>
+    <div class="field"><label>Suction</label><div class="seg" id="segFan"></div></div>
+    <div class="field" id="fWater"><label>Water flow (mop)</label><div class="seg" id="segWater"></div></div>
+    <div class="field" id="fMop"><label>Mop route</label><div class="seg" id="segMop"></div></div>
   </div>
 
   <div class="card">
-    <h2>Pièces <span class="grow"></span><button class="b small" onclick="selectAllRooms()">Tout</button></h2>
+    <h2>Rooms <span class="grow"></span><button class="b small" onclick="selectAllRooms()">All</button></h2>
     <div class="rooms" id="roomsCtl"></div>
     <div class="row" style="margin-top:12px">
-      <span class="lbl" style="margin:0">Passages</span>
+      <span class="lbl" style="margin:0">Passes</span>
       <div class="seg" id="segRepeat"></div>
       <span class="grow"></span>
-      <button class="b primary" onclick="cleanRooms()">Nettoyer la sélection</button>
+      <button class="b primary" onclick="cleanRooms()">Clean selected</button>
     </div>
   </div>
 
   <div class="card">
-    <h2>Routines Roborock <span class="grow"></span><button class="b small" onclick="loadRoutines()">Actualiser</button></h2>
-    <div id="routines" class="muted">Chargement…</div>
+    <h2>Roborock routines <span class="grow"></span><button class="b small" onclick="loadRoutines()">Refresh</button></h2>
+    <div id="routines" class="muted">Loading…</div>
   </div>
 
   <div class="card">
-    <h2>Journal</h2>
+    <h2>Log</h2>
     <div class="log" id="log"></div>
   </div>
 </div>
 </div>
 
-<!-- Carte -->
+<!-- Map -->
 <div class="tab" id="tab-map">
 <div class="grid">
   <div class="card span2">
-    <h2>Carte <span class="grow"></span><span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400" id="mapAge"></span>
-      <button class="b small" onclick="refreshMap()">Rafraîchir</button></h2>
+    <h2>Map <span class="grow"></span><span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400" id="mapAge"></span>
+      <button class="b small" onclick="refreshMap()">Refresh</button></h2>
     <div class="maptools">
       <div class="seg" id="segMapMode">
-        <button data-m="rooms" class="on">Pièces</button>
+        <button data-m="rooms" class="on">Rooms</button>
         <button data-m="zone">Zones</button>
-        <button data-m="goto">Aller à</button>
+        <button data-m="goto">Go to</button>
       </div>
       <span class="grow"></span>
       <button class="b small" onclick="zoom(-1)">−</button>
@@ -247,108 +247,108 @@ pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px
         <img id="mapImg" alt="" draggable="false">
         <svg id="mapSvg"></svg>
       </div>
-      <div class="empty" id="mapEmpty">Carte pas encore disponible.</div>
+      <div class="empty" id="mapEmpty">Map not available yet.</div>
     </div>
     <div class="row" style="margin-top:12px" id="mapActions"></div>
     <p class="muted" style="font-size:13px;margin:8px 0 0" id="mapHint"></p>
   </div>
   <div class="card" id="mapsCard">
-    <h2>Cartes enregistrées</h2>
+    <h2>Saved maps</h2>
     <div class="seg" id="segMaps"></div>
   </div>
 </div>
 </div>
 
-<!-- Entretien -->
+<!-- Maintenance -->
 <div class="tab" id="tab-maint">
 <div class="grid">
   <div class="card">
-    <h2>Consommables</h2>
-    <div class="cons" id="cons"><span class="muted">Chargement…</span></div>
+    <h2>Consumables</h2>
+    <div class="cons" id="cons"><span class="muted">Loading…</span></div>
   </div>
   <div class="card">
-    <h2>Statut matériel</h2>
+    <h2>Hardware status</h2>
     <dl class="kv" id="hwKv"></dl>
   </div>
 </div>
 </div>
 
-<!-- Historique -->
+<!-- History -->
 <div class="tab" id="tab-hist">
 <div class="grid">
   <div class="card span2">
     <h2>Total</h2>
     <div class="stats">
-      <div><b id="sumCount">–</b><small>nettoyages</small></div>
-      <div><b id="sumTime">–</b><small>heures</small></div>
-      <div><b id="sumArea">–</b><small>m² nettoyés</small></div>
+      <div><b id="sumCount">–</b><small>cleans</small></div>
+      <div><b id="sumTime">–</b><small>hours</small></div>
+      <div><b id="sumArea">–</b><small>m² cleaned</small></div>
     </div>
   </div>
   <div class="card span2">
-    <h2>Derniers nettoyages</h2>
+    <h2>Recent cleans</h2>
     <div class="tablewrap"><table>
-      <thead><tr><th>Date</th><th class="num">Durée</th><th class="num">Surface</th><th>Fin</th></tr></thead>
+      <thead><tr><th>Date</th><th class="num">Time</th><th class="num">Area</th><th>Result</th></tr></thead>
       <tbody id="records"></tbody>
     </table></div>
   </div>
   <div class="card span2">
-    <h2>Programmations (cloud Roborock) <span class="grow"></span><button class="b small" onclick="loadSchedules()">Actualiser</button></h2>
-    <div id="schedules" class="muted">Chargement…</div>
+    <h2>Schedules (Roborock cloud) <span class="grow"></span><button class="b small" onclick="loadSchedules()">Refresh</button></h2>
+    <div id="schedules" class="muted">Loading…</div>
   </div>
 </div>
 </div>
 
-<!-- Réglages -->
+<!-- Settings -->
 <div class="tab" id="tab-set">
 <div class="grid">
   <div class="card">
-    <h2>Son</h2>
+    <h2>Sound</h2>
     <div class="field">
-      <label>Volume des messages vocaux : <b id="volVal">–</b></label>
+      <label>Voice volume: <b id="volVal">–</b></label>
       <input type="range" id="vol" min="0" max="100" step="5" onchange="setVal('volume', +this.value)" oninput="$('volVal').textContent=this.value">
     </div>
-    <button class="b small" onclick="act('locate')">Tester (« Où es-tu ? »)</button>
+    <button class="b small" onclick="act('locate')">Test (Locate)</button>
   </div>
   <div class="card">
-    <h2>Ne pas déranger</h2>
-    <div class="setting"><div class="t">Activé<small>Pas de reprise automatique ni de messages vocaux pendant la plage</small></div>
+    <h2>Do not disturb</h2>
+    <div class="setting"><div class="t">On<small>No auto-resume or voice prompts during these hours</small></div>
       <label class="switch"><input type="checkbox" id="dndOn"><span></span></label></div>
     <div class="row" style="margin-top:8px">
       <input type="time" id="dndStart"> <span class="muted">→</span> <input type="time" id="dndEnd">
-      <button class="b small" onclick="saveDnd()">Enregistrer</button>
+      <button class="b small" onclick="saveDnd()">Save</button>
     </div>
   </div>
   <div class="card">
-    <h2>Options du robot</h2>
+    <h2>Robot options</h2>
     <div id="toggles"></div>
   </div>
   <div class="card">
-    <h2>Réseau & appareil</h2>
+    <h2>Network & device</h2>
     <dl class="kv" id="netKv"></dl>
     <div class="row" style="margin-top:12px">
-      <button class="b small" onclick="loadFirmware()">Vérifier le firmware</button>
+      <button class="b small" onclick="loadFirmware()">Check firmware</button>
     </div>
     <pre id="fwOut" class="hide"></pre>
   </div>
   <div class="card">
-    <h2>Compte</h2>
+    <h2>Account</h2>
     <p class="muted" id="acct"></p>
     <div class="row">
-      <button class="b small" onclick="api('api/reconnect').then(()=>toast('Reconnexion…'))">Reconnecter</button>
-      <button class="b small danger" onclick="logout()">Se déconnecter</button>
+      <button class="b small" onclick="api('api/reconnect').then(()=>toast('Reconnecting…'))">Reconnect</button>
+      <button class="b small danger" onclick="logout()">Sign out</button>
     </div>
   </div>
 </div>
 </div>
 
-<!-- Avancé -->
+<!-- Advanced -->
 <div class="tab" id="tab-adv">
 <div class="grid">
   <div class="card">
-    <h2>Télécommande (expérimental)</h2>
-    <p class="muted" style="margin-top:0;font-size:13px">Tous les modèles ne l'acceptent pas. Maintiens un bouton pour avancer.</p>
-    <div class="row"><button class="b small" onclick="api('api/rc/start').then(()=>toast('Télécommande active'))">Activer</button>
-      <button class="b small" onclick="api('api/rc/end').then(()=>toast('Télécommande coupée'))">Désactiver</button></div>
+    <h2>Remote control (experimental)</h2>
+    <p class="muted" style="margin-top:0;font-size:13px">Not every model supports it. Hold a button to move.</p>
+    <div class="row"><button class="b small" onclick="api('api/rc/start').then(()=>toast('Remote control on'))">Start</button>
+      <button class="b small" onclick="api('api/rc/end').then(()=>toast('Remote control off'))">Stop</button></div>
     <div class="pad">
       <span></span><button class="b" data-rc="0,0.3">▲</button><span></span>
       <button class="b" data-rc="1,0">◀</button><button class="b" data-rc="0,0">■</button><button class="b" data-rc="-1,0">▶</button>
@@ -356,16 +356,16 @@ pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px
     </div>
   </div>
   <div class="card">
-    <h2>Console de commandes</h2>
-    <div class="field"><label>Commande (ex. get_status, get_timer, get_carpet_mode)</label>
+    <h2>Command console</h2>
+    <div class="field"><label>Command (e.g. get_status, get_timer, get_carpet_mode)</label>
       <input type="text" id="rawCmd" list="cmdList" style="width:100%" placeholder="get_status">
       <datalist id="cmdList"></datalist></div>
-    <div class="field"><label>Paramètres JSON (facultatif)</label><textarea id="rawParams" placeholder='[1]'></textarea></div>
-    <button class="b primary" onclick="sendRaw()">Envoyer</button>
+    <div class="field"><label>JSON parameters (optional)</label><textarea id="rawParams" placeholder='[1]'></textarea></div>
+    <button class="b primary" onclick="sendRaw()">Send</button>
     <pre id="rawOut" class="hide"></pre>
   </div>
   <div class="card span2">
-    <h2>État brut <span class="grow"></span><button class="b small" onclick="loadRaw()">Charger</button></h2>
+    <h2>Raw state <span class="grow"></span><button class="b small" onclick="loadRaw()">Load</button></h2>
     <pre id="rawStatus" class="muted">—</pre>
   </div>
 </div>
@@ -383,11 +383,11 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 let S = null, repeat = 1, selected = new Set(), mapMode = 'rooms', zones = [], gotoPt = null, zoomLvl = 1, lastMapV = -1;
 
 const LABELS = {
-  quiet: 'Silencieux', balanced: 'Équilibré', turbo: 'Turbo', max: 'Max', max_plus: 'Max+', gentle: 'Doux', off: 'Arrêt',
-  custom: 'Personnalisé', smart_mode: 'Intelligent', low: 'Faible', mild: 'Faible', medium: 'Moyen', standard: 'Standard',
-  high: 'Élevé', extreme: 'Extrême', deep: 'Profond', deep_plus: 'Profond+', fast: 'Rapide', vacuum: 'Aspiration',
-  mop: 'Serpillière', vac_and_mop: 'Aspi. + serpillière', vacuum_and_mop: 'Aspi. + serpillière', mop_after_vacuum: 'Serpillière après aspi.',
-  customized: 'Personnalisé', custom_water_flow: 'Personnalisé', vac_and_mop: 'Aspiration + serpillière',
+  quiet: 'Quiet', balanced: 'Balanced', turbo: 'Turbo', max: 'Max', max_plus: 'Max+', gentle: 'Gentle', off: 'Off',
+  custom: 'Custom', smart_mode: 'Smart', low: 'Low', mild: 'Low', medium: 'Medium', standard: 'Standard',
+  high: 'High', extreme: 'Extreme', deep: 'Deep', deep_plus: 'Deep+', fast: 'Fast', vacuum: 'Vacuum',
+  mop: 'Mop', vac_and_mop: 'Vacuum + mop', vacuum_and_mop: 'Vacuum + mop', mop_after_vacuum: 'Mop after vacuum',
+  customized: 'Custom', custom_water_flow: 'Custom', vac_and_mop: 'Vacuum + mop',
 };
 const L = v => LABELS[v] || String(v).replace(/_/g, ' ');
 
@@ -413,11 +413,11 @@ async function loginRequest() {
   catch (e) { $('loginError').textContent = e.message; show('loginError'); }
 }
 async function loginCode() {
-  try { await api('api/login/code', { code: $('code').value }); toast('Connecté'); poll(); }
+  try { await api('api/login/code', { code: $('code').value }); toast('Signed in'); poll(); }
   catch (e) { $('loginError').textContent = e.message; show('loginError'); }
 }
 async function logout() {
-  if (!confirm('Se déconnecter du compte Roborock ? Il faudra redemander un code.')) return;
+  if (!confirm('Sign out of Roborock? You will need a new code to sign back in.')) return;
   await api('api/logout'); poll();
 }
 
@@ -432,8 +432,8 @@ $('tabs').onclick = e => {
 try { const t = localStorage.getItem('tab'); if (t) document.querySelector(`#tabs [data-tab="${t}"]`)?.click(); } catch { }
 
 /* ---------- actions ---------- */
-async function act(name) { await api('api/action/' + name); toast({ start: 'Nettoyage lancé', pause: 'Pause', stop: 'Arrêt', dock: 'Retour à la base', spot: 'Nettoyage localisé', locate: 'Le robot va parler', resume: 'Reprise', collect_dust: 'Vidage du bac' }[name] || 'OK'); poll(); }
-async function setVal(what, value, extra) { await api('api/set/' + what, { value, ...extra }); toast('Enregistré'); setTimeout(poll, 900); }
+async function act(name) { await api('api/action/' + name); toast({ start: 'Cleaning started', pause: 'Paused', stop: 'Stopped', dock: 'Returning to dock', spot: 'Spot cleaning', locate: 'The robot will speak', resume: 'Resumed', collect_dust: 'Emptying the bin' }[name] || 'OK'); poll(); }
+async function setVal(what, value, extra) { await api('api/set/' + what, { value, ...extra }); toast('Saved'); setTimeout(poll, 900); }
 
 function seg(el, items, current, onPick) {
   el.innerHTML = items.map(i => `<button data-v="${esc(i.v)}" class="${String(i.v) === String(current) ? 'on' : ''}">${esc(i.l)}</button>`).join('');
@@ -445,21 +445,21 @@ function roomsList() {
   const fromMap = (S.map.rooms || []);
   const fromSet = (S.settings.rooms || []);
   const byId = new Map();
-  fromSet.forEach(r => byId.set(r.id, { id: r.id, name: r.name || ('Pièce ' + r.id) }));
+  fromSet.forEach(r => byId.set(r.id, { id: r.id, name: r.name || ('Room ' + r.id) }));
   fromMap.forEach(r => { if (!byId.has(r.id)) byId.set(r.id, { id: r.id, name: r.name }); });
-  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 function renderRooms() {
   const list = roomsList();
-  $('roomsCtl').innerHTML = list.length ? list.map(r => `<button class="room ${selected.has(r.id) ? 'on' : ''}" data-id="${r.id}">${esc(r.name)}<small>n° ${r.id}</small></button>`).join('')
-    : '<span class="muted">Aucune pièce (carte non segmentée ?)</span>';
+  $('roomsCtl').innerHTML = list.length ? list.map(r => `<button class="room ${selected.has(r.id) ? 'on' : ''}" data-id="${r.id}">${esc(r.name)}<small>#${r.id}</small></button>`).join('')
+    : '<span class="muted">No rooms (map not split into rooms?)</span>';
   $('roomsCtl').onclick = e => { const b = e.target.closest('.room'); if (!b) return; toggleRoom(+b.dataset.id); };
 }
 function toggleRoom(id) { selected.has(id) ? selected.delete(id) : selected.add(id); renderRooms(); drawOverlay(); renderMapActions(); }
 function selectAllRooms() { const l = roomsList(); if (selected.size === l.length) selected.clear(); else l.forEach(r => selected.add(r.id)); renderRooms(); drawOverlay(); renderMapActions(); }
 async function cleanRooms() {
-  if (!selected.size) return toast('Choisis au moins une pièce', true);
-  await api('api/clean/rooms', { segments: [...selected], repeat }); toast('Nettoyage des pièces lancé'); poll();
+  if (!selected.size) return toast('Pick at least one room', true);
+  await api('api/clean/rooms', { segments: [...selected], repeat }); toast('Room cleaning started'); poll();
 }
 
 /* ---------- map ---------- */
@@ -528,7 +528,7 @@ $('mapSvg').addEventListener('pointerdown', e => {
   const [vx, vy] = T.toVac(...svgPoint(e));
   if (mapMode === 'goto') { gotoPt = [Math.round(vx), Math.round(vy)]; drawOverlay(); renderMapActions(); return; }
   if (mapMode === 'zone') {
-    if (zones.length >= 5) return toast('5 zones maximum', true);
+    if (zones.length >= 5) return toast('5 zones max', true);
     e.preventDefault(); $('mapSvg').setPointerCapture(e.pointerId);
     dragStart = [vx, vy]; drag = [vx, vy, vx, vy];
   }
@@ -541,7 +541,7 @@ $('mapSvg').addEventListener('pointerup', () => {
   if (!drag) return;
   const z = drag.map(Math.round); drag = null;
   if (Math.abs(z[2] - z[0]) > 300 && Math.abs(z[3] - z[1]) > 300) zones.push(z);
-  else toast('Zone trop petite : fais glisser pour dessiner un rectangle');
+  else toast('Zone too small: drag to draw a rectangle');
   drawOverlay(); renderMapActions();
 });
 
@@ -554,23 +554,23 @@ $('segMapMode').onclick = e => {
 };
 function renderMapActions() {
   const el = $('mapActions'), hint = $('mapHint');
-  const rep = `<span class="lbl" style="margin:0">Passages</span><div class="seg" id="segRepeat2"></div><span class="grow"></span>`;
+  const rep = `<span class="lbl" style="margin:0">Passes</span><div class="seg" id="segRepeat2"></div><span class="grow"></span>`;
   if (mapMode === 'rooms') {
-    el.innerHTML = rep + `<button class="b small" onclick="selected.clear();renderRooms();drawOverlay();renderMapActions()">Effacer</button><button class="b primary" onclick="cleanRooms()" ${selected.size ? '' : 'disabled'}>Nettoyer ${selected.size || ''} pièce${selected.size > 1 ? 's' : ''}</button>`;
-    hint.textContent = 'Touche une pièce sur la carte (ou dans la liste de l’onglet Contrôle) pour la sélectionner.';
+    el.innerHTML = rep + `<button class="b small" onclick="selected.clear();renderRooms();drawOverlay();renderMapActions()">Clear</button><button class="b primary" onclick="cleanRooms()" ${selected.size ? '' : 'disabled'}>Clean ${selected.size || ''} room${selected.size > 1 ? 's' : ''}</button>`;
+    hint.textContent = 'Tap a room on the map (or in the list on the Control tab) to select it.';
   } else if (mapMode === 'zone') {
-    el.innerHTML = rep + `<button class="b small" onclick="zones=[];drawOverlay();renderMapActions()">Effacer</button><button class="b primary" onclick="cleanZones()" ${zones.length ? '' : 'disabled'}>Nettoyer ${zones.length || ''} zone${zones.length > 1 ? 's' : ''}</button>`;
-    hint.textContent = 'Fais glisser sur la carte pour dessiner jusqu’à 5 rectangles.';
+    el.innerHTML = rep + `<button class="b small" onclick="zones=[];drawOverlay();renderMapActions()">Clear</button><button class="b primary" onclick="cleanZones()" ${zones.length ? '' : 'disabled'}>Clean ${zones.length || ''} zone${zones.length > 1 ? 's' : ''}</button>`;
+    hint.textContent = 'Drag on the map to draw up to 5 rectangles.';
   } else {
-    el.innerHTML = `<span class="grow"></span><button class="b primary" onclick="goTo()" ${gotoPt ? '' : 'disabled'}>Envoyer le robot ici</button>`;
-    hint.textContent = 'Touche un point de la carte : le robot s’y rend et s’arrête.';
+    el.innerHTML = `<span class="grow"></span><button class="b primary" onclick="goTo()" ${gotoPt ? '' : 'disabled'}>Send the robot here</button>`;
+    hint.textContent = 'Tap a spot on the map: the robot goes there and stops.';
   }
   if ($('segRepeat2')) seg($('segRepeat2'), [1, 2, 3].map(v => ({ v, l: '×' + v })), repeat, v => { repeat = +v; renderRepeat(); renderMapActions(); });
 }
 function renderRepeat() { seg($('segRepeat'), [1, 2, 3].map(v => ({ v, l: '×' + v })), repeat, v => { repeat = +v; renderRepeat(); renderMapActions(); }); }
-async function cleanZones() { await api('api/clean/zones', { zones, repeat }); toast('Nettoyage des zones lancé'); zones = []; drawOverlay(); renderMapActions(); poll(); }
-async function goTo() { await api('api/goto', { x: gotoPt[0], y: gotoPt[1] }); toast('Le robot y va'); poll(); }
-async function refreshMap() { toast('Carte en cours de mise à jour…'); await api('api/map/refresh'); poll(); }
+async function cleanZones() { await api('api/clean/zones', { zones, repeat }); toast('Zone cleaning started'); zones = []; drawOverlay(); renderMapActions(); poll(); }
+async function goTo() { await api('api/goto', { x: gotoPt[0], y: gotoPt[1] }); toast('Robot on its way'); poll(); }
+async function refreshMap() { toast('Updating map…'); await api('api/map/refresh'); poll(); }
 function sizeMap() {
   const m = S?.map; if (!m?.width) return;
   // zoom 1: whole map visible (fits 70% of the viewport height); above: wider than the box, scrollable
@@ -584,52 +584,52 @@ function renderMap() {
   if (!m.version) { show('mapEmpty'); hide('mapinner'); $('mapAge').textContent = ''; return; }
   hide('mapEmpty'); show('mapinner'); sizeMap();
   if (m.version !== lastMapV) { lastMapV = m.version; $('mapImg').src = 'api/map.png?v=' + m.version; }
-  $('mapAge').textContent = m.age != null ? `il y a ${fmtAge(m.age)}` : '';
+  $('mapAge').textContent = m.age != null ? `${fmtAge(m.age)} ago` : '';
   if (!drag) drawOverlay();
   const maps = S.settings.maps || [];
   $('mapsCard').classList.toggle('hide', maps.length < 2);
   seg($('segMaps'), maps.map(x => ({ v: x.flag, l: x.name })), S.status.current_map, v => {
-    if (confirm('Charger cette carte ?')) setVal('map', +v);
+    if (confirm('Load this map?')) setVal('map', +v);
   });
 }
 
 /* ---------- render ---------- */
 function fmtDur(s) { if (s == null) return '–'; const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); }
 function fmtAge(s) { return s < 60 ? Math.round(s) + ' s' : Math.round(s / 60) + ' min'; }
-function fmtDate(ts) { return ts ? new Date(ts * 1000).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–'; }
-const yes = v => v ? 'Oui' : 'Non';
+function fmtDate(ts) { return ts ? new Date(ts * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–'; }
+const yes = v => v ? 'Yes' : 'No';
 
 function render() {
   const s = S.status || {}, d = S.device, st = S.settings || {};
-  $('devName').textContent = d?.name || 'Aspirateur';
-  $('devSub').textContent = d ? `${d.model}${d.fw ? ' · firmware ' + d.fw : ''}` : (S.connecting ? 'Connexion…' : '');
+  $('devName').textContent = d?.name || 'Vacuum';
+  $('devSub').textContent = d ? `${d.model}${d.fw ? ' · firmware ' + d.fw : ''}` : (S.connecting ? 'Connecting…' : '');
   const cb = $('connBadge');
-  const conn = !d ? ['bad', S.connecting ? 'Connexion…' : 'Non connecté'] : !d.connected ? ['bad', 'Hors ligne'] : d.local ? ['ok', 'Local'] : ['warn', 'Via le cloud'];
+  const conn = !d ? ['bad', S.connecting ? 'Connecting…' : 'Not connected'] : !d.connected ? ['bad', 'Offline'] : d.local ? ['ok', 'Local'] : ['warn', 'Via cloud'];
   cb.querySelector('.dot').className = 'dot ' + conn[0]; cb.querySelector('span').textContent = conn[1];
 
   // alerts
   let al = '';
-  if (S.auth_problem) al += `<div class="alert bad">${esc(S.auth_problem)} <button class="b small" onclick="logout()">Se reconnecter</button></div>`;
-  if (S.error) al += `<div class="alert warn">${esc(S.error)} <button class="b small" onclick="api('api/reconnect')">Réessayer</button></div>`;
-  if (s.error) al += `<div class="alert bad"><b>Erreur :</b> ${esc(s.error_label || s.error)} <span class="grow"></span><button class="b small" onclick="api('api/resolve_error').then(()=>{toast('Erreur acquittée');poll()})">C'est réglé</button></div>`;
-  if (s.dock_error) al += `<div class="alert bad"><b>Base :</b> ${esc(L(s.dock_error))}</div>`;
-  if (s.water_shortage) al += `<div class="alert warn">Réservoir d'eau vide</div>`;
+  if (S.auth_problem) al += `<div class="alert bad">${esc(S.auth_problem)} <button class="b small" onclick="logout()">Sign in again</button></div>`;
+  if (S.error) al += `<div class="alert warn">${esc(S.error)} <button class="b small" onclick="api('api/reconnect')">Retry</button></div>`;
+  if (s.error) al += `<div class="alert bad"><b>Error:</b> ${esc(s.error_label || s.error)} <span class="grow"></span><button class="b small" onclick="api('api/resolve_error').then(()=>{toast('Error cleared');poll()})">Fixed</button></div>`;
+  if (s.dock_error) al += `<div class="alert bad"><b>Dock:</b> ${esc(L(s.dock_error))}</div>`;
+  if (s.water_shortage) al += `<div class="alert warn">Water tank empty</div>`;
   $('alerts').innerHTML = al;
 
   // hero
   const bat = s.battery ?? 0;
   $('bat').textContent = s.battery != null ? bat + '%' : '–';
-  $('batLbl').textContent = s.charging ? 'en charge' : 'batterie';
+  $('batLbl').textContent = s.charging ? 'charging' : 'battery';
   $('batRing').style.setProperty('--p', bat);
   $('batRing').style.setProperty('--ring', bat < 20 ? 'var(--err)' : bat < 40 ? 'var(--warn)' : 'var(--ok)');
   $('stateLbl').textContent = s.state_label || '–';
-  $('stateSub').textContent = [s.fan_name && 'Aspiration ' + L(s.fan_name), s.water_name && s.mop_attached ? 'Eau ' + L(s.water_name) : null].filter(Boolean).join(' · ');
+  $('stateSub').textContent = [s.fan_name && 'Suction ' + L(s.fan_name), s.water_name && s.mop_attached ? 'Water ' + L(s.water_name) : null].filter(Boolean).join(' · ');
   const paused = s.state === 'paused' || (s.in_cleaning && s.in_cleaning !== 'complete' && s.state !== 'cleaning' && !String(s.state).includes('cleaning'));
-  $('btnStart').querySelector('span').textContent = paused ? 'Reprendre' : 'Nettoyer';
+  $('btnStart').querySelector('span').textContent = paused ? 'Resume' : 'Clean';
   $('btnStart').onclick = () => act(paused ? 'resume' : 'start');
   const dockBtns = [];
   if (s.dock_type && !['no_dock', 'o0_dock'].includes(String(s.dock_type).toLowerCase())) {
-    dockBtns.push(`<button class="b small" onclick="act('collect_dust')">Vider le bac dans la base</button>`);
+    dockBtns.push(`<button class="b small" onclick="act('collect_dust')">Empty bin into dock</button>`);
   }
   $('dockActions').innerHTML = dockBtns.join('');
 
@@ -638,10 +638,10 @@ function render() {
   $('cPct').textContent = s.clean_percent != null ? s.clean_percent + '%' : '–';
   const kv = [
     ['Mode', s.cleaning_mode ? L(s.cleaning_mode) : null],
-    ['Réservoir / serpillière', s.water_box_attached != null ? (s.water_box_attached ? 'Installé' : 'Absent') + (s.mop_attached != null ? ' · support ' + (s.mop_attached ? 'installé' : 'absent') : '') : null],
-    ['Obstacles évités', s.avoid_count],
-    ['Ne pas déranger', s.dnd_enabled != null ? yes(s.dnd_enabled) : null],
-    ['Mis à jour', S.status_age != null ? 'il y a ' + fmtAge(S.status_age) : null],
+    ['Water tank / mop', s.water_box_attached != null ? (s.water_box_attached ? 'Fitted' : 'Missing') + (s.mop_attached != null ? ' · mop mount ' + (s.mop_attached ? 'fitted' : 'missing') : '') : null],
+    ['Obstacles avoided', s.avoid_count],
+    ['Do not disturb', s.dnd_enabled != null ? yes(s.dnd_enabled) : null],
+    ['Updated', S.status_age != null ? fmtAge(S.status_age) + ' ago' : null],
   ].filter(x => x[1] != null && x[1] !== '');
   $('ctlKv').innerHTML = kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
 
@@ -658,20 +658,20 @@ function render() {
   renderRooms(); renderRepeat(); renderMap(); renderMapActions();
 
   // log
-  $('log').innerHTML = (S.events || []).slice().reverse().map(e => `<div class="${e.level}"><time>${new Date(e.t * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time><span>${esc(e.msg)}</span></div>`).join('') || '<span class="muted">Rien pour l’instant.</span>';
+  $('log').innerHTML = (S.events || []).slice().reverse().map(e => `<div class="${e.level}"><time>${new Date(e.t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><span>${esc(e.msg)}</span></div>`).join('') || '<span class="muted">Nothing yet.</span>';
 
   // consumables
   const cons = st.consumables || [];
   $('cons').innerHTML = cons.length ? cons.map(c => `<div>
     <div class="top"><b>${esc(c.label)}</b><span>${c.percent}%</span></div>
     <div class="bar"><i style="width:${c.percent}%;background:${c.percent < 10 ? 'var(--err)' : c.percent < 25 ? 'var(--warn)' : 'var(--ok)'}"></i></div>
-    <div class="row" style="margin-top:4px"><small>${c.unit === 'h' ? `${c.used} h utilisées sur ${c.life} h · reste ~${c.left_h} h` : `${c.used} utilisations sur ${c.life}`}</small><span class="grow"></span>
-    ${c.resettable ? `<button class="b small" onclick="resetCons('${c.key}','${esc(c.label)}')">Remis à neuf</button>` : ''}</div></div>`).join('')
-    : '<span class="muted">Pas encore de données.</span>';
+    <div class="row" style="margin-top:4px"><small>${c.unit === 'h' ? `${c.used} h of ${c.life} h used · ~${c.left_h} h left` : `${c.used} of ${c.life} uses`}</small><span class="grow"></span>
+    ${c.resettable ? `<button class="b small" onclick="resetCons('${c.key}','${esc(c.label)}')">Mark as new</button>` : ''}</div></div>`).join('')
+    : '<span class="muted">No data yet.</span>';
 
   const hw = [
-    ['État (code)', s.state], ['Statut de charge', s.charge_status], ['Type de base', s.dock_type],
-    ['Verrouillage', s.lock_status != null ? yes(s.lock_status) : null], ['Signal Wi-Fi', st.network?.rssi != null ? st.network.rssi + ' dBm' : null],
+    ['State (code)', s.state], ['Charge status', s.charge_status], ['Dock type', s.dock_type],
+    ['Locked', s.lock_status != null ? yes(s.lock_status) : null], ['Wi-Fi signal', st.network?.rssi != null ? st.network.rssi + ' dBm' : null],
   ].filter(x => x[1] != null);
   $('hwKv').innerHTML = hw.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
 
@@ -680,7 +680,7 @@ function render() {
   $('sumCount').textContent = su.count ?? '–';
   $('sumTime').textContent = su.total_time_h ?? '–';
   $('sumArea').textContent = su.total_area_m2 != null ? Math.round(su.total_area_m2) : '–';
-  $('records').innerHTML = (S.records || []).map(r => `<tr><td>${fmtDate(r.begin)}</td><td class="num">${r.duration_min} min</td><td class="num">${r.area_m2} m²</td><td>${r.complete ? '✓ terminé' : '<span class="muted">interrompu</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Pas encore d’historique.</td></tr>';
+  $('records').innerHTML = (S.records || []).map(r => `<tr><td>${fmtDate(r.begin)}</td><td class="num">${r.duration_min} min</td><td class="num">${r.area_m2} m²</td><td>${r.complete ? '✓ done' : '<span class="muted">interrupted</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No history yet.</td></tr>';
 
   // settings
   if (document.activeElement !== $('vol') && st.volume != null) { $('vol').value = st.volume; $('volVal').textContent = st.volume; }
@@ -691,24 +691,24 @@ function render() {
   }
   const tg = [];
   const flag = v => v && typeof v === 'object' ? (v.status ?? v.enable ?? v.lock_status ?? v.lockStatus ?? v.enabled ?? v.value) : v;
-  if (st.child_lock) tg.push(['child_lock', 'Sécurité enfant', 'Bloque les boutons du robot', flag(st.child_lock)]);
-  if (st.led_status) tg.push(['led_status', 'Voyants', 'Allume les LED du robot', flag(st.led_status)]);
-  if (st.flow_led_status) tg.push(['flow_led_status', 'Voyant de la base', '', flag(st.flow_led_status)]);
-  if (st.carpet_mode) tg.push(['carpet_boost', 'Boost tapis', 'Aspiration max automatique sur les tapis', flag(st.carpet_mode)]);
-  if (st.collision_avoid) tg.push(['collision_avoid', 'Évitement doux des collisions', '', flag(st.collision_avoid)]);
+  if (st.child_lock) tg.push(['child_lock', 'Child lock', 'Disables the robot’s buttons', flag(st.child_lock)]);
+  if (st.led_status) tg.push(['led_status', 'Lights', 'Turns on the robot’s LEDs', flag(st.led_status)]);
+  if (st.flow_led_status) tg.push(['flow_led_status', 'Dock light', '', flag(st.flow_led_status)]);
+  if (st.carpet_mode) tg.push(['carpet_boost', 'Carpet boost', 'Max suction on carpets automatically', flag(st.carpet_mode)]);
+  if (st.collision_avoid) tg.push(['collision_avoid', 'Gentle collision avoidance', '', flag(st.collision_avoid)]);
   $('toggles').innerHTML = tg.map(([k, t, sub, v]) => `<div class="setting"><div class="t">${t}${sub ? `<small>${sub}</small>` : ''}</div>
-    <label class="switch"><input type="checkbox" ${v ? 'checked' : ''} onchange="setVal('${k}', this.checked)"><span></span></label></div>`).join('') || '<span class="muted">Aucune option détectée.</span>';
+    <label class="switch"><input type="checkbox" ${v ? 'checked' : ''} onchange="setVal('${k}', this.checked)"><span></span></label></div>`).join('') || '<span class="muted">No options detected.</span>';
   const net = st.network || {};
   const nk = [['IP', net.ip], ['MAC', net.mac], ['Wi-Fi', net.ssid], ['Signal', net.rssi != null ? net.rssi + ' dBm' : null],
-    ['Liaison', d ? (d.local ? 'Directe (LAN, port 58867)' : 'Cloud MQTT') : null], ['N° de série', typeof st.serial === 'object' ? st.serial?.serial_number : st.serial],
-    ['Fuseau', st.timezone], ['Modèle', d?.model], ['Identifiant', d?.duid]].filter(x => x[1]);
+    ['Link', d ? (d.local ? 'Direct (LAN, port 58867)' : 'Cloud MQTT') : null], ['Serial number', typeof st.serial === 'object' ? st.serial?.serial_number : st.serial],
+    ['Time zone', st.timezone], ['Model', d?.model], ['Device ID', d?.duid]].filter(x => x[1]);
   $('netKv').innerHTML = nk.map(([k, v]) => `<dt>${k}</dt><dd style="word-break:break-all">${esc(v)}</dd>`).join('');
-  $('acct').textContent = S.email ? 'Compte : ' + S.email : '';
+  $('acct').textContent = S.email ? 'Account: ' + S.email : '';
 }
 
 async function resetCons(key, label) {
-  if (!confirm(`Remettre « ${label} » à 100 % ? À faire après l'avoir nettoyé ou remplacé.`)) return;
-  await api('api/consumable/reset', { key }); toast('Remis à zéro'); poll();
+  if (!confirm(`Reset “${label}” to 100%? Do this after cleaning or replacing it.`)) return;
+  await api('api/consumable/reset', { key }); toast('Reset'); poll();
 }
 async function saveDnd() { await setVal('dnd', $('dndOn').checked, { start: $('dndStart').value, end: $('dndEnd').value }); }
 $('dndOn').onchange = saveDnd;
@@ -717,27 +717,27 @@ async function loadRoutines() {
   try {
     const { routines } = await api('api/routines', undefined, 'GET');
     $('routines').innerHTML = routines.length ? `<div class="row">${routines.map(r => `<button class="b small" onclick="runRoutine(${r.id},'${esc(r.name)}')">▶ ${esc(r.name)}</button>`).join('')}</div>`
-      : 'Aucune routine. Tu peux en créer dans l’app Roborock, elles apparaîtront ici.';
-  } catch (e) { $('routines').textContent = 'Indisponible : ' + e.message; }
+      : 'No routines. Create them in the Roborock app and they will show up here.';
+  } catch (e) { $('routines').textContent = 'Unavailable: ' + e.message; }
 }
-async function runRoutine(id, name) { if (!confirm(`Lancer la routine « ${name} » ?`)) return; await api('api/routines/run', { id }); toast('Routine lancée'); }
+async function runRoutine(id, name) { if (!confirm(`Run routine “${name}”?`)) return; await api('api/routines/run', { id }); toast('Routine started'); }
 
-const DAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-function cronFr(c) {
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function cronText(c) {
   const p = String(c).trim().split(/\s+/); if (p.length < 5) return c;
   const [mi, h, , , dow] = p;
-  const days = dow === '*' ? 'tous les jours' : dow.split(',').map(d => DAYS[+d % 7] || d).join(' ');
+  const days = dow === '*' ? 'every day' : dow.split(',').map(d => DAYS[+d % 7] || d).join(' ');
   return `${h.padStart(2, '0')}:${mi.padStart(2, '0')} · ${days}`;
 }
 async function loadSchedules() {
   try {
     const { schedules } = await api('api/schedules', undefined, 'GET');
-    $('schedules').innerHTML = schedules.length ? schedules.map(j => `<div class="setting"><div class="t">${esc(cronFr(j.cron))}<small>${j.repeated ? 'Récurrent' : 'Une fois'}${j.param ? ' · ' + esc(JSON.stringify(j.param).slice(0, 80)) : ''}</small></div>
+    $('schedules').innerHTML = schedules.length ? schedules.map(j => `<div class="setting"><div class="t">${esc(cronText(j.cron))}<small>${j.repeated ? 'Repeating' : 'Once'}${j.param ? ' · ' + esc(JSON.stringify(j.param).slice(0, 80)) : ''}</small></div>
       <label class="switch"><input type="checkbox" ${j.enabled ? 'checked' : ''} onchange="toggleSchedule(${j.id}, this.checked)"><span></span></label></div>`).join('')
-      : '<span class="muted">Aucune programmation. Crée-les dans l’app Roborock, tu pourras les activer ou désactiver ici.</span>';
-  } catch (e) { $('schedules').textContent = 'Indisponible : ' + e.message; }
+      : '<span class="muted">No schedules. Create them in the Roborock app, then turn them on or off here.</span>';
+  } catch (e) { $('schedules').textContent = 'Unavailable: ' + e.message; }
 }
-async function toggleSchedule(id, enabled) { await api('api/schedules/toggle', { id, enabled }); toast(enabled ? 'Programmation activée' : 'Programmation désactivée'); }
+async function toggleSchedule(id, enabled) { await api('api/schedules/toggle', { id, enabled }); toast(enabled ? 'Schedule on' : 'Schedule off'); }
 async function loadFirmware() {
   try { const { firmware } = await api('api/firmware', undefined, 'GET'); $('fwOut').textContent = JSON.stringify(firmware, null, 2); show('fwOut'); }
   catch (e) { }
@@ -753,7 +753,7 @@ async function sendRaw() {
   try {
     const r = await api('api/raw', { cmd: $('rawCmd').value, params: $('rawParams').value });
     $('rawOut').textContent = JSON.stringify(r.result, null, 2);
-  } catch (e) { $('rawOut').textContent = 'Erreur : ' + e.message; }
+  } catch (e) { $('rawOut').textContent = 'Error: ' + e.message; }
   show('rawOut');
 }
 async function loadRaw() { const r = await api('api/status/raw', undefined, 'GET'); $('rawStatus').textContent = JSON.stringify(r, null, 2); }
@@ -778,7 +778,7 @@ async function poll() {
       hide('loginView'); show('appView'); render();
       if (S.device && !extrasLoaded) { extrasLoaded = true; loadRoutines(); loadSchedules(); }
     }
-  } catch (e) { $('connBadge').querySelector('span').textContent = 'Pi injoignable'; }
+  } catch (e) { $('connBadge').querySelector('span').textContent = 'Pi unreachable'; }
   const active = S?.status && !['charging', 'charging_complete', 'idle', 'sleeping'].includes(S.status.state);
   pollT = setTimeout(poll, document.hidden ? 15000 : active ? 2000 : 4000);
 }

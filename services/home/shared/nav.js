@@ -2,10 +2,10 @@
 // apps load it with <script src="/_shared/nav.js" defer></script> (contract: services/home/README.md).
 (() => {
   const LINKS = [
-    ["/", "Accueil"],
-    ["/light/", "Lumi\u00e8re"],  // escaped: served without a charset
+    ["/", "Home"],
+    ["/light/", "Light"],
     ["/bluetooth/", "Bluetooth"],
-    ["/vacuum/", "Aspirateur"],
+    ["/vacuum/", "Vacuum"],
     ["/pihole/", "Pi-hole"],   // Pi-hole's own UI: it can't load this bar
   ];
   const path = location.pathname;

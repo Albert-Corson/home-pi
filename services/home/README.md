@@ -39,8 +39,8 @@ Each app's `<head>` includes:
 
 (absolute paths on purpose: served at the root by the proxy, whatever the app's prefix).
 
-- **`nav.js`** inserts a `<header class="home-nav">` at the top of `<body>`: Accueil `/`, Lumière `/light/`,
-  Bluetooth `/bluetooth/`, Aspirateur `/vacuum/`, Pi-hole `/pihole/`, the current one marked
+- **`nav.js`** inserts a `<header class="home-nav">` at the top of `<body>`: Home `/`, Light `/light/`,
+  Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Pi-hole `/pihole/`, the current one marked
   `aria-current="page"`. Apps don't draw a competing top bar, and don't style bare `header`/`nav` elements.
   Pi-hole's own UI can't load it: it only gets the link.
 - **`home.css`**: light and dark (`prefers-color-scheme`), system font. Variables: `--bg`, `--surface`,

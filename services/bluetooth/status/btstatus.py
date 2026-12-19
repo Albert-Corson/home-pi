@@ -106,7 +106,7 @@ def protected_devices():
             text = f.read()
     except OSError:
         return {}
-    reason = "Enceinte Bluetooth déclarée comme sortie audio dans /etc/asound.conf"
+    reason = "Bluetooth speaker set as the audio output in /etc/asound.conf"
     return {mac.upper(): reason
             for mac in re.findall(r'device\s+"([0-9A-Fa-f:]{17})"', text)}
 
@@ -199,25 +199,25 @@ class Monitor:
                 if match:
                     self.expected_bps = int(match.group(1))
             elif "Starting transport" in message:
-                self.events.append((when, "info", "La source a commencé à envoyer du son"))
+                self.events.append((when, "info", "Source started sending audio"))
             elif "Closing A2DP transport" in message:
-                self.events.append((when, "info", "La source a arrêté d'envoyer du son"))
+                self.events.append((when, "info", "Source stopped sending audio"))
             elif "not responding" in message:
-                self.events.append((when, "bad", "Puce Bluetooth bloquée : reset automatique"))
+                self.events.append((when, "bad", "Bluetooth chip stuck: automatic reset"))
                 self.last_reset = when
                 self.reset_phase = "reload"
             elif "manual reset requested" in message:
-                self.events.append((when, "warn", "Reset manuel de la puce Bluetooth"))
+                self.events.append((when, "warn", "Manual Bluetooth chip reset"))
                 self.last_reset = when
                 self.reset_phase = "reload"
             elif "hci0 reset done" in message:
-                self.events.append((when, "info", "Puce Bluetooth redémarrée"))
+                self.events.append((when, "info", "Bluetooth chip restarted"))
                 self.reset_phase = "reconnect"
             elif message.startswith("reconnected"):
-                self.events.append((when, "good", f"{who} reconnecté après le reset"))
+                self.events.append((when, "good", f"{who} reconnected after the reset"))
                 self.reset_phase = None
             elif message.startswith("could not reconnect"):
-                self.events.append((when, "warn", f"{who} injoignable après le reset : est-il allumé ?"))
+                self.events.append((when, "warn", f"{who} unreachable after the reset: is it on?"))
                 self.reset_phase = None
 
     # --- periodic sampling
@@ -432,9 +432,9 @@ class Monitor:
         if address is not None:
             device = self.device(address)
             if device is None:
-                return "Appareil inconnu"
+                return "Unknown device"
             if not device["source"]:
-                return "Cet appareil n'envoie pas de son (c'est une enceinte)"
+                return "This device doesn't send audio (it's a speaker)"
         write_target(address)
         with self.lock:
             self.target = address
@@ -442,20 +442,20 @@ class Monitor:
             self.auto_failures = 0
             self.auto_next = 0.0
         if address:
-            self.event("info", f"Source cible : {self.name_of(address)}")
+            self.event("info", f"Target source: {self.name_of(address)}")
         else:
-            self.event("info", "Plus de source cible : le Pi n'appelle plus aucun appareil")
+            self.event("info", "No target source: the Pi no longer calls any device")
         return None
 
     def start_action(self, kind, address):
         """Run a device action in the background. Returns an error text or None."""
         device = self.device(address)
         if device is None:
-            return "Appareil inconnu"
+            return "Unknown device"
         if kind == "forget" and device["protected"]:
-            return device["protected"] + " : il ne peut pas être oublié d'ici"
+            return device["protected"] + ": it can't be forgotten from here"
         if not self.action_lock.acquire(blocking=False):
-            return "Une autre action est en cours"
+            return "Another action is in progress"
         with self.lock:
             self.action = {"kind": kind, "address": address, "started": time.time()}
         threading.Thread(target=self._do_action, args=(kind, device), daemon=True).start()
@@ -471,7 +471,7 @@ class Monitor:
                         self.auto_paused = None
                         self.auto_failures = 0
                 self.event("good" if ok else "warn",
-                           f"{name} connecté" if ok else f"Connexion à {name} impossible : est-il allumé et à portée ?")
+                           f"{name} connected" if ok else f"Couldn't connect to {name}: is it on and in range?")
             elif kind == "disconnect":
                 ok, out = bluetoothctl("disconnect", address, success="Successful disconnected")
                 if address == self.target:
@@ -479,7 +479,7 @@ class Monitor:
                     with self.lock:
                         self.auto_paused = time.time()
                 self.event("info" if ok else "warn",
-                           f"{name} déconnecté" if ok else f"Déconnexion de {name} impossible")
+                           f"{name} disconnected" if ok else f"Couldn't disconnect {name}")
             elif kind == "forget":
                 ok, out = bluetoothctl("remove", address, success="Device has been removed")
                 if ok and address == self.target:
@@ -487,7 +487,7 @@ class Monitor:
                     with self.lock:
                         self.target = None
                 self.event("info" if ok else "warn",
-                           f"{name} oublié (désappairé)" if ok else f"Impossible d'oublier {name}")
+                           f"{name} forgotten (unpaired)" if ok else f"Couldn't forget {name}")
             else:
                 ok, out = False, "unknown action"
             if not ok:
@@ -539,7 +539,7 @@ class Monitor:
                 if ok:
                     self.auto_failures = 0
                     self.auto_next = 0.0
-                    self.events.append((time.time(), "good", f"{device['name']} reconnecté automatiquement"))
+                    self.events.append((time.time(), "good", f"{device['name']} reconnected automatically"))
                 else:
                     self.auto_failures += 1
                     step = AUTOCONNECT_BACKOFF[min(self.auto_failures, len(AUTOCONNECT_BACKOFF) - 1)]
@@ -577,7 +577,7 @@ class Monitor:
             bluetoothctl("pairable", "on")
             bluetoothctl("discoverable-timeout", str(seconds))
             bluetoothctl("discoverable", "on")
-            self.event("info", f"Appairage ouvert pour {seconds // 60} min")
+            self.event("info", f"Pairing open for {seconds // 60} min")
             end = time.time() + seconds
             while time.time() < end and not self.pairing_stop.wait(2):
                 for device in list(self.devices):
@@ -588,7 +588,7 @@ class Monitor:
                     bluetoothctl("trust", device["address"])
                     with self.lock:
                         self.pairing_new.append(device["address"])
-                    self.event("good", f"Nouvel appareil appairé : {device['name']}")
+                    self.event("good", f"New device paired: {device['name']}")
         except Exception:
             log.exception("pairing window failed")
         finally:
@@ -599,7 +599,7 @@ class Monitor:
                 agent.wait()
             with self.lock:
                 self.pairing_until = None
-            self.event("info", "Appairage fermé")
+            self.event("info", "Pairing closed")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -656,13 +656,13 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/target":
             if address is not None and not valid:
-                return self.send_json(400, {"error": "Adresse invalide"})
+                return self.send_json(400, {"error": "Invalid address"})
             error = monitor.set_target(address)
             return self.send_json(400 if error else 200, {"error": error})
         if path == "/api/device":
             action = data.get("action")
             if not valid or action not in ("connect", "disconnect", "forget"):
-                return self.send_json(400, {"error": "Requête invalide"})
+                return self.send_json(400, {"error": "Invalid request"})
             error = monitor.start_action(action, address)
             return self.send_json(409 if error else 202, {"error": error})
         if path == "/api/pairing":

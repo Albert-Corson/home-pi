@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,77 +44,77 @@
 </head>
 <body>
 <main>
-  <h1>Récepteur Bluetooth</h1>
+  <h1>Bluetooth receiver</h1>
 
   <section class="card hero">
     <div class="dot" id="dot"></div>
     <div>
-      <div class="label" id="overall">Chargement…</div>
+      <div class="label" id="overall">Loading…</div>
       <div class="muted" id="overall-sub"></div>
     </div>
   </section>
 
   <section class="card">
-    <h2>Source cible</h2>
+    <h2>Target source</h2>
     <div id="target"></div>
-    <p class="note muted">Le Pi appelle lui-même cet appareil quand il n'est pas connecté
-      (de plus en plus espacé, jusqu'à toutes les 10 min) et après un redémarrage de la puce.
-      Les autres appareils appairés peuvent toujours se connecter d'eux-mêmes.</p>
+    <p class="note muted">The Pi calls this device itself when it isn't connected
+      (less and less often, down to every 10 min) and after a chip restart.
+      Other paired devices can still connect on their own.</p>
   </section>
 
   <section class="card">
-    <h2>Appareils appairés</h2>
-    <ul class="devices" id="devices"><li class="muted">Chargement…</li></ul>
+    <h2>Paired devices</h2>
+    <ul class="devices" id="devices"><li class="muted">Loading…</li></ul>
     <p class="error err" id="device-error" hidden></p>
   </section>
 
   <section class="card">
-    <h2>Ajouter un appareil</h2>
+    <h2>Add a device</h2>
     <div id="pairing"></div>
   </section>
 
   <section class="card grid metrics">
     <div class="metric">
-      <div class="name">Retard du son</div>
+      <div class="name">Audio delay</div>
       <div class="value" id="delay">—</div>
-      <div class="hint">rapporté par BlueALSA</div>
+      <div class="hint">reported by BlueALSA</div>
     </div>
     <div class="metric">
-      <div class="name">Réception</div>
+      <div class="name">Reception</div>
       <div class="value" id="rx">—</div>
-      <div class="hint" id="rx-hint">du débit attendu</div>
+      <div class="hint" id="rx-hint">of expected bitrate</div>
     </div>
     <div class="metric">
-      <div class="name">Coupures</div>
+      <div class="name">Dropouts</div>
       <div class="value" id="drops">—</div>
-      <div class="hint">dernière minute · 5 min</div>
+      <div class="hint">last minute · 5 min</div>
     </div>
     <div class="metric">
       <div class="name">Signal</div>
       <div class="value" id="signal">—</div>
-      <div class="hint" id="signal-hint">RSSI · qualité du lien</div>
+      <div class="hint" id="signal-hint">RSSI · link quality</div>
     </div>
   </section>
 
   <section class="card">
-    <h2>30 dernières minutes</h2>
-    <svg id="chart" viewBox="0 0 360 110" preserveAspectRatio="none" aria-label="Historique de la réception et des coupures"></svg>
+    <h2>Last 30 minutes</h2>
+    <svg id="chart" viewBox="0 0 360 110" preserveAspectRatio="none" aria-label="Reception and dropout history"></svg>
     <div class="legend">
-      <span class="rx">Réception (100 % en haut)</span>
-      <span class="drop">Coupures</span>
+      <span class="rx">Reception (100% at top)</span>
+      <span class="drop">Dropouts</span>
     </div>
   </section>
 
   <section class="card">
-    <button class="danger wide" id="reset">Redémarrer la puce Bluetooth</button>
-    <p class="note muted">Coupe le son environ 15 s, recharge la puce puis rappelle la source cible.
-      À utiliser si la source n'arrive plus à se connecter ou si le son saccade fortement.</p>
+    <button class="danger wide" id="reset">Restart Bluetooth chip</button>
+    <p class="note muted">Cuts the sound for about 15 s, reloads the chip, then calls the target source back.
+      Use it if the source can't connect anymore or the sound stutters badly.</p>
     <p class="err" id="error" hidden></p>
   </section>
 
   <section class="card">
-    <h2>Événements</h2>
-    <ul class="events" id="events"><li>Aucun événement récent</li></ul>
+    <h2>Events</h2>
+    <ul class="events" id="events"><li>No recent events</li></ul>
   </section>
 </main>
 
@@ -122,10 +122,10 @@
 // Relative URLs only: the page is served under http://home.local/bluetooth/
 const $ = (id) => document.getElementById(id);
 const LABELS = {
-  good: ["Son fluide", "--ok"],
-  warn: ["Quelques coupures", "--warn"],
-  bad: ["Problème", "--err"],
-  idle: ["En attente", "--text-muted"],
+  good: ["Smooth audio", "--ok"],
+  warn: ["Some dropouts", "--warn"],
+  bad: ["Problem", "--err"],
+  idle: ["Idle", "--text-muted"],
 };
 const LEVEL = { good: "ok", warn: "warn", bad: "err" };
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -134,7 +134,7 @@ const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) =>
 let last = null;
 
 function clock(t) {
-  return new Date(t * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 function inSeconds(t, now) {
@@ -155,7 +155,7 @@ async function post(url, body) {
   });
   let data = {};
   try { data = await res.json(); } catch (e) { /* empty body */ }
-  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
   return data;
 }
 
@@ -170,13 +170,13 @@ function render(s) {
   const connected = s.connected || [];
   const stream = s.stream && s.stream.running ? s.stream : null;
   let sub;
-  if (s.resetting && s.reset_phase === "reconnect") sub = "Puce redémarrée, appel de la source cible…";
-  else if (s.resetting) sub = "Redémarrage de la puce en cours…";
-  else if (!s.chip_ok) sub = "La puce Bluetooth ne répond plus";
-  else if (!connected.length) sub = "Aucun appareil connecté";
-  else if (stream) sub = `Lecture en cours depuis ${stream.name || stream.address}`;
-  else sub = `Connecté à ${connected.map((d) => d.name).join(", ")}, pas de son en cours`;
-  $("overall").textContent = s.resetting ? "Redémarrage…" : (connected.length && s.quality === "idle" ? "Connecté" : label);
+  if (s.resetting && s.reset_phase === "reconnect") sub = "Chip restarted, calling the target source…";
+  else if (s.resetting) sub = "Restarting the chip…";
+  else if (!s.chip_ok) sub = "The Bluetooth chip isn't responding";
+  else if (!connected.length) sub = "No device connected";
+  else if (stream) sub = `Playing from ${stream.name || stream.address}`;
+  else sub = `Connected to ${connected.map((d) => d.name).join(", ")}, no audio playing`;
+  $("overall").textContent = s.resetting ? "Restarting…" : (connected.length && s.quality === "idle" ? "Connected" : label);
   $("overall-sub").textContent = sub;
   $("dot").style.background = `var(${s.resetting ? "--warn" : connected.length && s.quality === "idle" ? "--accent" : color})`;
 
@@ -194,7 +194,7 @@ function render(s) {
     cls($("rx"), s.rx_ratio < 0.8 ? "err" : s.rx_ratio < 0.95 ? "warn" : "ok");
   } else {
     $("rx").textContent = "—";
-    $("rx-hint").textContent = "du débit attendu";
+    $("rx-hint").textContent = "of expected bitrate";
     cls($("rx"), null);
   }
 
@@ -203,16 +203,16 @@ function render(s) {
 
   if (s.rssi != null || s.link_quality != null) {
     $("signal").textContent = `${s.rssi ?? "—"} dB · ${s.link_quality ?? "—"}`;
-    $("signal-hint").textContent = `${s.signal_of || ""} · RSSI (0 = idéal) · qualité /255`;
+    $("signal-hint").textContent = `${s.signal_of || ""} · RSSI (0 = ideal) · quality /255`;
     cls($("signal"), s.link_quality != null && s.link_quality < 200 ? "warn" : null);
   } else {
     $("signal").textContent = "—";
-    $("signal-hint").textContent = "RSSI · qualité du lien";
+    $("signal-hint").textContent = "RSSI · link quality";
     cls($("signal"), null);
   }
 
   $("reset").disabled = s.resetting;
-  $("reset").textContent = s.resetting ? "Redémarrage en cours…" : "Redémarrer la puce Bluetooth";
+  $("reset").textContent = s.resetting ? "Restarting…" : "Restart Bluetooth chip";
 
   drawChart(s.history || [], s.time);
 
@@ -220,29 +220,29 @@ function render(s) {
   $("events").innerHTML = events.length
     ? events.slice(0, 15).map((e) =>
         `<li><time>${clock(e.time)}</time><span class="${LEVEL[e.kind] || ""}">${esc(e.text)}</span></li>`).join("")
-    : "<li>Aucun événement récent</li>";
+    : "<li>No recent events</li>";
 }
 
 function renderTarget(s) {
   const t = s.target;
   let html;
   if (!t) {
-    html = `<p>Aucune source cible : le Pi n'appelle aucun appareil.
-      Choisissez-en une dans la liste ci-dessous (« Choisir comme cible »).</p>`;
+    html = `<p>No target source: the Pi doesn't call any device.
+      Pick one in the list below ("Set as target").</p>`;
   } else if (!t.paired) {
-    html = `<p><strong>${esc(t.address)}</strong> <span class="badge err">plus appairé</span></p>
-      <p class="muted">Cet appareil n'est plus appairé : appairez-le à nouveau ou choisissez une autre cible.</p>`;
+    html = `<p><strong>${esc(t.address)}</strong> <span class="badge err">no longer paired</span></p>
+      <p class="muted">This device is no longer paired: pair it again or pick another target.</p>`;
   } else {
     let state;
-    if (t.connected) state = `<span class="badge ok">connecté</span>`;
+    if (t.connected) state = `<span class="badge ok">connected</span>`;
     else if (s.action && s.action.address === t.address && s.action.kind !== "disconnect")
-      state = `<span class="badge warn">connexion…</span>`;
-    else if (t.auto_paused) state = `<span class="badge">non connecté · rappel en pause (déconnecté à la main)</span>`;
-    else if (t.next_try) state = `<span class="badge warn">non connecté · nouvel essai dans ${inSeconds(t.next_try, s.time)}</span>`;
-    else state = `<span class="badge warn">non connecté</span>`;
+      state = `<span class="badge warn">connecting…</span>`;
+    else if (t.auto_paused) state = `<span class="badge">not connected · calls paused (disconnected manually)</span>`;
+    else if (t.next_try) state = `<span class="badge warn">not connected · retrying in ${inSeconds(t.next_try, s.time)}</span>`;
+    else state = `<span class="badge warn">not connected</span>`;
     html = `<p><strong>${esc(t.name)}</strong> ${state}</p>`;
   }
-  if (t) html += `<button data-target="">Ne plus appeler d'appareil</button>`;
+  if (t) html += `<button data-target="">Stop calling devices</button>`;
   $("target").innerHTML = html;
 }
 
@@ -253,31 +253,31 @@ function renderDevices(s) {
   if (key === renderDevices.key) return;     // keep buttons stable between refreshes
   renderDevices.key = key;
   if (!devices.length) {
-    $("devices").innerHTML = `<li class="muted">Aucun appareil appairé.</li>`;
+    $("devices").innerHTML = `<li class="muted">No paired devices.</li>`;
     return;
   }
   $("devices").innerHTML = devices.map((d) => {
     const badges = [];
-    if (d.target) badges.push(`<span class="badge ok">cible</span>`);
-    if (d.connected) badges.push(`<span class="badge ok">connecté</span>`);
-    if (d.speaker) badges.push(`<span class="badge">enceinte (sortie)</span>`);
-    else if (d.source) badges.push(`<span class="badge">source audio</span>`);
-    if (d.protected) badges.push(`<span class="badge warn">protégé</span>`);
+    if (d.target) badges.push(`<span class="badge ok">target</span>`);
+    if (d.connected) badges.push(`<span class="badge ok">connected</span>`);
+    if (d.speaker) badges.push(`<span class="badge">speaker (output)</span>`);
+    else if (d.source) badges.push(`<span class="badge">audio source</span>`);
+    if (d.protected) badges.push(`<span class="badge warn">protected</span>`);
     const mine = busy && busy.address === d.address;
     const dis = busy ? "disabled" : "";
     const actions = [];
     if (d.source && !d.target)
-      actions.push(`<button class="primary" data-target="${d.address}" ${dis}>Choisir comme cible</button>`);
+      actions.push(`<button class="primary" data-target="${d.address}" ${dis}>Set as target</button>`);
     if (d.connected)
-      actions.push(`<button data-action="disconnect" data-address="${d.address}" ${dis}>${mine && busy.kind === "disconnect" ? "Déconnexion…" : "Déconnecter"}</button>`);
+      actions.push(`<button data-action="disconnect" data-address="${d.address}" ${dis}>${mine && busy.kind === "disconnect" ? "Disconnecting…" : "Disconnect"}</button>`);
     else
-      actions.push(`<button data-action="connect" data-address="${d.address}" ${dis}>${mine ? "Connexion…" : "Connecter"}</button>`);
+      actions.push(`<button data-action="connect" data-address="${d.address}" ${dis}>${mine ? "Connecting…" : "Connect"}</button>`);
     actions.push(`<button class="danger" data-action="forget" data-address="${d.address}" ${dis || d.protected ? "disabled" : ""}
-      title="${esc(d.protected || "")}">${mine && busy.kind === "forget" ? "Suppression…" : "Oublier"}</button>`);
+      title="${esc(d.protected || "")}">${mine && busy.kind === "forget" ? "Forgetting…" : "Forget"}</button>`);
     return `<li>
       <div class="head"><span class="dname">${esc(d.name)}</span>${badges.join("")}</div>
       <div class="addr muted">${esc(d.address)}</div>
-      ${d.protected ? `<div class="why muted">${esc(d.protected)} : ne pas l'oublier.</div>` : ""}
+      ${d.protected ? `<div class="why muted">${esc(d.protected)}: don't forget it.</div>` : ""}
       <div class="actions">${actions.join("")}</div>
     </li>`;
   }).join("");
@@ -288,22 +288,22 @@ function renderPairing(s) {
   const fresh = (p.new || []).map((n) => {
     const d = (s.devices || []).find((x) => x.address === n.address);
     const btn = d && d.source && !d.target
-      ? ` <button class="primary" data-target="${n.address}">Choisir comme cible</button>`
-      : d && d.target ? ` <span class="badge ok">cible</span>` : "";
+      ? ` <button class="primary" data-target="${n.address}">Set as target</button>`
+      : d && d.target ? ` <span class="badge ok">target</span>` : "";
     return `<li><span class="dname">${esc(n.name)}</span>${btn}</li>`;
   }).join("");
-  const freshList = fresh ? `<p>Appairé pendant cette fenêtre :</p><ul class="devices">${fresh}</ul>` : "";
+  const freshList = fresh ? `<p>Paired during this window:</p><ul class="devices">${fresh}</ul>` : "";
   let html;
   if (p.active) {
-    html = `<p><span class="badge warn">visible pendant ${inSeconds(p.until, s.time)}</span></p>
-      <p>Sur le nouvel appareil (par exemple la télévision), ouvrez les réglages Bluetooth
-      ou de sortie audio et choisissez « Dispotify ». Aucun code n'est demandé.</p>
+    html = `<p><span class="badge warn">visible for ${inSeconds(p.until, s.time)}</span></p>
+      <p>On the new device (the TV, for example), open the Bluetooth or audio output
+      settings and choose "Dispotify". No code is needed.</p>
       ${freshList}
-      <button data-pairing="stop">Fermer l'appairage</button>`;
+      <button data-pairing="stop">Close pairing</button>`;
   } else {
-    html = `<p class="muted">Rend le Pi visible pendant 2 minutes pour qu'un nouvel appareil s'y appaire.</p>
+    html = `<p class="muted">Makes the Pi visible for 2 minutes so a new device can pair with it.</p>
       ${freshList}
-      <button class="primary" data-pairing="start">Ouvrir l'appairage (2 min)</button>`;
+      <button class="primary" data-pairing="start">Open pairing (2 min)</button>`;
   }
   const key = JSON.stringify([p.active, p.new, Math.round((p.until || 0) - s.time), s.devices && s.devices.map((d) => d.target)]);
   if (key === renderPairing.key) return;
@@ -340,7 +340,7 @@ async function refresh() {
     const res = await fetch("api/status", { cache: "no-store" });
     render(await res.json());
   } catch (err) {
-    $("overall").textContent = "Pi injoignable";
+    $("overall").textContent = "Pi unreachable";
     $("dot").style.background = "var(--err)";
   }
 }
@@ -352,14 +352,14 @@ document.addEventListener("click", async (ev) => {
   try {
     if (btn.dataset.target !== undefined) {
       const address = btn.dataset.target || null;
-      if (!address && !confirm("Ne plus appeler aucun appareil ? Les appareils appairés pourront toujours se connecter d'eux-mêmes.")) return;
+      if (!address && !confirm("Stop calling devices? Paired devices can still connect on their own.")) return;
       btn.disabled = true;
       await post("api/target", { address });
     } else if (btn.dataset.action) {
       const d = (last.devices || []).find((x) => x.address === btn.dataset.address);
       const name = d ? d.name : btn.dataset.address;
       if (btn.dataset.action === "forget" &&
-          !confirm(`Oublier ${name} ? Il faudra l'appairer à nouveau pour qu'il se reconnecte.`)) return;
+          !confirm(`Forget ${name}? It will have to be paired again to reconnect.`)) return;
       btn.disabled = true;
       await post("api/device", { action: btn.dataset.action, address: btn.dataset.address });
     } else if (btn.dataset.pairing) {
@@ -377,14 +377,14 @@ document.addEventListener("click", async (ev) => {
 });
 
 $("reset").addEventListener("click", async () => {
-  if (!confirm("Redémarrer la puce Bluetooth ? Le son sera coupé quelques secondes.")) return;
+  if (!confirm("Restart the Bluetooth chip? Audio will cut out for a few seconds.")) return;
   $("reset").disabled = true;
   try {
     const res = await fetch("api/reset", { method: "POST" });
     if (!res.ok && res.status !== 409) throw new Error(res.status);
     showError("error", null);
   } catch (err) {
-    showError("error", new Error("Le redémarrage n'a pas pu être lancé."));
+    showError("error", new Error("Couldn't start the chip restart."));
   }
   refresh();
 });
