@@ -7,6 +7,8 @@ After=network-online.target raspotify.service pihole-FTL.service
 Wants=network-online.target
 Requires=raspotify.service
 StartLimitIntervalSec=0
+# Turned off from home.local/system/ (the dashboard creates this file): stays off across reboots
+ConditionPathExists=!/var/lib/dashboard/off/dispotify.service
 
 [Service]
 Type=simple

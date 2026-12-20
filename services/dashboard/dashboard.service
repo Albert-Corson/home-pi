@@ -21,6 +21,8 @@ Nice=5
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
+# /var/lib/dashboard/off/<unit>: units turned off from the page (see OFF_DIR in dashboard.py)
+StateDirectory=dashboard
 
 [Install]
 WantedBy=multi-user.target

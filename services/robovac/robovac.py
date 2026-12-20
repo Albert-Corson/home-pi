@@ -45,6 +45,11 @@ SLOW_EVERY = 60             # consumables, settings, network
 MAP_EVERY_ACTIVE = 5
 MAP_EVERY_IDLE = 120
 SUMMARY_EVERY = 600
+# Nobody has the page (or the home page card) open: poll rarely. Saves the Pi's CPU and
+# the Wi-Fi/Bluetooth chip's airtime; the first page request wakes the polling up.
+WATCHED_FOR = 60            # seconds after the last /api/state
+STATUS_EVERY_UNWATCHED = 60
+MAP_EVERY_UNWATCHED = 1800
 
 # Roborock recommended lifetimes, in hours of work (same as the app)
 CONSUMABLE_LIFE_H = {
@@ -154,6 +159,8 @@ class Robot:
         self.supported: dict[str, bool] = {}
         self.events: list[dict] = []
         self._map_wanted = asyncio.Event()
+        self._wake = asyncio.Event()
+        self.viewed_at = 0.0
         self._poll_task: asyncio.Task | None = None
         self._map_task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
@@ -276,6 +283,21 @@ class Robot:
             "going_to_target", "remote_control_active", "mapping",
         )
 
+    def _watched(self) -> bool:
+        return time.monotonic() - self.viewed_at < WATCHED_FOR
+
+    def viewed(self) -> None:
+        """A page asked for the state: poll at full speed again, now if it was idle."""
+        if not self._watched():
+            self._wake.set()
+            self._map_wanted.set()
+        self.viewed_at = time.monotonic()
+
+    def _status_every(self) -> float:
+        if self._active():
+            return STATUS_EVERY_ACTIVE
+        return STATUS_EVERY_IDLE if self._watched() else STATUS_EVERY_UNWATCHED
+
     async def _poll_loop(self) -> None:
         prev_state = None
         while True:
@@ -301,7 +323,11 @@ class Robot:
             except Exception as e:  # noqa: BLE001
                 self.last_error = f"Robot unreachable: {e}"
                 log.warning("poll failed: %s", e)
-            await asyncio.sleep(STATUS_EVERY_ACTIVE if self._active() else STATUS_EVERY_IDLE)
+            self._wake.clear()
+            try:
+                await asyncio.wait_for(self._wake.wait(), self._status_every())
+            except TimeoutError:
+                pass
 
     async def _map_loop(self) -> None:
         while True:
@@ -313,7 +339,8 @@ class Robot:
                 log.warning("map refresh failed: %s", e)
             self._map_wanted.clear()
             try:
-                await asyncio.wait_for(self._map_wanted.wait(), MAP_EVERY_ACTIVE if self._active() else MAP_EVERY_IDLE)
+                await asyncio.wait_for(self._map_wanted.wait(), MAP_EVERY_ACTIVE if self._active() else
+                                       MAP_EVERY_IDLE if self._watched() else MAP_EVERY_UNWATCHED)
             except TimeoutError:
                 pass
 
@@ -675,6 +702,7 @@ async def index(_):
 
 @routes.get("/api/state")
 async def state(_):
+    robot.viewed()
     return web.json_response(robot.snapshot())
 
 

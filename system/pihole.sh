@@ -33,6 +33,9 @@ set_cfg webserver.port '127.0.0.1:8084o,[::1]:8084o'
 set_cfg webserver.paths.prefix /pihole
 set_cfg webserver.interface.theme default-darker
 
+# Query history: 7 days instead of 91 (the long-term database had grown to 74 MB on the SD card)
+set_cfg database.maxDBdays 7
+
 # Router admin name; keep the entries the installers added
 HOSTS="$(sudo python3 - <<'PY'
 import json, tomllib

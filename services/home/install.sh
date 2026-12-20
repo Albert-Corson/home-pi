@@ -40,6 +40,8 @@ sudo rm -f /etc/nginx/sites-enabled/default
 sudo install -d /etc/systemd/system/nginx.service.d
 sudo install -m 644 nginx-limits.conf /etc/systemd/system/nginx.service.d/home.conf
 sudo install -m 644 home-mdns.service /etc/systemd/system/
+# One worker is plenty for a home page and saves ~12 MB (Debian's default "auto" = one per core)
+sudo sed -i 's/^worker_processes .*/worker_processes 1;/' /etc/nginx/nginx.conf
 sudo systemctl daemon-reload
 sudo nginx -t -q
 sudo systemctl enable nginx home-mdns
