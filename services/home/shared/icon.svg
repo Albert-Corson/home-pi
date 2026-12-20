@@ -13,6 +13,6 @@
   <polygon points="96,256 256,96 256,256" fill="#d7262b"/>
   <g mask="url(#cut)">
     <rect x="96" y="256" width="160" height="160" fill="#1d4e9e"/>
-    <rect x="256" y="256" width="160" height="160" fill="#16161a"/>
+    <rect x="256" y="256" width="160" height="160" fill="#efe8d8"/>
   </g>
 </svg>
