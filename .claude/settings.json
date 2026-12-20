@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git -C /Users/acorson/home-pi log --oneline -5)",
+      "Bash(git -C /Users/acorson/home-pi config -l)",
+      "WebSearch",
+      "Bash(chmod:*)",
+      "Bash(tree:*)",
+      "Bash(cat:*)",
+      "Bash(python3:*)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:home.local)",
+      "Bash(find:*)",
+      "Bash(source venv/bin/activate)",
+      "Bash(pip index:*)",
+      "Bash(curl http://home.local:*)",
+      "Bash(curl -s http://home.local:*)"
+    ]
+  }
+}
