@@ -273,8 +273,11 @@ function render() {
       tags.push(r === "explicit" ? "🅴 Explicit" : r.replace(/_/g, " "));
     const opts = st.options || {};
     if (opts.modes && opts.modes.context_enhancement === "RECOMMENDATION") tags.push("✨ Smart shuffle");
+    // Only a speed the user chose (Spotify's steps: 0.5×, 0.8×, 1.2×, 1.5×, 2×…). Soloist briefly reports
+    // fractional values like 0.9269… (seen 2026-12-20, playing music at normal speed): not shown
     const speed = opts.playback_speed;
-    if (speed && speed !== 1) tags.push(`${speed}×`);
+    if (speed && Math.abs(speed - 1) >= 0.05 && Math.abs(speed * 10 - Math.round(speed * 10)) < 0.1)
+      tags.push(`${+speed.toFixed(1)}×`);
     if (item.entity_type === "episode") tags.push("🎙 Podcast");
   }
   $("tags").innerHTML = tags.map(t => `<span class="badge">${esc(t)}</span>`).join("");
