@@ -164,7 +164,8 @@ User docs and the contract for apps behind it in `services/home/README.md`.
   Its default site is disabled; the Pi-hole admin, previously on `pihole.local:8084/admin`, is only reachable
   through it.
 - `/_shared/home.css`, `/_shared/nav.js` and `/_shared/swipe.js` give every page the same look, nav bar (bottom tab bar
-  on a phone) and swipe between pages; Pi-hole only gets a link.
+  on a phone) and swipe between pages; Pi-hole only gets a link. A **shell** (`/_shared/shell.html`, served by nginx
+  at each page's own URL) keeps every page loaded in its own iframe: switching pages never reloads (README, Shell).
   Pages are used on phone and desktop, as a web app (home-screen / Dock shortcut): see "Phone, desktop and web app"
   in `services/home/README.md`.
 
@@ -216,7 +217,7 @@ Follow the wizlight/robovac pattern:
 - Web UI on the next free 808x port, served at `https://home.local/<path>/`: add a `location` to
   `services/home/nginx-home.conf` and a link (with an icon) to `LINKS` in `services/home/shared/nav.js`. No per-app name.
 - Its pages use relative URLs (`api/x`, never `/api/x`), include the shared head (viewport, manifest, icon,
-  `/_shared/home.css`, `/_shared/nav.js`, `/_shared/swipe.js`: contract in `services/home/README.md`) and work on a phone as a web app.
+  `/_shared/home.css`, `/_shared/nav.js`, `/_shared/swipe.js`: contract in `services/home/README.md`) and work on a phone as a web app, inside the shell's iframe (add the page's path to `LINKS` and to nginx's `$home_shell` map).
 - Log changes to `/etc` in `docs/pi-changes.md` and add the service to this file.
 - Add its units to `GROUPS` in `services/dashboard/dashboard.py`, then rerun the dashboard's `install.sh`.
 - Add its link to `services/home/shared/nav.js` and, if it has everyday actions, a card to the home page `services/home/www/index.html`.

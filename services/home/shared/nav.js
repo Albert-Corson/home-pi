@@ -1,6 +1,8 @@
-// Bar shared by every page on https://home.local: top bar on a desktop, bottom tab bar on a phone (home.css).
+// Bar shared by every page of home.local: top bar on a desktop, bottom tab bar on a phone (home.css).
 // Served by the proxy at /_shared/nav.js; apps load it with <script src="/_shared/nav.js" defer></script>
-// (contract: services/home/README.md).
+// (contract: services/home/README.md). The bar lives in the shell (/_shared/shell.html, shell.js), which keeps
+// every page loaded in a frame: inside a frame this script draws nothing. A page loaded on its own (?noshell)
+// still gets the bar, as plain links.
 (() => {
   // [href, label, icon, deskOnly]: icon = inner SVG of a 24×24 stroke icon, shown only in the phone's tab bar.
   // deskOnly: left out of the phone's tab bar (8 items don't fit 375 px legibly; on a phone, Pi-hole is linked
@@ -15,19 +17,33 @@
     ["/pihole/", "Pi-hole", '<path d="M12 21.5s7.5-3.5 7.5-9.5V5.5L12 2.5l-7.5 3V12c0 6 7.5 9.5 7.5 9.5z"/><path d="m9 12 2 2 4-4"/>', true],   // Pi-hole's own UI: it can't load this bar
     ["/system/", "System", '<path d="M21.5 12h-4l-3 8.5-5-17-3 8.5h-4"/>'],
   ];
-  const path = location.pathname;
-  // Longest matching prefix wins, so "/" is current only on the hub itself
-  let current = null;
-  for (const [href] of LINKS) {
-    const hit = href === "/" ? path === "/" : path === href.slice(0, -1) || path.startsWith(href);
-    if (hit && (!current || href.length > current.length)) current = href;
-  }
+  // Opened in the whole window, never in a frame of the shell (and skipped by swipes): Pi-hole's own UI has
+  // neither the bar nor swipe.js, it would be a dead end
+  const TOP = new Set(["/pihole/"]);
+  // Page of the bar a path belongs to: longest matching prefix, so "/" is only the hub itself
+  const match = path => {
+    let best = null;
+    for (const [href] of LINKS) {
+      const hit = href === "/" ? path === "/" : path === href.slice(0, -1) || path.startsWith(href);
+      if (hit && (!best || href.length > best.length)) best = href;
+    }
+    return best;
+  };
+  window.homeNav = { match, top: href => TOP.has(href) };
+
+  let framed = false;
+  try { framed = window.top !== window && !!parent.homeShell; } catch { /* another origin's frame */ }
+  // In a frame of the shell (its bar is the shell's), or on the way to the shell (swipe.js): no bar here
+  if (framed || "toShell" in document.documentElement.dataset) return;
+
+  const current = match(location.pathname);
   const nav = document.createElement("header");
   nav.className = "home-nav";
   for (const [href, label, icon, deskOnly] of LINKS) {
     const a = document.createElement("a");
     a.href = href;
     if (deskOnly) a.className = "desk-only";
+    if (TOP.has(href)) a.dataset.top = "";
     a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span>`;
     if (href === current) a.setAttribute("aria-current", "page");
     nav.append(a);

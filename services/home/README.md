@@ -15,7 +15,7 @@ authority (set up once per device at **http://home.local/setup/**, see HTTPS bel
 | `/pihole/` | Pi-hole admin | `127.0.0.1:8084` (loopback only) |
 | `/spotify/` | Spotify page (Soloist's controls, `services/soloist/www`) | `/opt/soloist/www/` |
 | `/_soloist/ws` | Spotify Soloist's WebSocket API (now playing, play/pause/skip) | `127.0.0.1:8086` |
-| `/_shared/` | Shared look (`home.css`, `nav.js`, `swipe.js`), web-app manifest and icon (also on http) | `/opt/home/shared/` |
+| `/_shared/` | Shared look (`home.css`, `nav.js`, `swipe.js`), the shell (`shell.html`, `shell.js`), web-app manifest and icon (also on http) | `/opt/home/shared/` |
 | `/setup/` | Setup page: trust the CA (iOS profile, `.crt`), trust check `/setup/ok` (also on http) | `/opt/home/setup/` |
 | `/sw.js` | The web app's service worker (Web Push), at the root to cover every page | `/opt/reminders/static/sw.js` |
 
@@ -84,38 +84,19 @@ Each app's `<head>` includes:
 
 (absolute paths on purpose: served at the root by the proxy, whatever the app's prefix).
 
-- **`nav.js`** inserts a `<header class="home-nav">` at the top of `<body>`: Home `/`, Light `/light/`,
-  Spotify `/spotify/`, Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Reminders `/reminders/`, Pi-hole `/pihole/`,
-  System `/system/`, the current one marked
-  `aria-current="page"`. Sticky bar of text pills at the top; **under 700 px wide it's a tab bar fixed at the
-  bottom** (thumb reach), icon over a short label, 7 equal items that fit a 375 px phone (~53 px each; 8 would
-  cut "Reminders" and "Bluetooth" at 10 px): Pi-hole (`deskOnly` in `LINKS`) is left out there, and the System
-  page links to it. Apps don't draw a
-  competing bar, and don't style bare `header`/`nav` elements.
-  Pi-hole's own UI can't load it: it only gets the link.
-- **`swipe.js`** (touch screens only): a horizontal swipe goes to the next (left) or previous (right) page of
-  the bar, without wrapping; Pi-hole is skipped (dead end: no bar, no swipe there). The page follows the finger
-  and fades a little (rubber band at the ends), uncovering a **library**: in the strip the page leaves, never over it,
-  every page of the bar stacked top to bottom in the bar's order as horizontal rows (swipe count, icon, name),
-  whichever way the swipe goes, so it's the same map each time. The target stands out most (accent outline, filled
-  past the threshold), then the current page (raised, a dot instead of a count), the others dimmed; the count is
-  how many swipes away a page is, its direction given by the column (above the current page = swipe right, below =
-  swipe left). At an end there's no target: the rubber band shows a bit of the column, current page lit. The column
-  rides with the page's edge, rows flush against it with the count nearest, so the target's count and icon are out
-  by the 80 px threshold (its name is cut until then); once the column is all out it docks 16 px from the screen's side and stops moving, so the
-  rows are still while the page slides off. It's a fixed layer under the bars, clipped with `clip-path: inset()`
-  to exactly the uncovered strip on every frame (whatever is stacked above what, it can't cover the page), animated with the same curve as the
-  page. Past 80 px or a quick flick the page slides off (330 ms, the whole library showing) while the next page
-  loads, else it springs back (300 ms, the library covered again); the new page's content slides in from that
-  side and fades in (340 ms). The direction is handed
-  over in `sessionStorage` (ignored after 5 s), and the entrance must be in place before the first paint: that's
-  why **this script is in `<head>` without `defer`, after `home.css`** (its CSS is in `home.css`, under
-  `html[data-swipe-in]`, removed once done) and must not need `<body>` at load. Reduced motion: no slides (the library still follows the finger).
-  It moves `body`'s children, never `body` itself (a transform there would make the fixed tab bar and toasts
-  relative to it); the entrance skips the bar, `#toast` and dialogs. Left alone: the 24 px screen edges
-  (iOS back gesture), fields, a margin around range sliders (24 px above/below, 12 px beside: they're thin),
-  anything that scrolls sideways itself, robovac's map and remote control, vertical drags. A page opts an element
-  out with `data-no-swipe`.
+- **`nav.js`** draws the bar, `<header class="home-nav">`: Home `/`, Light `/light/`, Spotify `/spotify/`,
+  Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Reminders `/reminders/`, Pi-hole `/pihole/`, System `/system/`, the
+  current one marked `aria-current="page"`. It's drawn in the **shell** (below), not in the pages: in a frame of
+  the shell this script draws nothing. Top bar of text pills on a wide screen; **under 700 px wide a tab bar fixed
+  at the bottom** (thumb reach), icon over a short label, 7 equal items that fit a 375 px phone (~53 px each; 8
+  would cut "Reminders" and "Bluetooth" at 10 px): Pi-hole (`deskOnly` in `LINKS`) is left out there, and the
+  System page links to it. Pi-hole is also `TOP`: never in a frame (its own UI has neither bar nor scripts), it
+  takes the whole window. Apps don't draw a competing bar, and don't style bare `header`/`nav` elements.
+- **`swipe.js`** is the page's side of the shell, which is why it's in `<head>` **without `defer`, after
+  `home.css`**: it must run before the page's own scripts. Loaded at the top of the window (a page on its own) it
+  sends the browser to the shell; in a frame of the shell it sets `html.in-shell`, makes `document.hidden` say
+  hidden while the frame is off-screen, routes links and hands swipes to the shell (see Shell).
+- A page opts an element out of swipes with `data-no-swipe`.
 - **`home.css`**: light and dark (`prefers-color-scheme`), system font. Variables: `--bg`, `--surface`,
   `--surface-2`, `--border`, `--text`, `--text-muted`, `--accent`, `--ok`, `--warn`, `--err`, `--radius`, `--gap`,
   `--font`, `--nav-bottom` (see Safe areas). Base styles for `body`, `h1`–`h3`, `a`, `button`, `input`/`select`/`textarea`, `table`. Classes:
@@ -123,8 +104,56 @@ Each app's `<head>` includes:
   `.ok`/`.warn`/`.err` (status pills), `.muted`, `.row` (flex row with gap), `.switch`
   (`<label class="switch"><input type="checkbox"><span></span></label>`).
 - Apps keep only their layout and app-specific CSS, with colours from the variables. Adding a page to the
-  bar means editing `LINKS` in `nav.js` and a `location` in `nginx-home.conf`.
+  bar means editing `LINKS` in `nav.js`, a `location` in `home-apps.conf` and the path list of the `$home_shell`
+  map in `nginx-home.conf`; its page follows the shell's rules below.
 - Served with `Cache-Control: no-cache` (revalidated each load), so a change shows up at once.
+
+## Shell: every page loaded, no reload between them
+
+Since 2026-12-20, so swipes and tab taps never reload a page (the user's request: one continuous animation).
+The apps stay separate documents (different backends, each with its own scripts and polling): the **shell**
+(`shared/shell.html` + `shell.js`) is one document holding the bar and **one same-origin `<iframe>` per page of
+the bar** (Pi-hole excluded). Switching pages = showing another frame; nothing is ever reloaded.
+
+- **Entry, any URL**: a visit of a page of the bar at the top of the window gets the shell, at the page's own URL.
+  Over **https** nginx serves `shell.html` directly (`$home_shell` map: `GET` + `Sec-Fetch-Dest: document` + a
+  bar path; the frame's own request says `iframe` and gets the page). Browsers only send `Sec-Fetch-*` over https,
+  so over **http** (guests) the page loads first and its `swipe.js` swallows the rest of the document
+  (`<plaintext hidden>`: none of its scripts run) and replaces it with `/_shared/shell.html#<its URL>`; the shell
+  puts that URL back with `history.replaceState`. One more load, http only. The same fallback covers a cached page
+  served at the top. `shell.html` is `no-store` (a frame must never get it from the cache). `?noshell` (any
+  scheme): the page on its own, with the bar as plain links and no swipe (debugging).
+- **History**: each switch is a `pushState` of the page's URL, so reload, bookmarks and Home Screen shortcuts
+  (made from the shell) open that page; back/forward (`popstate`) switch frames. A frame that navigates away on
+  its own (a redirect out of its page) is reset and its URL opened in the whole window.
+- **Links in a page** (`swipe.js`, one click handler, nothing per page): to a page of the bar → the shell
+  switches (a sub-URL such as `/vacuum/?x` reloads that frame with it); `/setup/`, `/pihole/`, other sites and
+  `spotify:` links → the whole window; `target=_blank`, `download`, in-page anchors and modified clicks untouched.
+  Page scripts must not set `location` to another page (none does).
+- **Loading**: the current page first, its two neighbours once it has loaded, then the others one by one
+  (1.5 s, then every 400 ms). A frame's page is told it's hidden from the start (below), so it renders once
+  and doesn't poll until shown. `document.title` follows the current frame.
+- **Visibility** (the Pi is a Zero: hidden pages must not poll): in a frame, `swipe.js` redefines
+  `document.hidden`/`visibilityState` as "the shell shows this frame AND the app is in the foreground", fires
+  `visibilitychange` when that changes, and swallows the browser's own events that change nothing for the page.
+  So **a page pauses on `document.hidden` and resumes on `visibilitychange`**, like for a background tab: no shell
+  API to call. Shown at once when a swipe commits (it refreshes while sliding in), hidden when the slide ends.
+- **Swipes** (touch screens): recognised in the current frame (a touch belongs to the document it started in),
+  then driven by the shell (`homeShell.begin/move/end/cancel`). The current page's **content** moves inside its
+  frame (body's children, like before; the frame stays put, so the touch's coordinates do too) and the
+  neighbour's **frame** slides in beside it, 80 px of gutter between them holding the **library**: every page of
+  the bar as a row (swipe count, icon) in the bar's order whichever way the swipe goes, the target outlined in
+  accent (filled past the threshold), the current page raised with a dot, the others dimmed; above the current
+  row = right swipes, below = left. Past 80 px (the library is all out, the next page starts to show) or a
+  quick flick, it commits: bar, URL and visibility at once, then a 330 ms slide; else a 300 ms spring back, both
+  `cubic-bezier(.22,.8,.3,1)`. No neighbour at an end: rubber band (a third of the travel), the library shows.
+  Reduced motion: commits and spring-backs are instant. Left alone: the 24 px screen edges (iOS back gesture),
+  fields, a margin around range sliders (24 px above/below, 12 px beside), anything that scrolls sideways itself,
+  robovac's map and remote control, dialogs, `data-no-swipe`, vertical drags. A gesture is refused during a slide.
+- **Desktop**: same shell, top bar, no swipes; clicks switch frames. A tap on the current tab scrolls its page
+  to the top (the status bar tap doesn't reach a frame).
+- **Notifications**: the shell takes `{type: "home-go", url}` from the service worker (`/sw.js`) and shows
+  that page; a notification tap should post that to the open window instead of navigating it.
 
 ## Phone, desktop and web app
 
@@ -134,19 +163,21 @@ home-screen shortcut on the iPhone and from a Safari "Add to Dock" app on the Ma
 check at 375 px for horizontal overflow).
 
 - **Manifest** (`manifest.webmanifest`, `display: standalone`, `scope: /`): no `start_url` on purpose, so a
-  shortcut made from any page opens that page. `name`/`short_name` "Home Pi": iOS takes the app's name from the
+  shortcut made from any page opens that page (the shell's URL is always the current page's). `name`/`short_name` "Home Pi": iOS takes the app's name from the
   manifest (not from `<title>` or `apple-mobile-web-app-title`), and "Home" is Apple's Home app's name: confusing in
   Settings → Notifications. The scope keeps every app of
   home.local inside the same web-app window. nginx serves it as `application/manifest+json` (Debian's
-  `mime.types` lacks the type). Pi-hole's UI has none of this: opened from the web app it stays in the window,
-  without the top bar (back: edge swipe on iOS).
+  `mime.types` lacks the type). Pi-hole's UI has none of this: opened from the web app it replaces the shell in
+  the window, without the bar (back: edge swipe on iOS).
 - **Icon**: `icon.svg` is the source; the PNGs are rendered from it (command in the file). A shortcut keeps the
   icon it was made with: re-add it to see a new one.
-- **Safe areas** (`viewport-fit=cover`): the top bar pads for the status bar/notch, `body` for the side notch
-  and the home indicator; on a phone (bottom tab bar) `body` pads for the status bar and the tab bar pads for
-  the home indicator, and `body` keeps room for the tab bar. Pages don't add the insets again; anything
-  `position: fixed` at the bottom (toasts) uses `bottom: calc(20px + var(--nav-bottom, env(safe-area-inset-bottom)))`:
-  `--nav-bottom` is the home indicator inset, plus the tab bar's height on a phone.
+- **Safe areas** (`viewport-fit=cover`): handled by the shell. Its top bar pads for the status bar/notch, its
+  `body` for the side notch and the home indicator; on a phone (bottom tab bar) its `body` pads for the status bar
+  and the tab bar pads for the home indicator. The frames sit inside all that, so a page (`html.in-shell`) has no
+  inset padding and `--nav-bottom` is `0px` there: the frame ends above the tab bar. Pages don't add the insets
+  themselves; anything `position: fixed` at the bottom (toasts) uses
+  `bottom: calc(20px + var(--nav-bottom, env(safe-area-inset-bottom)))`, which also works for a page on its own
+  (`?noshell`: home indicator inset, plus the tab bar's height on a phone).
 - **Touch**: fields are 16 px on touch screens (iOS zooms into smaller ones on focus), hover effects only apply
   where there's a mouse (`@media (hover: hover)`, else they stick after a tap), `:active` gives tap feedback.
   Apps follow the same rule for their own `:hover` styles.

@@ -4,6 +4,13 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Shell: every page in an iframe, swipe without reload
+
+`/opt/home/shared/` gains `shell.html`, `shell.js`; nginx serves the shell at each bar page's URL to top-level
+navigations (`map $home_shell` in `sites-available/home`, `if` in `snippets/home-apps.conf`); nginx restarted,
+`wizlight` restarted (reads its page at startup), Bluetooth page recopied. Revert: reinstall `services/home`,
+`services/wizlight`, `services/bluetooth/status` from the commit before this entry.
+
 ## 2026-12-20 — Health check with notifications (pi-check)
 
 New `services/healthcheck/install.sh`: system user `pi-check`, `/usr/local/sbin/pi-check`, units `pi-check.service`

@@ -36,7 +36,7 @@ dpkg -s nginx > /dev/null 2>&1 || { sudo apt-get update -q && sudo apt-get insta
 dpkg -s avahi-utils > /dev/null 2>&1 || sudo apt-get install -y avahi-utils
 
 sudo install -d /opt/home/shared
-sudo install -m 644 shared/home.css shared/nav.js shared/swipe.js shared/manifest.webmanifest shared/icon.svg shared/icon-180.png shared/icon-512.png /opt/home/shared/
+sudo install -m 644 shared/home.css shared/nav.js shared/swipe.js shared/shell.html shared/shell.js shared/manifest.webmanifest shared/icon.svg shared/icon-180.png shared/icon-512.png /opt/home/shared/
 sudo install -d /opt/home/www
 sudo install -m 644 www/index.html /opt/home/www/
 # HTTPS: CA and certificate (only made when missing or expiring), the setup page that publishes the CA
@@ -98,6 +98,7 @@ sleep 2
 HTTPS=(--cacert /opt/home/setup/home-pi-ca.crt --resolve "$HOST_NAME:443:127.0.0.1")
 if curl -fsS -o /dev/null "${HTTPS[@]}" "https://$HOST_NAME/" \
         && curl -fsS -o /dev/null "${HTTPS[@]}" "https://$HOST_NAME/_shared/nav.js" \
+        && curl -fsS "${HTTPS[@]}" -H "Sec-Fetch-Dest: document" "https://$HOST_NAME/light/" | grep -q /_shared/shell.js \
         && curl -fsS -o /dev/null http://127.0.0.1/setup/home-pi.mobileconfig; then
     echo "✓ https://$HOST_NAME is up (devices trust it from http://$HOST_NAME/setup/)"
 else

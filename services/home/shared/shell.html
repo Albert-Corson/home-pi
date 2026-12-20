@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+<title>Home Pi</title>
+<!-- The shell of home.local (shell.js): the bar, and every page of it in a frame. What a visit of any page of the
+     bar gets: nginx serves it at the page's own URL over https; over http the page sends the browser here.
+     Web app (Home Screen / Dock shortcut, made from this document): services/home/README.md -->
+<link rel="manifest" href="/_shared/manifest.webmanifest">
+<!-- Name of the Home Screen / Dock app: not "Home", Apple's Home app has that name (confusing in Settings → Notifications) -->
+<meta name="apple-mobile-web-app-title" content="Home Pi">
+<link rel="apple-touch-icon" href="/_shared/icon-180.png">
+<link rel="icon" href="/_shared/icon.svg">
+<link rel="stylesheet" href="/_shared/home.css">
+<script src="/_shared/nav.js" defer></script>
+<script src="/_shared/shell.js"></script>
+</head>
+<body>
+<main class="home-stage"></main>
+</body>
+</html>

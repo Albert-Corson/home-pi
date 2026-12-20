@@ -542,7 +542,8 @@ function startPolling() {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) clearInterval(pollTimer); else startPolling();
 });
-startPolling();
+// Hidden (loaded off-screen by the shell, /_shared/swipe.js): one refresh, so the page is ready when it slides in
+if (document.hidden) refresh(); else startPolling();
 </script>
 </body>
 </html>

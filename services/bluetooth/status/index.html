@@ -396,8 +396,15 @@ $("reset").addEventListener("click", async () => {
   refresh();
 });
 
+// Polls only while the page is shown (hidden too while the shell shows another page: /_shared/swipe.js)
+let pollTimer = null;
+function startPolling() {
+  clearInterval(pollTimer);
+  if (!document.hidden) pollTimer = setInterval(refresh, 2000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); startPolling(); });
 refresh();
-setInterval(refresh, 2000);
+startPolling();
 </script>
 </body>
 </html>

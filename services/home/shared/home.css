@@ -18,7 +18,8 @@
   --gap: 12px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   /* Bottom offset for anything position: fixed at the bottom (toasts): clears the home indicator,
-     and on a phone the bottom tab bar too. Use bottom: calc(20px + var(--nav-bottom)). */
+     and on a phone the bottom tab bar too; 0 in a frame of the shell (html.in-shell, below), which ends above
+     them. Use bottom: calc(20px + var(--nav-bottom)). */
   --nav-h: 57px;
   --nav-bottom: env(safe-area-inset-bottom);
 }
@@ -175,70 +176,61 @@ tr:last-child td { border-bottom: 0; }
   .home-nav a:not([aria-current]):active svg { background: var(--surface-2); }
 }
 
-/* ---- swipe between pages (/_shared/swipe.js, touch screens): library of pages, entrance of the new page ---- */
-/* Library: revealed in the strip the sliding page uncovers (swipe.js clips the layer to it, so it never covers
-   the page), between the status bar and the tab bar. A column with a row per page of the bar, in its order, rides
-   with the page's edge (rows flush against it) and docks by the screen's side once it's all out (swipe.js).
-   Three levels: .is-target (the swipe's target: accent outline, filled once .is-armed past the threshold),
-   .is-current (this page: raised, a dot for a count), .is-other (dimmed). Height: 7 rows take 2×46 + 5×40 + 6×6
-   = 328 px, inside the 590 − 8vh px an iPhone SE leaves (667 − 57 tab bar − 20 status bar). */
-.home-library {
-  position: fixed; z-index: 50; left: 0; right: 0; top: env(safe-area-inset-top); bottom: var(--nav-bottom);
-  overflow: hidden; visibility: hidden; pointer-events: none; -webkit-user-select: none; user-select: none;
+/* ---- shell (/_shared/shell.html, shell.js): the bar, and every page of it in a frame ---- */
+/* The shell doesn't scroll: each page scrolls in its own frame. body keeps its padding from above (side
+   insets; on a phone the status bar and the tab bar), the stage fills what's left under/above the bar. */
+html.home-shell, html.home-shell body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html.home-shell body { position: fixed; inset: 0; display: flex; flex-direction: column; }
+html.home-shell .home-nav { flex: none; }
+.home-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--bg); }
+/* Current page at 0 (z-index 1), neighbours waiting a gutter off-screen, the others hidden (shell.js) */
+.home-frame {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block;
   background: var(--bg);
 }
-.home-library-col {
-  position: absolute; top: 0; bottom: 0; box-sizing: border-box; width: max-content; max-width: min(236px, 75vw);
+
+/* A page in a frame of the shell (html.in-shell, set by swipe.js): the bar and the insets are the shell's.
+   The frame ends above the tab bar and below the status bar: nothing to clear at the bottom (toasts sit at
+   the frame's bottom), no padding for the insets, no frosted status bar of its own. */
+html.in-shell { --nav-bottom: 0px; }
+html.in-shell body { padding: 0; }
+html.in-shell body::before { content: none; }
+
+/* Library: in the gutter between the current page and the one sliding in (shell.js puts it on the side of the
+   swipe and moves it with the pages). A column with a row per page of the bar, in its order: .is-target (the
+   swipe's target: accent outline, filled once .is-armed past the threshold), .is-current (this page: raised,
+   a dot for a count), .is-other (dimmed); count then icon, the count against the current page. Height: 7 rows
+   take 2×46 + 5×40 + 6×6 = 328 px, inside the 590 − 8vh px an iPhone SE leaves (667 − 57 tab bar − 20 status bar). */
+.home-library {
+  position: absolute; z-index: 2; top: 0; bottom: 0; box-sizing: border-box;
   display: flex; flex-direction: column; justify-content: center; justify-content: safe center;
-  gap: 6px; padding: 0 8px 8vh;
-  will-change: transform;
+  gap: 6px; padding: 0 8px 8vh; background: var(--bg);
+  visibility: hidden; pointer-events: none; -webkit-user-select: none; user-select: none;
 }
-.home-library-col[data-side="next"] { left: 100%; }
-.home-library-col[data-side="prev"] { right: 100%; }
-/* Count, icon, name: the count against the page's edge comes out first (in view at the 80 px threshold) */
+.home-library[data-side="next"] { left: 100%; }
+.home-library[data-side="prev"] { right: 100%; }
 .home-library-item {
-  flex: none; box-sizing: border-box; height: 40px; min-width: 0; display: flex; align-items: center; gap: 10px;
-  padding: 0 14px 0 10px; border-radius: 13px; border: 1px solid var(--border);
-  background: var(--surface); color: var(--text-muted); font: 500 14px/1 var(--font);
+  flex: none; box-sizing: border-box; height: 40px; display: flex; align-items: center; justify-content: center;
+  gap: 6px; border-radius: 13px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-muted); font: 500 12px/1 var(--font);
   transition: background-color .2s, color .2s, border-color .2s;
 }
-.home-library-col[data-side="prev"] .home-library-item { flex-direction: row-reverse; padding: 0 10px 0 14px; }
+.home-library[data-side="prev"] .home-library-item { flex-direction: row-reverse; }
 .home-library-count {
-  flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--surface-2); color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums;
+  flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--text-muted); font-variant-numeric: tabular-nums;
 }
 .home-library-item svg {
   flex: none; width: 22px; height: 22px;
   fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-.home-library-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-library-col[data-side="prev"] .home-library-label { text-align: right; }
 .home-library-item.is-other { opacity: .7; }
-.home-library-item.is-current {
-  height: 46px; background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 15px;
-}
+.home-library-item.is-current { height: 46px; background: var(--surface-2); color: var(--text); font-weight: 700; }
 .home-library-item.is-current .home-library-count { background: none; }
 .home-library-item.is-current .home-library-count::after {
   content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
 }
-.home-library-item.is-target {
-  height: 46px; border: 2px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 15px;
-}
+.home-library-item.is-target { height: 46px; border: 2px solid var(--accent); color: var(--accent); font-weight: 700; }
 .home-library-item.is-target .home-library-count { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
 .home-library-item.is-armed { background: var(--accent); color: #fff; }
 .home-library-item.is-armed .home-library-count { background: rgba(255, 255, 255, .25); color: #fff; }
-/* Entrance after a swipe: swipe.js sets html[data-swipe-in] before the first paint (it runs in <head>) and
-   removes it once done. From-only keyframes: each element ends on its own values (a hidden toast stays hidden).
-   Never the bar (fixed tab bar), the library, toasts or dialogs. */
-html[data-swipe-in] { overflow-x: hidden; }
-html[data-swipe-in] body > :not(.home-nav, .home-library, #toast, dialog, script, style, template, link) {
-  animation: 340ms cubic-bezier(.22, .8, .3, 1) backwards home-swipe-in-next;
-}
-html[data-swipe-in="prev"] body > :not(.home-nav, .home-library, #toast, dialog, script, style, template, link) {
-  animation-name: home-swipe-in-prev;
-}
-@keyframes home-swipe-in-next { from { transform: translate3d(30vw, 0, 0); opacity: 0; } }
-@keyframes home-swipe-in-prev { from { transform: translate3d(-30vw, 0, 0); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  html[data-swipe-in] body > * { animation: none !important; }
-}
