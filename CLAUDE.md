@@ -47,7 +47,7 @@ Debian 13 trixie. It runs Pi-hole, but the house gets DHCP and DNS from the B-bo
 | [docs/pi-services.md](docs/pi-services.md) | **Always, first.** Map of the machine: services, ports, units, shared resources (one audio card, one Wi-Fi/BT chip, ~416 MB RAM), cross-service rules, known issues, security state |
 | [docs/pi-changes.md](docs/pi-changes.md) | Before touching `/etc`, packages or units: every system change made so far, newest first, with how to revert. Add an entry for each change you make |
 | [docs/pi-rebuild.md](docs/pi-rebuild.md) | Rebuilding the Pi from scratch (flash, network, install order, restoring secrets, checks). Keep it working: update it whenever the install changes |
-| `services/<name>/README.md` | Working on one service (home, wizlight, dashboard, bluetooth, reminders). Any web page: `services/home/README.md` (paths, relative URLs, shared look) |
+| `services/<name>/README.md` | Working on one service (home, wizlight, dashboard, bluetooth, reminders, healthcheck). Any web page: `services/home/README.md` (paths, relative URLs, shared look) |
 | [services/dispotify/CLAUDE.md](services/dispotify/CLAUDE.md) | Working on the Discord bot (audio pipeline, buffering, Discord limits) |
 
 ## Layout
@@ -73,6 +73,9 @@ services/<name>/   one self-contained folder per service: code, systemd units, i
   home/              https://home.local: nginx (one path per app), home.local name, shared look /_shared/,
                      own CA + HTTPS (tls.sh), setup page /setup/ (devices trust the CA)
   dashboard/         hub page at home.local/: every service's state, logs and restart buttons
+  healthcheck/       pi-check: the one health check (after each deploy, and every 5 min with a notification)
+.claude/           hooks/pi-guard.sh (asks before interruptions), skills/ (/deploy, /pi-health)
+.githooks/         pre-commit: no secrets in clear, system changes logged in docs/pi-changes.md
 ```
 
 Pi-hole and Spotify Soloist are third-party: their configuration is here (`system/pihole.sh`, `services/soloist/`),
@@ -102,11 +105,14 @@ There's no CI. Remotes: `origin` = GitHub (`git@github.com:Albert-Corson/home-pi
 on the Pi (`ssh://pihole.local/home/acorson/home-pi.git`), so the Pi needs no GitHub credentials. `~/home-pi` on
 the Pi is a checkout of `master` that everything is installed from:
 
-1. Commit on `master` and push to both remotes (from the Mac).
-2. `ssh pihole.local 'git -C ~/home-pi pull --ff-only'`.
-3. Run the service's `install.sh` from that checkout (it restarts the service: fine for a change the user asked
-   for, otherwise get their approval first).
-   The bot has no installer step for updates: restart `dispotify`.
+commit on `master`, push to both remotes, `git pull --ff-only` there, run the touched service's `install.sh`, then
+prove it with `/usr/local/sbin/pi-check` (`services/healthcheck/`). The step-by-step is the `/deploy` skill
+(`.claude/skills/deploy/`); diagnosing is `/pi-health`.
+
+Guardrails that run on their own (don't work around them): `.claude/hooks/pi-guard.sh` makes any command that
+cuts a service on the Pi ask the user; the git hooks in `.githooks/` (enable once per clone:
+`git config core.hooksPath .githooks`) refuse secrets in clear and system changes without a `docs/pi-changes.md`
+entry. `pi-check.timer` on the Pi sends a Web Push notification to the household when a check fails for 5 min.
 
 ## If the Pi is unreachable
 

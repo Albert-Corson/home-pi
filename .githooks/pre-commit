@@ -1,0 +1,26 @@
+#!/bin/bash
+# Repo git hook, enabled per clone with: git config core.hooksPath .githooks
+# (Claude's hook .claude/hooks/pi-guard.sh refuses to commit until it is). Refuses a commit that:
+# - adds a secret in clear (CLAUDE.md: secrets live in the repo only inside secrets.tar.age);
+# - changes what is installed into /etc, units or packages without an entry in docs/pi-changes.md.
+#   For a change that touches nothing on the Pi (a comment, a typo): PI_CHANGES_SKIP=1 git commit …
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+fail=0
+
+bad=$(grep -E '^secrets/|(^|/)\.env$|\.(pem|key|p12)$|age-key|(^|/)auth\.json$|\.nmconnection$' <<< "$staged")
+if [ -n "$bad" ]; then
+    echo "✗ secret files staged (they belong in secrets.tar.age only):"; echo "$bad" | sed 's/^/    /'; fail=1
+fi
+if git diff --cached -U0 --diff-filter=ACMR -- . ':!.githooks' |
+   grep -E '^\+' | grep -qE 'PRIVATE KEY-----|^\+\s*psk=\S|AGE-SECRET-KEY-'; then
+    echo "✗ a private key or Wi-Fi PSK in clear is staged"; fail=1
+fi
+
+system=$(grep -E '^system/.*\.(sh|conf)$|\.(service|timer)$|(^|/)(install|setup)\.sh$|^services/.*\.(conf|pa)$' <<< "$staged")
+if [ -n "$system" ] && ! grep -qx docs/pi-changes.md <<< "$staged" && [ -z "$PI_CHANGES_SKIP" ]; then
+    echo "✗ system files changed without an entry in docs/pi-changes.md (CLAUDE.md, Rules):"
+    echo "$system" | sed 's/^/    /'
+    echo "  Add the entry (why, revert), or PI_CHANGES_SKIP=1 if this changes nothing on the Pi."
+    fail=1
+fi
+exit $fail

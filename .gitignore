@@ -24,9 +24,11 @@ logs/
 *.swp
 *.swo
 
-# Claude: local files ignored, the shared settings.json is committed
+# Claude: local files ignored; the shared settings, hooks and skills are committed
 .claude/*
 !.claude/settings.json
+!.claude/hooks/
+!.claude/skills/
 
 # OS
 .DS_Store

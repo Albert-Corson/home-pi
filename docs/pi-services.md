@@ -1,6 +1,6 @@
 # Raspberry Pi — deployed services
 
-Inventory of everything running on the Pi, as of **2026-12-09** (checked live over SSH; home.local added 2026-12-19, HTTPS and reminders 2026-12-20).
+Inventory of everything running on the Pi, as of **2026-12-09** (checked live over SSH; home.local added 2026-12-19, HTTPS, reminders and healthcheck 2026-12-20).
 Read this before changing anything on the Pi: the services share one small machine,
 one audio card, one Wi-Fi/Bluetooth chip and ~416 MB of RAM.
 
@@ -39,6 +39,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **reminders** | Household lists (shopping, chores…): items with an optional lifetime or due date, Web Push notification at expiry to the devices that enabled them; `/api/notify` for the Pi's services | `reminders` | **8087** (127.0.0.1), `home.local/reminders/`, service worker `/sw.js` | `services/reminders/` → `/opt/reminders`, state `/var/lib/reminders` (`data.json`, VAPID key `vapid.pem`) | `reminders` (system user) | ~25 MB, ≤50 MB |
 | **Soloist** | Spotify Connect receiver "Raspotify" (Spotify Soloist, the official client; replaced Raspotify/librespot on 2026-12-20) | `soloist`, `soloist-pulse` (private PulseAudio → `multi_output`), `soloist-history` (last 10 playlists for the page), `soloist-update.timer` | WebSocket **8086** (127.0.0.1), page `home.local/spotify/` | `services/soloist/` → `/usr/local/bin/soloist` (downloaded from Spotify, expires after 90 days: `soloist-update.timer` refreshes it weekly), `/opt/soloist/pulse.pa`, state `/var/lib/soloist`, `/var/lib/soloist-history` | `soloist` (system user, group `audio`) | pulse ~5 MB, soloist ~26 MB, history ~12 MB; ~25 % CPU while playing |
 | **dashboard** | System page: Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard` | **8083**, `home.local/system/` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
+| **healthcheck** | `pi-check`: one health check (units, every home.local page over http and https, DNS, RAM, disk, power); every 5 min, Web Push to the household when a problem lasts 5 min | `pi-check.timer` / `.service` | — | `services/healthcheck/check.sh` → `/usr/local/sbin/pi-check`, state `/var/lib/pi-check` | `pi-check` (system user, group `video`) | — |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`, `NetworkManager`,
 `cron`. Masked by `system/slim.sh` (2026-12-20, unneeded here): `ModemManager`, `udisks2`, `rpi-eeprom-update`,
@@ -181,7 +182,7 @@ User docs and gotchas in `services/reminders/README.md`.
 - The VAPID key (`/var/lib/reminders/vapid.pem`) and the device list are backed up: a new key = every device
   must enable notifications again.
 - `POST http://127.0.0.1:8087/api/notify {"title", "body", "url"}` lets any service on the Pi notify every
-  device (refused through nginx). Not used by any service yet.
+  device (refused through nginx). Used by `pi-check.timer` (services/healthcheck).
 
 ### dashboard
 User docs in `services/dashboard/README.md`.

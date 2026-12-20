@@ -4,6 +4,17 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Health check with notifications (pi-check)
+
+New `services/healthcheck/install.sh`: system user `pi-check`, `/usr/local/sbin/pi-check`, units `pi-check.service`
++ `pi-check.timer` (every 5 min, notifies through reminders' `/api/notify`), state `/var/lib/pi-check`. Dashboard:
+the timer is listed in the System group. Why: one command that proves a deploy worked, and the household hears of a
+broken service without opening the System page.
+
+Revert: `sudo systemctl disable --now pi-check.timer`, `sudo rm /etc/systemd/system/pi-check.* /usr/local/sbin/pi-check`,
+`sudo rm -r /var/lib/pi-check`, `sudo userdel pi-check`, `sudo systemctl daemon-reload`; reinstall the dashboard from
+the commit before this entry.
+
 ## 2026-12-20 — Reminders become lists (data.json version 2)
 
 `services/reminders` reinstalled (restart): lists with items that have an optional lifetime (checking resets it)

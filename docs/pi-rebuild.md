@@ -74,7 +74,8 @@ Back on the Pi:
 git clone -q ~/home-pi.git ~/home-pi
 ```
 
-All installers below run from `~/home-pi`, as `acorson` (they call `sudo` themselves).
+All installers below run from `~/home-pi`, as `acorson` (they call `sudo` themselves). On a new Mac clone, enable
+the repo's git hooks once: `git config core.hooksPath .githooks`.
 
 ## 4. Install, in this order
 
@@ -106,6 +107,7 @@ curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, u
 sudo tar xzf ~/pi-files.tgz -C / etc/home-ca etc/nginx/home-tls
 ./services/home/install.sh                 # nginx: https://home.local (+ /light/ /bluetooth/ /vacuum/ /pihole/ …), http://home.local/setup/
 ./services/reminders/install.sh            # port 8087, https://home.local/reminders/
+./services/healthcheck/install.sh          # pi-check + its 5-min timer (notifies through reminders)
 ```
 
 Dispotify unit (after its `.env` exists):
@@ -159,13 +161,9 @@ Without a backup:
 ## 6. Check
 
 ```bash
-systemctl --failed                          # nothing
-systemctl is-active pihole-FTL soloist dispotify bluetooth bluealsa bluealsa-aplay \
-    btstatus wizlight robovac soloist soloist-pulse soloist-history dashboard nginx home-mdns dispotify-bt-watchdog.timer \
-    home-tls-renew.timer reminders
+/usr/local/sbin/pi-check                    # OK: units, every home.local page (http + https), DNS, RAM, disk, power
 sudo openssl x509 -in /etc/home-ca/ca.crt -noout -fingerprint -sha256   # same CA as before the wipe (devices still trust it)
 sudo pihole-FTL --config dns.hosts          # mabbox.bytel.fr + home.local
-dig +short @127.0.0.1 example.com           # Pi-hole answers
 bluetoothctl devices Paired                 # XGIMI MoGo 2 Pro, EDIFIER R1280DBs
 free -m                                     # ~280 MB used of 416 with everything running
 ```

@@ -1,0 +1,22 @@
+[Unit]
+Description=Pi health check: Web Push to the household's devices when a check fails for 5 min (services/healthcheck)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pi-check --notify
+# System user created by install.sh, in group video for vcgencmd. State: last run's problems and the last
+# notified set (StateDirectory)
+User=pi-check
+Group=pi-check
+SupplementaryGroups=video
+StateDirectory=pi-check
+# A failing check exits 1: that is the result, not a unit failure (else pi-check.service would report itself)
+SuccessExitStatus=1
+CapabilityBoundingSet=
+MemoryMax=30M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

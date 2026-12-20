@@ -103,13 +103,14 @@ GROUPS = [
     },
     {
         "id": "system", "name": "System",
-        "about": "home.local (web entry point), this dashboard and name announcements",
+        "about": "home.local (web entry point), this dashboard, name announcements and the health check",
         "link": ("/setup/", "Set up a device for https://home.local"),
         "units": [
             ("nginx.service", R, "Every page on home.local goes away for a few seconds.", None),
             ("dashboard.service", R, "This page goes away for a few seconds.", None),
             ("home-mdns.service", R, None, None),
             ("home-tls-renew.timer", None, None, ["-u", "home-tls-renew.service"]),
+            ("pi-check.timer", None, None, ["-u", "pi-check.service"]),
             ("avahi-daemon.service", R, "The .local names disappear for a few seconds on Apple devices.", None),
         ],
     },
