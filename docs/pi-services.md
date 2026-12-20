@@ -78,7 +78,8 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
   `projector_dmix` (speakers) **and** `loopback_dmix` (Discord), so Spotify and the Bluetooth source can play at
   the same time. `system/asound.conf` is the Pi's exact `/etc/asound.conf` (installed by `system/install.sh`).
 - The home page's Spotify card talks to Soloist's local WebSocket API (`127.0.0.1:8086`, proxied at
-  `/_soloist/ws`): now playing and play/pause/next/previous, no Spotify account setup beyond Soloist's API key.
+  `/_soloist/ws`): now playing and play/pause/next/previous (checked by the user 2026-12-20), no Spotify account setup beyond
+  Soloist's API key.
 - **The bot is off** since 2026-12-20 (last streamed 2026-10-11). On/off from the dashboard: off = flag file
   `/var/lib/dashboard/off/dispotify.service` + stop, and the unit's `ConditionPathExists=!…` keeps it off across
   reboots. Soloist itself stays on (Spotify on the speakers); the loopback output just gets no reader.
