@@ -23,7 +23,7 @@ ssh "$PI" 'sudo tar czf - --ignore-failed-read -C / \
     var/lib/bluetooth var/lib/bluealsa \
     etc/wizlight.json var/lib/wizlight \
     var/lib/robovac \
-    var/lib/spotify \
+    var/lib/spotify var/lib/soloist \
     home/acorson/home-pi/services/dispotify/.env \
     2>/dev/null' | tar xzf - -C "$TMP/secrets/files"
 

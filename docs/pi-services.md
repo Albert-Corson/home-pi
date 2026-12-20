@@ -38,6 +38,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac` | **8082**, `home.local/vacuum/` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
 | **home** | http://home.local: home page with each app's main controls, nginx reverse proxy (one path per app), shared look `/_shared/`, the `home.local` name | `nginx` (+ drop-in), `home-mdns` | **80**, `home.local` | `services/home/` → `/etc/nginx/sites-available/home`, `/opt/home/shared`, `/opt/home/www` | root + www-data | ~10 MB, ≤40 MB |
 | **spotify** | Spotify play/pause/next/previous on Raspotify through the Web API (user's own Spotify app, OAuth PKCE) | `spotify` | **8085** (127.0.0.1 only), `home.local/spotify/` | `services/spotify/` → `/opt/spotify`, state `/var/lib/spotify/state.json` (Client ID + refresh token, 600) | `spotify` (system user) | ~15 MB, ≤40 MB |
+| **soloist** (trial) | Spotify Soloist, official Spotify Connect client, device "Soloist (test)", next to Raspotify | `soloist`, `soloist-pulse` (private PulseAudio → `multi_output`) | WebSocket **8086** (127.0.0.1) | `services/soloist/` → `/usr/local/bin/soloist` (downloaded, expires every 90 days), `/opt/soloist/pulse.pa`, state `/var/lib/soloist` | `soloist` (system user, group `audio`) | pulse ~8 MB; soloist ≤150 MB (to measure) |
 | **dashboard** | System page: Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard` | **8083**, `home.local/system/` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`, `NetworkManager`,
@@ -51,7 +52,7 @@ and strips the prefix; details and the rules
 for apps behind it in `services/home/README.md`. The per-app names (`light.local`, `bluetooth.local`,
 `vacuum.local`, `pidash.local`) and their `*-mdns` units are gone. `pihole.local` is the Pi's hostname (SSH).
 Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard, 8084 Pi-hole (loopback only,
-`webserver.port` in `/etc/pihole/pihole.toml`; no HTTPS since 2026-12-19). 8085 spotify. **Next free: 8086.**
+`webserver.port` in `/etc/pihole/pihole.toml`; no HTTPS since 2026-12-19). 8085 spotify, 8086 Soloist's WebSocket (loopback). **Next free: 8087.**
 
 ## Per-service notes
 

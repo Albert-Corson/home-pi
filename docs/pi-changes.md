@@ -4,6 +4,16 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Spotify Soloist trial (`services/soloist/`)
+
+Installed `pulseaudio` (`--no-install-recommends`; it was in state `rc`, removed earlier) and masked its per-login
+user units (`systemctl --global mask pulseaudio.service pulseaudio.socket`); `/etc/systemd/system/pulseaudio.service`
+(old, disabled) untouched. New system user `soloist` (group `audio`), `/usr/local/bin/soloist`, `/opt/soloist/pulse.pa`,
+units `soloist-pulse` and `soloist`, state `/var/lib/soloist`. Revert: `sudo systemctl disable --now soloist
+soloist-pulse`, `sudo rm /etc/systemd/system/soloist*.service /usr/local/bin/soloist`, `sudo rm -r /opt/soloist
+/var/lib/soloist /var/cache/soloist`, `sudo userdel soloist`, `sudo systemctl --global unmask pulseaudio.service
+pulseaudio.socket`, `sudo apt-get purge pulseaudio`.
+
 ## 2026-12-20 — Slimming: bot off, idle robovac, one nginx worker, short Pi-hole history, unneeded units off
 
 Measured before: ~262 MB used, 153 MB available; after: ~204 MB used, 211 MB available.

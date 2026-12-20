@@ -59,6 +59,7 @@ services/<name>/   one self-contained folder per service: code, systemd units, i
   dispotify/         Discord bot streaming Raspotify to a voice channel
   bluetooth/         Bluetooth receiver (source device → speakers): setup.sh, watchdog, chime, status/ page
   spotify/           Spotify play/pause through the Web API
+  soloist/           Spotify Soloist (official Connect client), on trial next to Raspotify
   wizlight/          WiZ light control
   robovac/           Roborock vacuum web control
   home/              http://home.local: nginx (one path per app), home.local name, shared look /_shared/
