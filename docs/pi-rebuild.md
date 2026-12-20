@@ -85,6 +85,7 @@ Pi-hole must have left port 80 before nginx is installed; the dashboard, then `s
 cd ~/home-pi
 ./services/bluetooth/setup.sh Audio        # BlueZ/BlueALSA sink, projector_dmix, watchdog, chime, Wi-Fi powersave off
 ./system/install.sh                        # snd-aloop, /etc/asound.conf, Raspotify + its conf
+./system/slim.sh                           # masks ModemManager, udisks2, … and turns cloud-init off (after first boot)
 curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, upstream Cloudflare, keep the static IP
 ```
 
@@ -108,6 +109,8 @@ Dispotify unit (after its `.env` exists):
 sudo install -m 644 services/dispotify/dispotify.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now dispotify
 ```
+
+The bot was off on the old Pi (turned off from `home.local/system/`, not backed up): turn it off there again if still unused.
 
 ## 5. Restore state and secrets
 

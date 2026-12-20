@@ -50,6 +50,7 @@ docs/              pi-services.md (map), pi-changes.md (change log), pi-rebuild.
 system/            shared config owned by no single service:
   install.sh         snd-aloop + /etc/asound.conf + Raspotify (+ system/raspotify.conf)
   pihole.sh          Pi-hole settings, blocklists, regex rule (fresh install without a backup)
+  slim.sh            masks the base system's unneeded units (ModemManager, cloud-init, …)
   backup.sh          run from the Mac: the Pi's secrets and state → secrets.tar.age (encrypted)
   age-recipient.txt  public key the backup is encrypted to
   wifi.nmconnection.example  the Pi's Wi-Fi/static IP (template, no secret)

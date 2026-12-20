@@ -20,7 +20,7 @@ one audio card, one Wi-Fi/Bluetooth chip and ~416 MB of RAM.
 | Audio | USB DAC "AB13X USB Audio" (ALSA card `Audio`, only takes 48 kHz S16_LE) on the single USB port; `snd-aloop` loopback (card `Loopback`) for the Discord bot |
 | Journal | Volatile (no `/var/log/journal`), ~7 MB in RAM: logs are lost on reboot and only go back about a day |
 
-Memory is the tightest resource: ~280 MB used of 416 with everything running. Check `free -m`
+Memory is the tightest resource: ~205 MB used of 416 after the 2026-12-20 slimming (bot off), ~280 MB before. Check `free -m`
 before adding anything, and set `MemoryMax=` on every new unit.
 
 ## Service map
@@ -29,7 +29,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 |---|---|---|---|---|---|---|
 | **Pi-hole** | DNS ad-blocking (for devices set to use it; DHCP off), upstream Cloudflare | `pihole-FTL` | 53, **8084** on loopback (admin: `home.local/pihole/`) | not ours (`/opt/pihole`, `/etc/pihole`) — v6 core 6.3 / FTL 6.4.1 | pihole | ~30 MB |
 | **Raspotify** | Spotify Connect receiver "Raspotify" (librespot, 320 kbps) | `raspotify` | Spotify Connect (dynamic TCP port) | not ours, config `/etc/raspotify/conf` (`LIBRESPOT_DEVICE="multi_output"`) | raspotify | ~4 MB |
-| **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel | `dispotify` | — | `services/dispotify/` → `~/home-pi/services/dispotify` (own venv and `.env`) | acorson | ≤128 MB |
+| **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel. **Off since 2026-12-20** (unused since October): turned on/off from `home.local/system/` | `dispotify` | — | `services/dispotify/` → `~/home-pi/services/dispotify` (own venv and `.env`) | acorson | ≤128 MB |
 | **Bluetooth receiver** | Pi is an A2DP sink "Dispotify"; a source device's audio → USB speakers | `bluetooth`, `bluealsa`, `bluealsa-aplay` (+ drop-in) | BT | `services/bluetooth/` (`setup.sh`, `alsa-projector.conf`) | root / bluealsa | small |
 | **BT watchdog** | Every 30 s, reloads `hci_uart` if the chip stops answering, then calls back the target source (no target: the devices that were connected) | `dispotify-bt-watchdog.timer` / `.service` | — | `services/bluetooth/watchdog.sh` → `/usr/local/sbin/dispotify-bt-watchdog` | root | — |
 | **BT chime** | Plays a chime on the speakers when a BT device connects | `dispotify-bt-chime` | — | `services/bluetooth/chime.sh` → `/usr/local/sbin/dispotify-bt-chime`, WAV from `services/bluetooth/make_chime.py` → `/usr/local/share/dispotify/bt-connect.wav` | root | ~8 MB |
@@ -41,7 +41,8 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **dashboard** | System page: Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard` | **8083**, `home.local/system/` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`, `NetworkManager`,
-`cron`, `ModemManager`, `cloud-init`. `/etc/systemd/system/pulseaudio.service` exists but is **disabled**
+`cron`. Masked by `system/slim.sh` (2026-12-20, unneeded here): `ModemManager`, `udisks2`, `rpi-eeprom-update`,
+`serial-getty@ttyS0`, `man-db.timer`; cloud-init is off (`/etc/cloud/cloud-init.disabled`). `/etc/systemd/system/pulseaudio.service` exists but is **disabled**
 (leftover; BlueALSA is used instead — don't enable it, it would fight over the audio card).
 
 **One name for every web app: http://home.local** (since 2026-12-19). nginx on port 80 maps paths to apps
@@ -55,6 +56,8 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
 ## Per-service notes
 
 ### Pi-hole
+- Query history kept 7 days (`database.maxDBdays`, since 2026-12-20; the database was 74 MB at the default 91).
+  Since the B-box serves DNS, only the Pi itself and 192.168.1.133 (unidentified, set by hand) query it.
 - Local DNS records live in `dns.hosts` (read: `sudo pihole-FTL --config dns.hosts`): `mabbox.bytel.fr`
   (192.168.1.254) and `home.local` → 192.168.1.200. Installers rewrite the whole list — keep the others when you add one.
 - Admin UI at http://home.local/pihole/ through nginx (`webserver.paths.prefix = "/pihole"`). Side effect: the
@@ -77,6 +80,9 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
   `/_spotify/now.json` for the home page's Spotify card (`{"status":"stopped"}` until the first event). librespot has no
   local control API, so the card's play/pause/skip buttons go through the Spotify Web API (`services/spotify/`,
   see its README).
+- **The bot is off** since 2026-12-20 (last streamed 2026-10-11). On/off from the dashboard: off = flag file
+  `/var/lib/dashboard/off/dispotify.service` + stop, and the unit's `ConditionPathExists=!…` keeps it off across
+  reboots. Raspotify itself stays on (Spotify on the speakers); the loopback output just gets no reader.
 - `dispotify.service` runs from `~/home-pi/services/dispotify` (deploy checkout of `master`, own `venv/` and `.env` there).
 - Was down 2026-10-25 → 2026-11-12: at boot it started before Pi-hole's DNS was ready
   (`ClientConnectorDNSError … discord.com`), hit the restart limit (5 in 300 s) and gave up.
@@ -138,6 +144,8 @@ User docs in `services/wizlight/README.md`. Cross-service points:
 - Gotchas: the library's pickle `FileCache` fails → JSON cache; an empty/corrupt cache used to crash startup;
   `in_cleaning == complete` means idle; mode-list `cached_property`s must be read only after connect;
   `pip install Pillow` on the Zero is very slow (installer retries).
+- Polls the robot every 5 s only while a page (vacuum page or home page card) asked for its state in the last
+  60 s; otherwise every 60 s, map every 30 min (since 2026-12-20: it used ~3 % CPU and Wi-Fi airtime around the clock).
 - The biggest RAM user on the Pi (map parsing with numpy/Pillow).
 - Not done: remote-control pad (manual mode accepted, movement unconfirmed); creating schedules (page only
   toggles existing ones); optional water-distance slider (`water_box_mode` 207, `distance_off` 60).
@@ -168,7 +176,7 @@ User docs in `services/dashboard/README.md`.
 | Wi-Fi (same chip) | everything networked | Keep power saving off. Heavy Wi-Fi traffic can cause BT dropouts |
 | DNS / Pi-hole | whole house + every service needing internet | Units needing DNS at boot: `After=pihole-FTL.service` is not enough (it's `Type=simple`); wait for resolution or retry without a start limit (see `services/dispotify/dispotify.service`) |
 | System D-Bus | wizlight, chime, avahi-publish | `DynamicUser=` units **can't** reach the system bus on this Pi → use a real system user (`useradd --system`) |
-| RAM (~416 MB) | all | Set `MemoryMax=`; robovac ~90 MB, Pi-hole ~30 MB, wizlight ~26 MB, nginx ~10 MB |
+| RAM (~416 MB) | all | Set `MemoryMax=`; robovac ~90 MB, Pi-hole ~30 MB, wizlight ~26 MB, nginx ~7 MB (one worker) |
 
 ## Conventions for a new service
 

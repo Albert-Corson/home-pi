@@ -4,6 +4,21 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Slimming: bot off, idle robovac, one nginx worker, short Pi-hole history, unneeded units off
+
+Measured before: ~262 MB used, 153 MB available; after: ~204 MB used, 211 MB available.
+- **Discord bot off** through the new dashboard switch (`/var/lib/dashboard/off/dispotify.service`; `dispotify.service`
+  gains `ConditionPathExists=!…`, `dashboard.service` gains `StateDirectory=dashboard`, polkit rule regenerated with
+  `start`/`stop dispotify.service`). Revert: **Turn on** in `home.local/system/`.
+- **robovac** polls every 60 s (map 30 min) when no page has asked for its state for 60 s. Revert: previous `robovac.py`.
+- **nginx** `worker_processes auto` → `1` in `/etc/nginx/nginx.conf` (sed in `services/home/install.sh`). Revert: set it back
+  to `auto`, `sudo systemctl reload nginx`.
+- **Pi-hole** `database.maxDBdays` 91 → 7; queries older than 7 days deleted and the database vacuumed (74 MB → 6.7 MB),
+  FTL stopped ~5 s for it. Revert: `sudo pihole-FTL --config database.maxDBdays 91` (the deleted history is gone).
+- **`system/slim.sh`**: masked `ModemManager`, `udisks2`, `rpi-eeprom-update`, `serial-getty@ttyS0`, `man-db.timer`;
+  created `/etc/cloud/cloud-init.disabled`. Revert: `sudo systemctl unmask <unit>` then `enable --now`;
+  `sudo rm /etc/cloud/cloud-init.disabled`.
+
 ## 2026-12-20 — Spotify playback controls (`services/spotify/`)
 
 New service `spotify` (system user `spotify`, `/opt/spotify`, state `/var/lib/spotify`, port 8085 on loopback),

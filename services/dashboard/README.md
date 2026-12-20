@@ -23,6 +23,11 @@ from `GROUPS` by `python3 dashboard.py --polkit-rules`, so the code and the rule
 Not restartable from here on purpose: `bluetooth`, `bluealsa`, `bluealsa-aplay` (use **Reset Bluetooth**,
 which restarts them in the right order and reconnects the Bluetooth source device), and `ssh`.
 
+**On/off switch** (units marked `SWITCH` in `GROUPS`, today only the Discord bot): **Turn off** writes
+`/var/lib/dashboard/off/<unit>` (the service's `StateDirectory`) and stops the unit; the unit has
+`ConditionPathExists=!/var/lib/dashboard/off/<unit>`, so it stays off after a reboot. **Turn on** removes the file and
+starts it. The polkit rule allows `start`/`stop` for those units. A new switchable unit needs the same `Condition` line.
+
 Restarts that affect other people ask for confirmation with a warning (Pi-hole cuts DNS for devices using it,
 Raspotify stops the music, the bot leaves the voice channel).
 
