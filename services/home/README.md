@@ -135,8 +135,8 @@ check at 375 px for horizontal overflow).
 
 - **Manifest** (`manifest.webmanifest`, `display: standalone`, `scope: /`): no `start_url` on purpose, so a
   shortcut made from any page opens that page. `name`/`short_name` "Home Pi": iOS takes the app's name from the
-  manifest (not from `<title>` or `apple-mobile-web-app-title`), and "Home" is Apple's Home app's name, which made
-  ours impossible to find in Settings → Notifications. The scope keeps every app of
+  manifest (not from `<title>` or `apple-mobile-web-app-title`), and "Home" is Apple's Home app's name: confusing in
+  Settings → Notifications. The scope keeps every app of
   home.local inside the same web-app window. nginx serves it as `application/manifest+json` (Debian's
   `mime.types` lacks the type). Pi-hole's UI has none of this: opened from the web app it stays in the window,
   without the top bar (back: edge swipe on iOS).

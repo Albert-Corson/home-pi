@@ -8,6 +8,10 @@ notifications to every device that turned them on. Also the way for the Pi's ser
 
 1. Once per device: **http://home.local/setup/** (trust the Home Pi CA, re-add the web app from https). The rest
    of the web app also works over plain http (guests), without notifications.
+   Gotcha (seen 2026-12-20): a Home Screen icon added from **http://** opens the http origin, where iOS reports
+   notifications as refused and the app isn't listed in Settings → Notifications. Delete it and re-add the app
+   from **https://home.local**. `journalctl -u reminders | grep diag` shows what each device's page sees
+   (protocol, standalone, permission).
 2. On iPhone/iPad, open the **Home Screen app** (not a Safari tab), go to Reminders, set the device's name, tap
    **Enable notifications** and allow them. On the Mac, Safari (tab or Dock app) works.
 3. **Send a test** checks the whole chain for that device.
