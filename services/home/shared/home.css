@@ -35,6 +35,8 @@
 
 /* ---- base ---- */
 *, *::before, *::after { box-sizing: border-box; }
+/* The hidden attribute wins over component display rules (.row, .grid, app grids…) */
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
