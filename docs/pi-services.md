@@ -146,6 +146,9 @@ User docs in `services/wizlight/README.md`. Cross-service points:
   `pip install Pillow` on the Zero is very slow (installer retries).
 - Polls the robot every 5 s only while a page (vacuum page or home page card) asked for its state in the last
   60 s; otherwise every 60 s, map every 30 min (since 2026-12-20: it used ~3 % CPU and Wi-Fi airtime around the clock).
+  Slow mode not yet seen live (a Chrome tab kept it watched during the check): `status_age` in `/api/state`
+  stays under 5 s while watched; check it with no home.local page open anywhere (but that request itself wakes it).
+  The vacuum page stops polling while its tab is hidden.
 - The biggest RAM user on the Pi (map parsing with numpy/Pillow).
 - Not done: remote-control pad (manual mode accepted, movement unconfirmed); creating schedules (page only
   toggles existing ones); optional water-distance slider (`water_box_mode` 207, `distance_off` 60).
