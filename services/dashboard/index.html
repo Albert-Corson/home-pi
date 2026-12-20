@@ -132,8 +132,7 @@ function duration(s) {
   if (s < 86400) return (s / 3600).toFixed(s < 36000 ? 1 : 0) + " h";
   return Math.floor(s / 86400) + " d " + Math.floor((s % 86400) / 3600) + " h";
 }
-// GROUPS urls are paths on home.local ("/light/"): made relative so the page works under any prefix
-const rel = (url) => url.replace(/^\//, "");
+// GROUPS urls are absolute paths on home.local ("/light/"): the apps live beside this page, not under /system/
 const short = (unit) => unit.replace(/\.service$/, "");
 
 function spark(points, key, max) {
@@ -163,7 +162,7 @@ function unitStatus(u) {
 function renderLinks() {
   $("links").innerHTML = state.groups.filter((g) => g.url).map((g) => {
     const bad = g.units.some((u) => u.active === "failed");
-    return `<a class="link" href="${esc(rel(g.url))}">
+    return `<a class="link" href="${esc(g.url)}">
       <span class="dot ${bad ? "bad" : "ok"}"></span>
       <span><strong>${esc(g.name)}</strong><br><span class="muted small">${esc(g.about)}</span></span>
       <span class="arrow">›</span></a>`;
@@ -236,7 +235,7 @@ function renderGroups() {
     }).join("");
     const actions = g.actions.length ? `<div class="actions">${g.actions.map((a) =>
       `<button data-action="${esc(a.id)}" ${busy.has(a.id) ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div>` : "";
-    const open = g.url ? `<a class="btn" href="${esc(rel(g.url))}">Open</a>` : "";
+    const open = g.url ? `<a class="btn" href="${esc(g.url)}">Open</a>` : "";
     return `<section class="card"><div class="card-head">
         <div class="grow"><h3>${esc(g.name)}</h3><div class="muted small">${esc(g.about)}</div></div>${pill}${open}
       </div>${units}${actions}</section>`;
