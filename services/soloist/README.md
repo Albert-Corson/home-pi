@@ -23,7 +23,9 @@ Constraints found:
 
 `www/index.html` (static, installed in `/opt/soloist/www`, served by `services/home`'s nginx) is Soloist's "head",
 over its WebSocket API (`/_soloist/ws`): now playing with cover, seek bar and ±15 s, play/pause/previous/next,
-shuffle, repeat (off → all → this song: two Soloist flags), volume, up next and recently played, and "play a
+shuffle, repeat (off → all → this song: two Soloist flags), volume, up next (tap a song to jump to it: Soloist
+has no "skip to", so the page sends `skip_next` one at a time, waiting for each track change, ~1 s per song; the
+rest of the queue is kept) and recently played, and "play a
 link" (a pasted open.spotify.com link becomes a `spotify:` URI: play it, or queue a song/episode). The home page's
 Spotify card is the short version. Both keep their socket open while hidden and reconnect with backoff.
 
