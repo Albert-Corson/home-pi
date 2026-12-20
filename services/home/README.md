@@ -10,6 +10,7 @@ Every web app on the Pi is reached through one name, **http://home.local**, from
 | `/bluetooth/` | Bluetooth receiver | `:8081` |
 | `/vacuum/` | Roborock vacuum | `:8082` |
 | `/pihole/` | Pi-hole admin | `127.0.0.1:8084` (loopback only) |
+| `/spotify/` | Spotify page (Soloist's controls, `services/soloist/www`) | `/opt/soloist/www/` |
 | `/_soloist/ws` | Spotify Soloist's WebSocket API (now playing, play/pause/skip) | `127.0.0.1:8086` |
 | `/_shared/` | Shared look (`home.css`, `nav.js`) | `/opt/home/shared/` |
 
@@ -46,7 +47,7 @@ Each app's `<head>` includes:
 (absolute paths on purpose: served at the root by the proxy, whatever the app's prefix).
 
 - **`nav.js`** inserts a `<header class="home-nav">` at the top of `<body>`: Home `/`, Light `/light/`,
-  Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Pi-hole `/pihole/`, System `/system/`, the current one marked
+  Spotify `/spotify/`, Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Pi-hole `/pihole/`, System `/system/`, the current one marked
   `aria-current="page"`. Apps don't draw a competing top bar, and don't style bare `header`/`nav` elements.
   Pi-hole's own UI can't load it: it only gets the link.
 - **`home.css`**: light and dark (`prefers-color-scheme`), system font. Variables: `--bg`, `--surface`,

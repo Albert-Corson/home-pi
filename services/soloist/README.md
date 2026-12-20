@@ -19,6 +19,14 @@ Constraints found:
   downloaded, never committed. Check: `journalctl -u soloist-update`; the remaining days are logged at each start.
 - The key-creating account needs Premium.
 
+## Spotify page: http://home.local/spotify/
+
+`www/index.html` (static, installed in `/opt/soloist/www`, served by `services/home`'s nginx) is Soloist's "head",
+over its WebSocket API (`/_soloist/ws`): now playing with cover, seek bar and ±15 s, play/pause/previous/next,
+shuffle, repeat (off → all → this song: two Soloist flags), volume, up next and recently played, and "play a
+link" (a pasted open.spotify.com link becomes a `spotify:` URI: play it, or queue a song/episode). The home page's
+Spotify card is the short version. Both keep their socket open while hidden and reconnect with backoff.
+
 ## Trial results (2026-12-20, Pi Zero 2 W, playing 320 kbps → speakers + Discord loopback)
 
 - Memory: soloist ~22 MB resident (+ ~4 MB crashpad helper), private PulseAudio ~5 MB; ~45 MB RSS idle.
