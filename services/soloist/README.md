@@ -17,6 +17,13 @@ Constraints found:
   `./install.sh` to fetch the current build. Spotify forbids redistributing it: it's downloaded, never committed.
 - The key-creating account needs Premium.
 
+## Trial results (2026-12-20, Pi Zero 2 W, playing 320 kbps → speakers + Discord loopback)
+
+- Memory: soloist ~22 MB resident (+ ~4 MB crashpad helper), private PulseAudio ~5 MB; ~45 MB RSS idle.
+- CPU while playing: soloist ~10 %, PulseAudio ~15 % (resampling Soloist's 44.1 kHz to the DAC's 48 kHz).
+- Local control works: `ctl pause/play/next` act at once; `now --json` gives title, artists, album, covers,
+  position. Logs one "playing …" line every 10 s (volatile journal, ~7 MB).
+
 ## API key (once, by the user)
 
 Create a key on https://developer.spotify.com/dashboard/soloist, then on the Mac:
