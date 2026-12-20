@@ -214,7 +214,7 @@ function renderDevice() {
   $("dev-status").innerHTML = on && known ? `<span class="badge ok">On</span> This device gets the reminders.`
     : perm === "denied" ? `<span class="badge err">Blocked</span> Notifications are refused for this app.`
     : `<span class="badge">Off</span> This device doesn't get the reminders.`;
-  hint(perm === "denied" ? (isIOS ? "Allow them in Settings → Notifications → Home (the app's name), then reopen this page."
+  hint(perm === "denied" ? (isIOS ? "Allow them in Settings → Notifications → this app (its Home Screen name, e.g. Home Pi, with the blue house icon), then reopen this page. Not listed? Delete the icon, add it again from https://home.local, and tap Enable again."
     : "Allow notifications for home.local in the browser's settings (Safari: Settings → Websites → Notifications), then reload.") : "");
   $("dev-label").hidden = on && known;
   $("dev-enable").hidden = on && known;
