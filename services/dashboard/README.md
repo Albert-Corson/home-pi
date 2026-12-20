@@ -3,7 +3,6 @@
 The technical page of **http://home.local/system/** (served by nginx, see `services/home/`; the home page `/`
 holds the everyday controls).
 
-- **Links** to the web apps on the same name: `/light/`, `/bluetooth/`, `/vacuum/`, `/pihole/` (Pi-hole admin).
 - **Pi health**: CPU, load, memory, swap (zram), temperature and throttling (`vcgencmd`), storage, Wi-Fi signal,
   with a 30-minute history.
 - **Services**, grouped by app: state, uptime, CPU, RAM / `MemoryMax`, swapped memory, automatic restarts,
@@ -29,8 +28,7 @@ Raspotify stops the music, the bot leaves the voice channel).
 
 ## Adding a service
 
-Add it to `GROUPS` in `dashboard.py` (unit, whether it can be restarted, an optional warning, its path on
-home.local), then rerun `./install.sh` on the Pi so the polkit rule is regenerated.
+Add it to `GROUPS` in `dashboard.py` (unit, whether it can be restarted, an optional warning), then rerun `./install.sh` on the Pi so the polkit rule is regenerated.
 
 ## Install / update
 

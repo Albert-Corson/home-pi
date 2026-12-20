@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""System dashboard for the Raspberry Pi (http://home.local/system/): links to the web apps, health of the Pi
+"""System dashboard for the Raspberry Pi (http://home.local/system/): health of the Pi
 and of each service, logs, and restart buttons.
 
   GET  /                 the page (index.html)
@@ -37,18 +37,18 @@ TOP_PROCESSES = 8
 LOG_LINES = 80
 
 R = "restart"
-# Each group: a card on the page. "url" (a path on home.local, see services/home) adds an Open button.
+# Each group: a card on the page (the apps themselves are reached from the shared top bar).
 # Units: (unit, allowed verb or None, warning shown before restarting, journalctl args or None)
 GROUPS = [
     {
-        "id": "pihole", "name": "Pi-hole", "url": "/pihole/",
+        "id": "pihole", "name": "Pi-hole",
         "about": "DNS ad-blocking (devices set to use it)",
         "units": [
             ("pihole-FTL.service", R, "DNS stops for a few seconds for the Pi's services and devices using Pi-hole.", None),
         ],
     },
     {
-        "id": "bluetooth", "name": "Bluetooth receiver", "url": "/bluetooth/",
+        "id": "bluetooth", "name": "Bluetooth receiver",
         "about": "Bluetooth audio to the speakers",
         "units": [
             ("bluetooth.service", None, None, None),
@@ -64,21 +64,21 @@ GROUPS = [
         ],
     },
     {
-        "id": "wizlight", "name": "WiZ light", "url": "/light/",
+        "id": "wizlight", "name": "WiZ light",
         "about": "Light control, auto-on at dusk",
         "units": [
             ("wizlight.service", R, None, None),
         ],
     },
     {
-        "id": "robovac", "name": "Vacuum", "url": "/vacuum/",
+        "id": "robovac", "name": "Vacuum",
         "about": "Roborock control and map",
         "units": [
             ("robovac.service", R, None, None),
         ],
     },
     {
-        "id": "music", "name": "Spotify & Discord", "url": None,
+        "id": "music", "name": "Spotify & Discord",
         "about": "Spotify Connect receiver and the Discord bot",
         "units": [
             ("raspotify.service", R, "Stops the music that is playing.", None),
@@ -86,7 +86,7 @@ GROUPS = [
         ],
     },
     {
-        "id": "system", "name": "System", "url": None,
+        "id": "system", "name": "System",
         "about": "home.local (web entry point), this dashboard and name announcements",
         "units": [
             ("nginx.service", R, "Every page on home.local goes away for a few seconds.", None),
@@ -358,7 +358,7 @@ class Sampler:
             u["warning"] = warning
             units.append(u)
         return {
-            "id": group["id"], "name": group["name"], "url": group["url"], "about": group["about"],
+            "id": group["id"], "name": group["name"], "about": group["about"],
             "units": units,
             "actions": [{k: a[k] for k in ("id", "label", "warning")} for a in group.get("actions", [])],
         }

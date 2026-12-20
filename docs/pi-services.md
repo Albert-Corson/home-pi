@@ -37,7 +37,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **wizlight** | WiZ bulb control: web app, auto-on at dusk when someone is home (phone presence), optionally dims when a chosen Bluetooth device connects (set in the web app) | `wizlight` | **8080**, `home.local/light/` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac` | **8082**, `home.local/vacuum/` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
 | **home** | http://home.local: home page with each app's main controls, nginx reverse proxy (one path per app), shared look `/_shared/`, the `home.local` name | `nginx` (+ drop-in), `home-mdns` | **80**, `home.local` | `services/home/` → `/etc/nginx/sites-available/home`, `/opt/home/shared`, `/opt/home/www` | root + www-data | ~10 MB, ≤40 MB |
-| **dashboard** | System page: links to the web apps, Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard` | **8083**, `home.local/system/` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
+| **dashboard** | System page: Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard` | **8083**, `home.local/system/` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`, `NetworkManager`,
 `cron`, `ModemManager`, `cloud-init`. `/etc/systemd/system/pulseaudio.service` exists but is **disabled**
@@ -177,7 +177,8 @@ Follow the wizlight/robovac pattern:
 - Its pages use relative URLs (`api/x`, never `/api/x`) and include the shared assets
   (`/_shared/home.css`, `/_shared/nav.js`, contract in `services/home/README.md`).
 - Log changes to `/etc` in `docs/pi-changes.md` and add the service to this file.
-- Add its units (and its path) to `GROUPS` in `services/dashboard/dashboard.py`, then rerun the dashboard's `install.sh`.
+- Add its units to `GROUPS` in `services/dashboard/dashboard.py`, then rerun the dashboard's `install.sh`.
+- Add its link to `services/home/shared/nav.js` and, if it has everyday actions, a card to the home page `services/home/www/index.html`.
 
 ## Working on the Pi safely
 - `pkill -f <pattern>` over SSH kills your own SSH session (the pattern is in its command line). Use `systemctl` or `pgrep` + exact PID.
