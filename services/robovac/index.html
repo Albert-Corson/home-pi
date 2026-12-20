@@ -780,7 +780,8 @@ async function poll() {
     }
   } catch (e) { $('connBadge').querySelector('span').textContent = 'Pi unreachable'; }
   const active = S?.status && !['charging', 'charging_complete', 'idle', 'sleeping'].includes(S.status.state);
-  pollT = setTimeout(poll, document.hidden ? 15000 : active ? 2000 : 4000);
+  // Hidden tab: no polling at all (it would keep the server polling the robot at full speed); resumes when shown
+  if (!document.hidden) pollT = setTimeout(poll, active ? 2000 : 4000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 poll();
