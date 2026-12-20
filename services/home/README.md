@@ -10,12 +10,14 @@ Every web app on the Pi is reached through one name, **http://home.local**, from
 | `/bluetooth/` | Bluetooth receiver | `:8081` |
 | `/vacuum/` | Roborock vacuum | `:8082` |
 | `/pihole/` | Pi-hole admin | `127.0.0.1:8084` (loopback only) |
+| `/_spotify/now.json` | What Raspotify plays (written by `system/raspotify-event.py`) | `/run/raspotify/` |
 | `/_shared/` | Shared look (`home.css`, `nav.js`) | `/opt/home/shared/` |
 
 - **nginx** (Debian package) on port 80, config `nginx-home.conf` → `/etc/nginx/sites-available/home` (Debian's
   default site is disabled), `MemoryMax` drop-in `nginx-limits.conf`. Install/update: `./install.sh` (see
   Deploying in the root `CLAUDE.md`); run the dashboard's installer first, it frees port 80.
 - **Home page** (`www/index.html`): one card per app with its core actions (light on/off and brightness,
+  Spotify now playing from `/_spotify/now.json` (Raspotify's hook, see `docs/pi-services.md`),
   Bluetooth status and pairing, vacuum clean/pause/dock and Roborock routines), calling each app's own API through
   its prefix (`/light/api/…`). No backend of its own: when an app's API changes, check this page too.
 - **Name**: `home-mdns` publishes `home.local` over mDNS (Apple devices only resolve `.local` that way), and the

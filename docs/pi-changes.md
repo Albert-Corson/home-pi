@@ -4,6 +4,13 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Raspotify now-playing hook for the home page
+
+`/etc/raspotify/conf` gains `LIBRESPOT_ONEVENT=/usr/local/lib/raspotify-event` (from `system/raspotify-event.py`,
+installed by `system/install.sh`); nginx serves its `/run/raspotify/now.json` at `/_spotify/now.json`. Raspotify
+restarted once. Revert: remove the line from `system/raspotify.conf`, rerun `system/install.sh`,
+`sudo rm /usr/local/lib/raspotify-event`.
+
 ## 2026-12-19 — Home page with each app's controls; dashboard moved to /system/
 
 `http://home.local/` is now a static page (`/opt/home/www/index.html`, served by nginx) with the core actions of

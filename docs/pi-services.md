@@ -71,6 +71,11 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
   `multi_output` goes to `projector_dmix` (speakers) **and** `loopback_dmix` (Discord), so Spotify and the
   projector can play at the same time. `system/asound.conf` is the Pi's exact `/etc/asound.conf` and
   `system/raspotify.conf` its `/etc/raspotify/conf` (both installed by `system/install.sh`).
+- Now playing: `LIBRESPOT_ONEVENT` runs `system/raspotify-event.py` (→ `/usr/local/lib/raspotify-event`, as root in
+  Raspotify's sandbox) on each playback event; it writes `/run/raspotify/now.json`, which nginx serves at
+  `/_spotify/now.json` for the home page's Spotify card (`{"status":"stopped"}` until the first event). librespot has no
+  local control API, so the card can't play/pause/skip: that would need the Spotify Web API (OAuth with the user's
+  account), not set up.
 - `dispotify.service` runs from `~/home-pi/services/dispotify` (deploy checkout of `master`, own `venv/` and `.env` there).
 - Was down 2026-10-25 → 2026-11-12: at boot it started before Pi-hole's DNS was ready
   (`ClientConnectorDNSError … discord.com`), hit the restart limit (5 in 300 s) and gave up.
