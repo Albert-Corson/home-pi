@@ -113,6 +113,13 @@
   </section>
 
   <section class="card">
+    <h2>Recent playlists</h2>
+    <p class="hint" style="margin-top:0">The last 10 playlists and albums played on the Pi, from any Spotify app, even
+      unfinished. "▶" starts one from the beginning.</p>
+    <div class="tracks" id="contexts"><span class="hint">…</span></div>
+  </section>
+
+  <section class="card">
     <h2>Play a link</h2>
     <p class="hint" style="margin-top:0">Paste a Spotify link (Share → Copy link) to a song, album, playlist or podcast episode.</p>
     <div class="link-row">
@@ -194,7 +201,11 @@ function connect() {
   ws.onopen = () => { retry = 1000; send("get_auth_state"); send("get_state"); fetchQueue(); };
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.type === "playback_state") { st = m; recvAt = Date.now(); refetch = false; render(); }
+    if (m.type === "playback_state") {
+      st = m; recvAt = Date.now(); refetch = false; render();
+      const uri = (m.context && m.context.uri) || "";
+      if (uri !== contextsUri) { contextsUri = uri; setTimeout(loadContexts, 1500); }  // after history.py wrote it
+    }
     else if (m.type === "auth_state") { auth = m; render(); }
     else if (m.type === "queue_changed") {
       // Broadcasts are capped at 10 entries: keep a longer list we asked for if this one is just its head
@@ -345,6 +356,27 @@ function renderQueue() {
     : '<span class="hint">Nothing yet.</span>';
   $("queue-all").textContent = queueAll ? "Show less" : "Show all";
 }
+
+/* Recent playlists: recorded on the Pi by soloist-history.service (history.py), refreshed when the context changes */
+const TYPE_NAMES = { playlist: "Playlist", album: "Album", collection: "Liked songs", show: "Podcast", station: "Radio" };
+let contextsUri = null;
+function ago(t) {
+  const s = Date.now() / 1000 - t;
+  return s < 3600 ? Math.max(1, Math.round(s / 60)) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago"
+    : new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+async function loadContexts() {
+  let list = [];
+  try { const r = await fetch("recent.json", { cache: "no-cache" }); if (r.ok) list = await r.json(); } catch {}
+  const now = st && st.context && st.context.uri;
+  $("contexts").innerHTML = list.length ? list.map(c => `<div class="track">
+      ${c.cover ? `<img src="${esc(c.cover)}" alt="" loading="lazy">` : '<div class="ph"></div>'}
+      <div class="t"><div>${esc(c.name || c.uri)}${c.uri === now ? ' <span class="badge">playing</span>' : ""}</div>
+        <div class="a">${esc(TYPE_NAMES[c.type] || c.type || "")} · ${esc(ago(c.played_at))}</div></div>
+      <div class="acts"><button data-play="${esc(c.uri)}" title="Play from the beginning">▶</button></div></div>`).join("")
+    : '<span class="hint">Nothing yet: start a playlist on "Raspotify".</span>';
+}
+loadContexts();
 
 /* ---------- actions ---------- */
 function playUri(uri) { if (!(st && st.is_active)) send("activate"); send("play", { uri }); }

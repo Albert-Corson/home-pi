@@ -1,0 +1,17 @@
+[Unit]
+Description=Remembers the last playlists played on Soloist (http://home.local/spotify/)
+After=soloist.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/soloist/history.py
+User=soloist
+# 755: nginx (www-data) reads recent.json
+StateDirectory=soloist-history
+StateDirectoryMode=0755
+Restart=always
+RestartSec=10
+MemoryMax=40M
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

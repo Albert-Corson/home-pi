@@ -35,13 +35,16 @@ fi
 
 sudo install -d /opt/soloist
 sudo install -m 644 pulse.pa /opt/soloist/
+sudo install -m 755 history.py /opt/soloist/  # recent playlists for the page (soloist-history.service)
 sudo install -d /opt/soloist/www
 sudo install -m 644 www/index.html /opt/soloist/www/  # http://home.local/spotify/ (served by services/home's nginx)
-sudo install -m 644 soloist-pulse.service soloist.service soloist-update.service soloist-update.timer /etc/systemd/system/
+sudo install -m 644 soloist-pulse.service soloist.service soloist-history.service soloist-update.service soloist-update.timer \
+    /etc/systemd/system/
 sudo install -d -o soloist -g soloist -m 700 /var/lib/soloist
 sudo systemctl daemon-reload
-sudo systemctl enable soloist-pulse soloist soloist-update.timer > /dev/null 2>&1
+sudo systemctl enable soloist-pulse soloist soloist-history soloist-update.timer > /dev/null 2>&1
 sudo systemctl start soloist-update.timer
+sudo systemctl restart soloist-history  # retries every 10 s until Soloist answers
 
 if sudo test -d /var/lib/soloist/credentials; then  # API key saved (README.md)
     sudo systemctl restart soloist-pulse soloist
