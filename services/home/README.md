@@ -94,10 +94,13 @@ Each app's `<head>` includes:
 - **`swipe.js`** (touch screens only): a horizontal swipe goes to the next (left) or previous (right) page of
   the bar, without wrapping; Pi-hole is skipped (dead end: no bar, no swipe there). The page follows the finger
   and fades a little (rubber band at the ends), uncovering a **library**: in the strip the page leaves, never over it,
-  the pages lying that way stacked top to bottom as horizontal rows (swipe count, icon, name), the target on top
-  (in accent once past the threshold), each next row a swipe farther. The column rides with the page's edge, rows
-  flush against it with the count nearest, so the target's count and icon are out by the 80 px threshold (its name
-  is cut until then); once the column is all out it docks 16 px from the screen's side and stops moving, so the
+  every page of the bar stacked top to bottom in the bar's order as horizontal rows (swipe count, icon, name),
+  whichever way the swipe goes, so it's the same map each time. The target stands out most (accent outline, filled
+  past the threshold), then the current page (raised, a dot instead of a count), the others dimmed; the count is
+  how many swipes away a page is, its direction given by the column (above the current page = swipe right, below =
+  swipe left). At an end there's no target: the rubber band shows a bit of the column, current page lit. The column
+  rides with the page's edge, rows flush against it with the count nearest, so the target's count and icon are out
+  by the 80 px threshold (its name is cut until then); once the column is all out it docks 16 px from the screen's side and stops moving, so the
   rows are still while the page slides off. It's a fixed layer under the bars, clipped with `clip-path: inset()`
   to exactly the uncovered strip on every frame (whatever is stacked above what, it can't cover the page), animated with the same curve as the
   page. Past 80 px or a quick flick the page slides off (330 ms, the whole library showing) while the next page

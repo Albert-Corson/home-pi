@@ -1,9 +1,9 @@
 // Swipe between the pages of https://home.local on a touch screen: left → next page of the bar, right → previous
 // (order of the links /_shared/nav.js draws; Pi-hole is skipped: its UI has neither the bar nor this script, it
-// would be a dead end). The page follows the finger and fades a little, uncovering a library behind it: the
-// pages lying that way, stacked top to bottom as horizontal rows (icon, name, how many swipes away), the nearest
-// first; then it slides off (and the next page loads) or springs back. The next page slides in from the side
-// the gesture leads to.
+// would be a dead end). The page follows the finger and fades a little, uncovering a library behind it: every
+// page of the bar, stacked top to bottom in the bar's order as horizontal rows (how many swipes away, icon, name),
+// the swipe's target standing out most, then this page; then it slides off (and the next page loads) or springs
+// back. The next page slides in from the side the gesture leads to.
 // Served by the proxy at /_shared/swipe.js; apps load it in <head> WITHOUT defer, after home.css: the entrance
 // must be set up before the first paint (contract: services/home/README.md). Nothing here may need <body> at load.
 // A page opts an element out with data-no-swipe. Styles of the library and of the entrance: home.css.
@@ -67,26 +67,31 @@
     return b.width > 0 && x >= b.left - SLIDER_X && x <= b.right + SLIDER_X && y >= b.top - SLIDER_Y && y <= b.bottom + SLIDER_Y;
   });
 
-  // ---- Library: the pages lying in the swipe's direction, in the strip the page uncovers ----
+  // ---- Library: a map of all the pages, in the strip the page uncovers ----
   // A fixed layer clipped to exactly that strip (so it never covers the page, whatever stacks above what). In it a
-  // column of horizontal rows, the swipe's target on top, each next one a swipe farther. The column rides with the
+  // column of horizontal rows, one per page of the bar in its order (first at the top), whichever way the swipe
+  // goes: the same map each time. Three levels: the swipe's target (accent outline, filled past the threshold),
+  // this page (raised, a dot instead of a count), the others dimmed. The count is how many swipes away a page is;
+  // which way is read from the column (above this page = right swipes, below = left). The column rides with the
   // page's edge, rows flush against it (count first, then icon, then name), until it's all out: then it stays put,
   // DOCK px from the screen's side, so the rows stop moving and can be read while the page goes on.
   const lib = document.createElement("div"), col = document.createElement("div");
   lib.className = "home-library"; col.className = "home-library-col";
   lib.setAttribute("aria-hidden", "true");
   lib.append(col);
-  let side = 0;           // pages shown: 1 = after this one (strip on the right), -1 = before (left), 0 = hidden
-  let rows = [], stop = Infinity;
+  let side = 0;           // swipe shown: 1 = to the next page (strip on the right), -1 = previous (left), 0 = hidden
+  let rows = [], target = null, stop = Infinity;   // target: the row the swipe leads to (none at an end)
   const fill = dir => {
     if (side === dir) return;
     side = dir;
     const list = pages(), cur = list.findIndex(a => a.getAttribute("aria-current") === "page");
-    const ahead = cur < 0 ? [] : dir > 0 ? list.slice(cur + 1) : list.slice(0, cur).reverse();
-    rows = ahead.map((a, i) => {
+    target = null;
+    rows = list.map((a, i) => {
       const r = document.createElement("span"), n = document.createElement("span"), label = document.createElement("span");
       r.className = "home-library-item"; n.className = "home-library-count"; label.className = "home-library-label";
-      n.textContent = String(i + 1);   // swipes to get there
+      if (cur >= 0 && i === cur + dir) target = r;
+      r.classList.add(i === cur ? "is-current" : r === target ? "is-target" : "is-other");
+      if (cur >= 0 && i !== cur) n.textContent = String(Math.abs(i - cur));   // swipes to get there; here: a dot (home.css)
       label.textContent = a.textContent.trim();
       const svg = a.querySelector("svg")?.cloneNode(true);
       r.append(n, ...(svg ? [svg] : []), label);
@@ -110,7 +115,7 @@
     lib.style.clipPath = lib.style.webkitClipPath = side > 0 ? `inset(0 0 0 ${w - open}px)` : `inset(0 ${w - open}px 0 0)`;
     col.style.transform = `translate3d(${-side * Math.min(open, stop)}px,0,0)`;
     lib.style.visibility = "visible";
-    rows.forEach((r, i) => r.classList.toggle("is-target", !!lit && i === 0));
+    target?.classList.toggle("is-armed", !!lit);
   };
   const hideLibrary = () => { lib.style.visibility = "hidden"; lib.style.transition = "none"; side = 0; };
 
@@ -185,7 +190,7 @@
     const progress = Math.min(1, Math.abs(shift) / DISTANCE);
     g.shift = shift;
     shiftTo(shift, 1 - FADE * progress, 0);
-    fill(dir);   // at an end: no rows, an empty strip
+    fill(dir);   // at an end: no target, this page stands out
     libraryTo(shift, 0, target && progress >= 1);
   }, { passive: false });
 

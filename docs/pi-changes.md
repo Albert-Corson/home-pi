@@ -4,6 +4,11 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Swipe library: every page, target and current page emphasised
+
+`swipe.js` and `home.css` replaced in `/opt/home/shared/` (static, no restart). Revert: reinstall them from the
+commit before this entry.
+
 ## 2026-12-20 — HTTPS for home.local (own CA), setup page, reminders with Web Push (DRAFT: adjust after deploy)
 
 For notifications on the iPhones (iOS only delivers Web Push to a Home Screen web app from https). Free option:

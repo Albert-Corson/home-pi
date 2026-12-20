@@ -177,8 +177,11 @@ tr:last-child td { border-bottom: 0; }
 
 /* ---- swipe between pages (/_shared/swipe.js, touch screens): library of pages, entrance of the new page ---- */
 /* Library: revealed in the strip the sliding page uncovers (swipe.js clips the layer to it, so it never covers
-   the page), between the status bar and the tab bar. A column of rows, the target on top, rides with the page's
-   edge (rows flush against it) and docks by the screen's side once it's all out (swipe.js). */
+   the page), between the status bar and the tab bar. A column with a row per page of the bar, in its order, rides
+   with the page's edge (rows flush against it) and docks by the screen's side once it's all out (swipe.js).
+   Three levels: .is-target (the swipe's target: accent outline, filled once .is-armed past the threshold),
+   .is-current (this page: raised, a dot for a count), .is-other (dimmed). Height: 7 rows take 2×46 + 5×40 + 6×6
+   = 328 px, inside the 590 − 8vh px an iPhone SE leaves (667 − 57 tab bar − 20 status bar). */
 .home-library {
   position: fixed; z-index: 50; left: 0; right: 0; top: env(safe-area-inset-top); bottom: var(--nav-bottom);
   overflow: hidden; visibility: hidden; pointer-events: none; -webkit-user-select: none; user-select: none;
@@ -187,16 +190,16 @@ tr:last-child td { border-bottom: 0; }
 .home-library-col {
   position: absolute; top: 0; bottom: 0; box-sizing: border-box; width: max-content; max-width: min(236px, 75vw);
   display: flex; flex-direction: column; justify-content: center; justify-content: safe center;
-  gap: 8px; padding: 0 8px 8vh;
+  gap: 6px; padding: 0 8px 8vh;
   will-change: transform;
 }
 .home-library-col[data-side="next"] { left: 100%; }
 .home-library-col[data-side="prev"] { right: 100%; }
 /* Count, icon, name: the count against the page's edge comes out first (in view at the 80 px threshold) */
 .home-library-item {
-  flex: none; box-sizing: border-box; height: 46px; min-width: 0; display: flex; align-items: center; gap: 10px;
-  padding: 0 14px 0 10px; border-radius: 14px; border: 1px solid var(--border);
-  background: var(--surface); color: var(--text); font: 600 15px/1 var(--font);
+  flex: none; box-sizing: border-box; height: 40px; min-width: 0; display: flex; align-items: center; gap: 10px;
+  padding: 0 14px 0 10px; border-radius: 13px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-muted); font: 500 14px/1 var(--font);
   transition: background-color .2s, color .2s, border-color .2s;
 }
 .home-library-col[data-side="prev"] .home-library-item { flex-direction: row-reverse; padding: 0 10px 0 14px; }
@@ -210,8 +213,20 @@ tr:last-child td { border-bottom: 0; }
 }
 .home-library-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-library-col[data-side="prev"] .home-library-label { text-align: right; }
-.home-library-item.is-target { background: var(--accent); border-color: var(--accent); color: #fff; }
-.home-library-item.is-target .home-library-count { background: rgba(255, 255, 255, .25); color: #fff; }
+.home-library-item.is-other { opacity: .7; }
+.home-library-item.is-current {
+  height: 46px; background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 15px;
+}
+.home-library-item.is-current .home-library-count { background: none; }
+.home-library-item.is-current .home-library-count::after {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+}
+.home-library-item.is-target {
+  height: 46px; border: 2px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 15px;
+}
+.home-library-item.is-target .home-library-count { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.home-library-item.is-armed { background: var(--accent); color: #fff; }
+.home-library-item.is-armed .home-library-count { background: rgba(255, 255, 255, .25); color: #fff; }
 /* Entrance after a swipe: swipe.js sets html[data-swipe-in] before the first paint (it runs in <head>) and
    removes it once done. From-only keyframes: each element ends on its own values (a hidden toast stays hidden).
    Never the bar (fixed tab bar), the library, toasts or dialogs. */
