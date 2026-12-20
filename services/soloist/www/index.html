@@ -35,6 +35,10 @@
   .tracks { display: flex; flex-direction: column; }
   .track { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); min-width: 0; }
   .track:last-child { border-bottom: 0; }
+  #upnext .track { cursor: pointer; border-radius: 8px; }
+  #upnext .track:hover { background: var(--surface-2); }
+  #upnext.busy .track { cursor: progress; opacity: .6; }
+  .track .go { color: var(--text-muted); font-size: 13px; flex: none; }
   .track img, .track .ph { width: 40px; height: 40px; border-radius: 6px; flex: none; object-fit: cover; background: var(--surface-2); }
   .track .t { min-width: 0; flex: 1; }
   .track .t div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -102,7 +106,10 @@
 
   <section class="card">
     <h2>Up next</h2>
+    <p class="hint" style="margin-top:0">Tap a song to jump to it: the songs before it are skipped, the rest of the queue stays.</p>
     <div class="tracks" id="upnext"><span class="hint">…</span></div>
+    <div class="hint" id="jump-status"></div>
+    <div class="err" id="jump-err"></div>
   </section>
 
   <section class="card">
@@ -122,7 +129,7 @@ const coverOf = (item, size) => {
 };
 
 let ws = null, auth = null, st = null, recvAt = 0, retry = 1000, refetch = false;
-let seeking = false, volumeDrag = false;
+let seeking = false, volumeDrag = false, queue = { upcoming: [], previous: [] }, trackChanges = 0, jumping = false;
 
 function send(command, extra) {
   if (!ws || ws.readyState !== WebSocket.OPEN) { $("err").textContent = "Not connected to Soloist"; return false; }
@@ -139,9 +146,10 @@ function connect() {
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if (m.type === "playback_state") { st = m; recvAt = Date.now(); refetch = false; render(); }
     else if (m.type === "auth_state") { auth = m; render(); }
-    else if (m.type === "queue_changed") renderQueue(m);
+    else if (m.type === "queue_changed") { queue = m; renderQueue(m); }
     else if (m.type === "error") $("err").textContent = m.message || "Soloist refused the command";
     else if (m.type !== "command_result" && !refetch) {
+      if (m.type === "track_changed") trackChanges++;
       refetch = true;
       setTimeout(() => { send("get_state"); if (m.type === "track_changed" || m.type === "context_changed") send("get_queue", { limit: 20 }); }, 150);
     }
@@ -210,17 +218,19 @@ function updatePosition() {
 }
 setInterval(updatePosition, 1000);
 
-function trackRow(entry) {
+function trackRow(entry, i) {
   const it = entry.item || {};
+  const go = i != null ? `<span class="go">${i === 0 ? "next" : "+" + (i + 1)}</span>` : "";
   const img = coverOf(it, "small");
   const added = entry.source === "queue" ? ' <span class="badge">queued</span>' : "";
   return `<div class="track">${img ? `<img src="${esc(img)}" alt="">` : '<div class="ph"></div>'}
-    <div class="t"><div>${esc(nameOf(it))}${added}</div><div class="a">${esc(artistsOf(it))}</div></div></div>`;
+    <div class="t"><div>${esc(nameOf(it))}${added}</div><div class="a">${esc(artistsOf(it))}</div></div>${go}</div>`;
 }
 function renderQueue(q) {
   const up = q.upcoming || [], prev = (q.previous || []).slice(-8).reverse();
-  $("upnext").innerHTML = up.length ? up.slice(0, 20).map(trackRow).join("") : '<span class="hint">Nothing queued.</span>';
-  $("previous").innerHTML = prev.length ? prev.map(trackRow).join("") : '<span class="hint">Nothing yet.</span>';
+  $("upnext").innerHTML = up.length ? up.slice(0, 20).map((e, i) => trackRow(e, i).replace('<div class="track">', `<div class="track" data-i="${i}" role="button" tabindex="0">`)).join("")
+    : '<span class="hint">Nothing queued.</span>';
+  $("previous").innerHTML = prev.length ? prev.map(e => trackRow(e)).join("") : '<span class="hint">Nothing yet.</span>';
 }
 
 /* ---------- actions ---------- */
@@ -247,6 +257,39 @@ $("seek").onchange = () => {
 };
 $("volume").oninput = e => { volumeDrag = true; $("volume-val").textContent = e.target.value + "%"; };
 $("volume").onchange = e => { send("set_volume", { volume: +e.target.value }); setTimeout(() => { volumeDrag = false; }, 800); };
+
+/* Jump to a song of "Up next": Soloist has no "skip to", so skip one song at a time, waiting for each track
+   change, until the chosen song plays. Skipped songs are dropped; the rest of the queue stays as it is. */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(cond, timeout) {
+  for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (cond()) return true;
+  return false;
+}
+async function jumpTo(i) {
+  const entry = queue.upcoming[i];
+  if (jumping || !entry || !(st && st.is_active)) return;
+  const target = entry.item.uri, steps = i + 1;
+  jumping = true; $("upnext").classList.add("busy"); $("jump-err").textContent = "";
+  try {
+    for (let k = 1; k <= steps; k++) {
+      $("jump-status").textContent = steps > 1 ? `Skipping… ${k}/${steps}` : "";
+      const before = trackChanges, uri = st.item && st.item.uri;
+      if (!send("skip_next")) throw new Error("Not connected to Soloist");
+      const moved = await waitFor(() => trackChanges > before || (st && st.item && st.item.uri !== uri), 8000);
+      if (!moved) throw new Error("Spotify didn't move to the next song: try again");
+      await waitFor(() => st && st.item && st.item.uri !== uri, 2000);  // the fresh state follows the event
+      if (st && st.item && st.item.uri === target && k < steps) break;  // same song earlier in the list
+    }
+    if (!(st && st.item && st.item.uri === target)) {
+      await waitFor(() => st && st.item && st.item.uri === target, 2000);
+      if (!(st && st.item && st.item.uri === target)) throw new Error("Couldn't reach that song (the queue changed meanwhile?)");
+    }
+  } catch (e) { $("jump-err").textContent = e.message; }
+  jumping = false; $("upnext").classList.remove("busy"); $("jump-status").textContent = "";
+  send("get_queue", { limit: 20 });
+}
+$("upnext").onclick = e => { const row = e.target.closest(".track[data-i]"); if (row) jumpTo(+row.dataset.i); };
+$("upnext").onkeydown = e => { const row = e.target.closest(".track[data-i]"); if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); jumpTo(+row.dataset.i); } };
 
 // https://open.spotify.com/(intl-xx/)track/ID?si=… → spotify:track:ID; spotify:… URIs pass through
 function toUri(text) {
