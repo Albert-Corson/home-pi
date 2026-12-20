@@ -147,7 +147,7 @@ function connect() {
     }
   };
   ws.onclose = () => {
-    ws = null; render();
+    ws = null; st = null; render();
     if (document.visibilityState === "visible") setTimeout(connect, retry);
     retry = Math.min(retry * 2, 30000);
   };
@@ -174,7 +174,9 @@ function render() {
   $("album").textContent = album ? nameOf(album) : "";
   $("context").textContent = item && st.context && nameOf(st.context) ? "From " + nameOf(st.context) : "";
   const cover = item ? coverOf(item, "large") : "";
-  if ($("cover").getAttribute("src") !== cover) { if (cover) $("cover").src = cover; else $("cover").removeAttribute("src"); }
+  // No cover: an empty SVG keeps the square placeholder (an <img> without src draws a broken-image icon)
+  const src = cover || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+  if ($("cover").getAttribute("src") !== src) $("cover").src = src;
 
   const name = auth && auth.device_name || "Raspotify";
   $("hint").hidden = active || !open;
