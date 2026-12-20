@@ -138,7 +138,8 @@ function spark(points, key, max) {
 }
 
 function unitStatus(u) {
-  if (busy.has(u.id)) return ["warn", "restarting…"];
+  if (busy.has(u.id)) return ["warn", "working…"];
+  if (u.switched_off && u.active !== "active") return ["off", "turned off"];
   if (u.active === "active") {
     if (u.id.endsWith(".timer")) return ["ok", u.last_trigger != null ? `waiting · last run ${duration(u.last_trigger)} ago` : "waiting"];
     return ["ok", u.sub === "running" ? "running" : u.sub];
@@ -209,7 +210,8 @@ function renderGroups() {
           <div class="grow"><div class="unit-name">${esc(short(u.id))}</div>
             <div class="muted small num">${esc(meta.join(" · "))}</div></div>
           <button data-logs="${esc(u.id)}">${openLogs.has(u.id) ? "Hide logs" : "Logs"}</button>
-          ${u.restartable ? `<button data-restart="${esc(u.id)}" ${busy.has(u.id) ? "disabled" : ""}>Restart</button>` : ""}
+          ${u.switchable ? `<button data-switch="${esc(u.id)}" ${busy.has(u.id) ? "disabled" : ""}>${u.switched_off ? "Turn on" : "Turn off"}</button>` : ""}
+          ${u.restartable && !u.switched_off ? `<button data-restart="${esc(u.id)}" ${busy.has(u.id) ? "disabled" : ""}>Restart</button>` : ""}
         </div>${logs}</div>`;
     }).join("");
     const actions = g.actions.length ? `<div class="actions">${g.actions.map((a) =>
@@ -299,6 +301,10 @@ document.addEventListener("click", (e) => {
   } else if (b.dataset.restart) {
     const u = findUnit(b.dataset.restart);
     if (confirm(`Restart ${short(u.id)}?` + (u.warning ? `\n\n${u.warning}` : ""))) post("api/restart", { unit: u.id }, u.id, `Restarting ${short(u.id)}…`);
+  } else if (b.dataset.switch) {
+    const u = findUnit(b.dataset.switch), on = u.switched_off;
+    if (on || confirm(`Turn ${short(u.id)} off? It stays off after a reboot, until turned on here.` + (u.warning ? `\n\n${u.warning}` : "")))
+      post("api/switch", { unit: u.id, on }, u.id, `Turning ${short(u.id)} ${on ? "on" : "off"}…`);
   } else if (b.dataset.action) {
     const a = findAction(b.dataset.action);
     if (confirm(`${a.label}?` + (a.warning ? `\n\n${a.warning}` : ""))) post("api/action", { id: a.id }, a.id, `${a.label}…`);
