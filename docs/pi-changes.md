@@ -40,7 +40,9 @@ After the trial (measurements in `services/soloist/README.md`): Soloist renamed 
 `soloist-update.timer` added (weekly build refresh), `raspotify` **disabled and stopped but still installed** for a
 rollback (`/etc/raspotify/conf` and `/usr/local/lib/raspotify-event` left in place; **purge on or after 2027-01-30**,
 the user's choice:
-`sudo apt-get purge raspotify`, `sudo rm /usr/local/lib/raspotify-event`). `dispotify.service` no longer
+`sudo apt-get purge raspotify`, `sudo rm /usr/local/lib/raspotify-event`). A one-time scheduled task on the user's
+Mac, `home-pi-raspotify-purge-reminder` (Claude desktop app, 2027-01-30 9:00), reminds them and deletes itself;
+if it's still listed after that date, delete it. `dispotify.service` no longer
 `Requires=raspotify`. Removed `services/spotify` (unit, `/opt/spotify`, `/var/lib/spotify`, user `spotify`) and the
 nginx routes `/spotify/` and `/_spotify/now.json`; added `/_soloist/ws`. Rollback: `sudo systemctl disable --now
 soloist`, `sudo systemctl enable --now raspotify`, and redeploy `services/home` + `services/dashboard` from commit
