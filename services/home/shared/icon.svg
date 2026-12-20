@@ -1,12 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- App icon of home.local (home screen / Dock), Bauhaus style: primary colours, plain geometric shapes.
-       Full-bleed square: iOS and macOS round it themselves.
+  <!-- App icon of home.local (home screen / Dock), Bauhaus style: primary colours, plain geometric shapes,
+       transparent background (iOS fills it with black on the home screen).
        PNGs are rendered from this file: rsvg-convert -w N -h N icon.svg -o icon-N.png (N = 180, 512) -->
-  <rect width="512" height="512" fill="#efe8d8"/>
+  <defs>
+    <mask id="cut">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M256 416 A80 80 0 0 1 336 336 V416 Z" fill="#000"/>
+      <rect x="148" y="320" width="56" height="96" fill="#000"/>
+    </mask>
+  </defs>
   <circle cx="368" cy="148" r="66" fill="#f2b705"/>
   <polygon points="96,256 256,96 256,256" fill="#d7262b"/>
-  <rect x="96" y="256" width="160" height="160" fill="#1d4e9e"/>
-  <rect x="256" y="256" width="160" height="160" fill="#16161a"/>
-  <path d="M256 416 A80 80 0 0 1 336 336 V416 Z" fill="#efe8d8"/>
-  <rect x="148" y="320" width="56" height="96" fill="#efe8d8"/>
+  <g mask="url(#cut)">
+    <rect x="96" y="256" width="160" height="160" fill="#1d4e9e"/>
+    <rect x="256" y="256" width="160" height="160" fill="#16161a"/>
+  </g>
 </svg>

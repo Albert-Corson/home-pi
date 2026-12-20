@@ -2,7 +2,7 @@
   "short_name": "Home",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#efe8d8",
+  "background_color": "#121418",
   "theme_color": "#121418",
   "icons": [
     { "src": "/_shared/icon-180.png", "sizes": "180x180", "type": "image/png" },
