@@ -154,7 +154,7 @@ if speaker-test -D projector_out -c 2 -t sine -f 440 -l 1 > /dev/null 2>&1; then
     echo "✓ projector_out works (you should have heard a short tone)"
 else
     echo "⚠ Could not play on projector_out - check the card name with 'aplay -l'"
-    echo "  If Raspotify is playing on hw:$SPEAKER_CARD directly the device may be busy"
+    echo "  If something plays on hw:$SPEAKER_CARD directly the device may be busy"
 fi
 
 echo ""

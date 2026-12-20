@@ -48,7 +48,7 @@ Debian 13 trixie. It runs Pi-hole, but the house gets DHCP and DNS from the B-bo
 CLAUDE.md          this file
 docs/              pi-services.md (map), pi-changes.md (change log), pi-rebuild.md (from-scratch runbook)
 system/            shared config owned by no single service:
-  install.sh         snd-aloop + /etc/asound.conf + Raspotify (+ system/raspotify.conf)
+  install.sh         snd-aloop + /etc/asound.conf
   pihole.sh          Pi-hole settings, blocklists, regex rule (fresh install without a backup)
   slim.sh            masks the base system's unneeded units (ModemManager, cloud-init, …)
   backup.sh          run from the Mac: the Pi's secrets and state → secrets.tar.age (encrypted)
@@ -56,17 +56,17 @@ system/            shared config owned by no single service:
   wifi.nmconnection.example  the Pi's Wi-Fi/static IP (template, no secret)
 secrets.tar.age    encrypted backup of the Pi's secrets and state (decrypts to secrets/, git-ignored)
 services/<name>/   one self-contained folder per service: code, systemd units, install.sh, docs
-  dispotify/         Discord bot streaming Raspotify to a voice channel
+  dispotify/         Discord bot streaming the Pi's Spotify audio to a voice channel
   bluetooth/         Bluetooth receiver (source device → speakers): setup.sh, watchdog, chime, status/ page
-  spotify/           Spotify play/pause through the Web API
-  soloist/           Spotify Soloist (official Connect client), on trial next to Raspotify
+  soloist/           Spotify Connect receiver "Raspotify" (Spotify Soloist, official client)
   wizlight/          WiZ light control
   robovac/           Roborock vacuum web control
   home/              http://home.local: nginx (one path per app), home.local name, shared look /_shared/
   dashboard/         hub page at home.local/: every service's state, logs and restart buttons
 ```
 
-Pi-hole and Raspotify are third-party: their configuration is here (`system/`), not their code.
+Pi-hole and Spotify Soloist are third-party: their configuration is here (`system/pihole.sh`, `services/soloist/`),
+not their code (Soloist's binary is downloaded from Spotify, which forbids redistributing it).
 
 ## Rules
 

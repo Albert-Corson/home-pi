@@ -29,7 +29,7 @@ which restarts them in the right order and reconnects the Bluetooth source devic
 starts it. The polkit rule allows `start`/`stop` for those units. A new switchable unit needs the same `Condition` line.
 
 Restarts that affect other people ask for confirmation with a warning (Pi-hole cuts DNS for devices using it,
-Raspotify stops the music, the bot leaves the voice channel).
+Soloist stops the music, the bot leaves the voice channel).
 
 ## Adding a service
 

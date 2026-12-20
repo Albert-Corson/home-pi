@@ -4,6 +4,17 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Spotify Soloist replaces Raspotify; Web API service and now-playing hook removed
+
+After the trial (measurements in `services/soloist/README.md`): Soloist renamed to the device "Raspotify",
+`soloist-update.timer` added (weekly build refresh), `raspotify` **disabled and stopped but still installed** for a
+rollback (`/etc/raspotify/conf` and `/usr/local/lib/raspotify-event` left in place; to purge after a week:
+`sudo apt-get purge raspotify`, `sudo rm /usr/local/lib/raspotify-event`). `dispotify.service` no longer
+`Requires=raspotify`. Removed `services/spotify` (unit, `/opt/spotify`, `/var/lib/spotify`, user `spotify`) and the
+nginx routes `/spotify/` and `/_spotify/now.json`; added `/_soloist/ws`. Rollback: `sudo systemctl disable --now
+soloist`, `sudo systemctl enable --now raspotify`, and redeploy `services/home` + `services/dashboard` from commit
+`734bd14` (the last with the Raspotify card; `system/raspotify.conf` and `services/spotify` are in that commit too).
+
 ## 2026-12-20 — Spotify Soloist trial (`services/soloist/`)
 
 Installed `pulseaudio` (`--no-install-recommends`; it was in state `rc`, removed earlier) and masked its per-login

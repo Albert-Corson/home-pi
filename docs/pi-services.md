@@ -28,8 +28,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | Service | What it does | Units | Port / name | Code (repo → Pi) | Runs as | RAM |
 |---|---|---|---|---|---|---|
 | **Pi-hole** | DNS ad-blocking (for devices set to use it; DHCP off), upstream Cloudflare | `pihole-FTL` | 53, **8084** on loopback (admin: `home.local/pihole/`) | not ours (`/opt/pihole`, `/etc/pihole`) — v6 core 6.3 / FTL 6.4.1 | pihole | ~30 MB |
-| **Raspotify** | Spotify Connect receiver "Raspotify" (librespot, 320 kbps) | `raspotify` | Spotify Connect (dynamic TCP port) | not ours, config `/etc/raspotify/conf` (`LIBRESPOT_DEVICE="multi_output"`) | raspotify | ~4 MB |
-| **Dispotify** (this repo) | Discord bot streaming Raspotify to a voice channel. **Off since 2026-12-20** (unused since October): turned on/off from `home.local/system/` | `dispotify` | — | `services/dispotify/` → `~/home-pi/services/dispotify` (own venv and `.env`) | acorson | ≤128 MB |
+| **Dispotify** (this repo) | Discord bot streaming the Pi's Spotify audio (Soloist) to a voice channel. **Off since 2026-12-20** (unused since October): turned on/off from `home.local/system/` | `dispotify` | — | `services/dispotify/` → `~/home-pi/services/dispotify` (own venv and `.env`) | acorson | ≤128 MB |
 | **Bluetooth receiver** | Pi is an A2DP sink "Dispotify"; a source device's audio → USB speakers | `bluetooth`, `bluealsa`, `bluealsa-aplay` (+ drop-in) | BT | `services/bluetooth/` (`setup.sh`, `alsa-projector.conf`) | root / bluealsa | small |
 | **BT watchdog** | Every 30 s, reloads `hci_uart` if the chip stops answering, then calls back the target source (no target: the devices that were connected) | `dispotify-bt-watchdog.timer` / `.service` | — | `services/bluetooth/watchdog.sh` → `/usr/local/sbin/dispotify-bt-watchdog` | root | — |
 | **BT chime** | Plays a chime on the speakers when a BT device connects | `dispotify-bt-chime` | — | `services/bluetooth/chime.sh` → `/usr/local/sbin/dispotify-bt-chime`, WAV from `services/bluetooth/make_chime.py` → `/usr/local/share/dispotify/bt-connect.wav` | root | ~8 MB |
@@ -37,8 +36,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **wizlight** | WiZ bulb control: web app, auto-on at dusk when someone is home (phone presence), optionally dims when a chosen Bluetooth device connects (set in the web app) | `wizlight` | **8080**, `home.local/light/` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac` | **8082**, `home.local/vacuum/` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
 | **home** | http://home.local: home page with each app's main controls, nginx reverse proxy (one path per app), shared look `/_shared/`, the `home.local` name | `nginx` (+ drop-in), `home-mdns` | **80**, `home.local` | `services/home/` → `/etc/nginx/sites-available/home`, `/opt/home/shared`, `/opt/home/www` | root + www-data | ~10 MB, ≤40 MB |
-| **spotify** | Spotify play/pause/next/previous on Raspotify through the Web API (user's own Spotify app, OAuth PKCE) | `spotify` | **8085** (127.0.0.1 only), `home.local/spotify/` | `services/spotify/` → `/opt/spotify`, state `/var/lib/spotify/state.json` (Client ID + refresh token, 600) | `spotify` (system user) | ~15 MB, ≤40 MB |
-| **soloist** (trial) | Spotify Soloist, official Spotify Connect client, device "Soloist (test)", next to Raspotify | `soloist`, `soloist-pulse` (private PulseAudio → `multi_output`) | WebSocket **8086** (127.0.0.1) | `services/soloist/` → `/usr/local/bin/soloist` (downloaded, expires every 90 days), `/opt/soloist/pulse.pa`, state `/var/lib/soloist` | `soloist` (system user, group `audio`) | pulse ~5 MB, soloist ~26 MB; ~25 % CPU while playing |
+| **Soloist** | Spotify Connect receiver "Raspotify" (Spotify Soloist, the official client; replaced Raspotify/librespot on 2026-12-20) | `soloist`, `soloist-pulse` (private PulseAudio → `multi_output`), `soloist-update.timer` | WebSocket **8086** (127.0.0.1) | `services/soloist/` → `/usr/local/bin/soloist` (downloaded from Spotify, expires after 90 days: `soloist-update.timer` refreshes it weekly), `/opt/soloist/pulse.pa`, state `/var/lib/soloist` | `soloist` (system user, group `audio`) | pulse ~5 MB, soloist ~26 MB; ~25 % CPU while playing |
 | **dashboard** | System page: Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard` | **8083**, `home.local/system/` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`, `NetworkManager`,
@@ -52,7 +50,7 @@ and strips the prefix; details and the rules
 for apps behind it in `services/home/README.md`. The per-app names (`light.local`, `bluetooth.local`,
 `vacuum.local`, `pidash.local`) and their `*-mdns` units are gone. `pihole.local` is the Pi's hostname (SSH).
 Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard, 8084 Pi-hole (loopback only,
-`webserver.port` in `/etc/pihole/pihole.toml`; no HTTPS since 2026-12-19). 8085 spotify, 8086 Soloist's WebSocket (loopback). **Next free: 8087.**
+`webserver.port` in `/etc/pihole/pihole.toml`; no HTTPS since 2026-12-19). 8086 Soloist's WebSocket (loopback; 8085 was the removed Web API service). **Next free: 8087.**
 
 ## Per-service notes
 
@@ -71,19 +69,19 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
   was not confirmed to answer (a direct `dig` returned nothing during the robovac work).
 - Both are bound to 192.168.1.200 at install time: if the Pi's IP changes, rerun `services/home/install.sh`.
 
-### Raspotify + Dispotify (Discord bot)
-- Audio chain and ALSA devices: see `services/dispotify/CLAUDE.md` and `system/asound.conf`. Since the BT work, Raspotify's
-  `multi_output` goes to `projector_dmix` (speakers) **and** `loopback_dmix` (Discord), so Spotify and the
-  projector can play at the same time. `system/asound.conf` is the Pi's exact `/etc/asound.conf` and
-  `system/raspotify.conf` its `/etc/raspotify/conf` (both installed by `system/install.sh`).
-- Now playing: `LIBRESPOT_ONEVENT` runs `system/raspotify-event.py` (→ `/usr/local/lib/raspotify-event`, as root in
-  Raspotify's sandbox) on each playback event; it writes `/run/raspotify/now.json`, which nginx serves at
-  `/_spotify/now.json` for the home page's Spotify card (`{"status":"stopped"}` until the first event). librespot has no
-  local control API, so the card's play/pause/skip buttons go through the Spotify Web API (`services/spotify/`,
-  see its README).
+### Spotify (Soloist) + Dispotify (Discord bot)
+- Spotify Connect is **Spotify Soloist** since 2026-12-20 (device name kept: "Raspotify"); details, setup and the
+  trial measurements in `services/soloist/README.md`. Raspotify (librespot) is disabled but still installed, for a
+  rollback until it's purged (see `docs/pi-changes.md`).
+- Audio chain and ALSA devices: see `services/dispotify/CLAUDE.md` and `system/asound.conf`. Soloist only plays
+  through PulseAudio/PipeWire, so its private PulseAudio (`soloist-pulse`) plays to `multi_output`, which goes to
+  `projector_dmix` (speakers) **and** `loopback_dmix` (Discord), so Spotify and the Bluetooth source can play at
+  the same time. `system/asound.conf` is the Pi's exact `/etc/asound.conf` (installed by `system/install.sh`).
+- The home page's Spotify card talks to Soloist's local WebSocket API (`127.0.0.1:8086`, proxied at
+  `/_soloist/ws`): now playing and play/pause/next/previous, no Spotify account setup beyond Soloist's API key.
 - **The bot is off** since 2026-12-20 (last streamed 2026-10-11). On/off from the dashboard: off = flag file
   `/var/lib/dashboard/off/dispotify.service` + stop, and the unit's `ConditionPathExists=!…` keeps it off across
-  reboots. Raspotify itself stays on (Spotify on the speakers); the loopback output just gets no reader.
+  reboots. Soloist itself stays on (Spotify on the speakers); the loopback output just gets no reader.
 - `dispotify.service` runs from `~/home-pi/services/dispotify` (deploy checkout of `master`, own `venv/` and `.env` there).
 - Was down 2026-10-25 → 2026-11-12: at boot it started before Pi-hole's DNS was ready
   (`ClientConnectorDNSError … discord.com`), hit the restart limit (5 in 300 s) and gave up.
@@ -171,8 +169,8 @@ User docs in `services/dashboard/README.md`.
 
 | Resource | Shared by | Rule |
 |---|---|---|
-| USB speaker `hw:Audio,0` | Raspotify, bluealsa-aplay, chime | Always open it through `projector_dmix` / `projector_out`, never `hw:` directly (else "device busy"). 48 kHz S16_LE only |
-| Loopback `hw:Loopback,0,0` | Raspotify → Dispotify | Through `loopback_dmix`; `multi` only works when both slaves are dmix with identical params |
+| USB speaker `hw:Audio,0` | Soloist (via its PulseAudio), bluealsa-aplay, chime | Always open it through `projector_dmix` / `projector_out`, never `hw:` directly (else "device busy"). 48 kHz S16_LE only |
+| Loopback `hw:Loopback,0,0` | Soloist → Dispotify | Through `loopback_dmix`; `multi` only works when both slaves are dmix with identical params |
 | BT chip (`hci0`) | BT receiver, watchdog, btstatus (pairing, connects), wizlight (reads), Wi-Fi | Anything that restarts `bluetooth` may trigger reconnect logic in wizlight/chime. The watchdog reloads `hci_uart` and restarts `bluetooth`, `bluealsa`, `bluealsa-aplay`. btstatus pages the target at most every 30 s → 10 min while it is away |
 | Wi-Fi (same chip) | everything networked | Keep power saving off. Heavy Wi-Fi traffic can cause BT dropouts |
 | DNS / Pi-hole | whole house + every service needing internet | Units needing DNS at boot: `After=pihole-FTL.service` is not enough (it's `Type=simple`); wait for resolution or retry without a start limit (see `services/dispotify/dispotify.service`) |

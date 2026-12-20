@@ -1,20 +1,22 @@
-# Spotify Soloist (trial)
+# Spotify Soloist — the Pi's Spotify Connect receiver
 
-Spotify's official headless Spotify Connect client, on trial **next to Raspotify** as the device
-**"Soloist (test)"**, to decide whether it replaces Raspotify (librespot) and `services/spotify`
-(play/pause through the Web API). Docs: https://developer.spotify.com/personal/documentation/soloist
+Spotify's official headless Spotify Connect client, device **"Raspotify"** (name kept from Raspotify/librespot,
+which it replaced on 2026-12-20 after a trial, together with a Web API play/pause service that is no longer
+needed). Docs: https://developer.spotify.com/personal/documentation/soloist
 
-Why it could be better: official (librespot breaks when Spotify changes its protocol), a local control API
+Why it replaced Raspotify: official (librespot breaks when Spotify changes its protocol), a local control API
 (WebSocket, here `127.0.0.1:8086`, no authentication: never expose it) with play/pause/next/volume/queue and
 full now-playing metadata, lossless up to 24-bit/44.1 kHz on Premium.
 
 Constraints found:
 - **Audio only through PipeWire or PulseAudio.** The Pi is pure ALSA, so `soloist-pulse.service` runs a private
   PulseAudio (`pulse.pa`) that only opens the `multi_output` PCM (speakers + Discord loopback, shared dmix) and
-  suspends it when idle. No card detection: it can't take the DAC from Raspotify, BlueALSA or the chime. The
+  suspends it when idle. No card detection: it can't take the DAC from BlueALSA or the chime. The
   per-login PulseAudio user units are masked (`systemctl --global mask`).
-- **Builds expire 90 days after their build date** (exit code 10; the unit doesn't restart on it). Rerun
-  `./install.sh` to fetch the current build. Spotify forbids redistributing it: it's downloaded, never committed.
+- **Builds expire 90 days after their build date** (exit code 10; the unit doesn't restart on it).
+  `soloist-update.timer` (Mondays ~04:30) runs `update.sh` (→ `/usr/local/sbin/soloist-update`): downloads
+  Spotify's current build and restarts Soloist only if it changed. Spotify forbids redistributing it: it's
+  downloaded, never committed. Check: `journalctl -u soloist-update`; the remaining days are logged at each start.
 - The key-creating account needs Premium.
 
 ## Trial results (2026-12-20, Pi Zero 2 W, playing 320 kbps → speakers + Discord loopback)
@@ -32,8 +34,9 @@ Create a key on https://developer.spotify.com/dashboard/soloist, then on the Mac
 ssh -t pihole.local 'sudo -u soloist /usr/local/bin/soloist setup-api-key --data-dir /var/lib/soloist && sudo systemctl start soloist'
 ```
 
-Paste the key and press Enter. It's stored in `/var/lib/soloist` (mode 700, in the encrypted backup), never on
-the command line. Then pick "Soloist (test)" in the Spotify app once (Connect login, stored too).
+Paste the key and press Enter. It's stored in `/var/lib/soloist/credentials` (dir mode 700, in the encrypted
+backup with `settings/`, the Connect session), never on the command line. Then pick "Raspotify" in the Spotify app
+once.
 
 ## Commands
 

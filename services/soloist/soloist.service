@@ -1,5 +1,5 @@
 [Unit]
-Description=Spotify Soloist (official Spotify Connect client) - trial device "Soloist (test)"
+Description=Spotify Soloist (official Spotify Connect client), device "Raspotify"
 Wants=network-online.target
 After=network-online.target soloist-pulse.service
 Requires=soloist-pulse.service
@@ -7,7 +7,8 @@ Requires=soloist-pulse.service
 [Service]
 # API key: stored in the data dir by "soloist setup-api-key" (see README), never on the command line.
 # WebSocket control API on loopback only (it has no authentication).
-ExecStart=/usr/local/bin/soloist -n "Soloist (test)" --ws 127.0.0.1:8086 --cache-size 200
+# Device name kept from the Raspotify days (replaced 2026-12-20), so the Spotify apps keep the same device
+ExecStart=/usr/local/bin/soloist -n "Raspotify" --ws 127.0.0.1:8086 --cache-size 200
 Restart=always
 RestartSec=10
 # Exit code 10 = this build expired (90 days): don't loop, a new build is needed

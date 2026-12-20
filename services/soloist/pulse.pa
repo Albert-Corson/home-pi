@@ -1,7 +1,7 @@
 # PulseAudio for Spotify Soloist only (soloist-pulse.service). Soloist can only play through PipeWire or
-# PulseAudio; this instance plays to the same ALSA PCM as Raspotify ("multi_output" in /etc/asound.conf:
+# PulseAudio; this instance plays to the ALSA PCM "multi_output" in /etc/asound.conf:
 # speakers + Discord loopback, both dmix, so it shares them) and never opens a card itself: no udev/detect
-# modules, so it can't take the USB DAC away from Raspotify, BlueALSA or the chime.
+# modules, so it can't take the USB DAC away from BlueALSA or the chime.
 load-module module-alsa-sink device=multi_output sink_name=speakers rate=48000 format=s16le channels=2 tsched=0
 load-module module-native-protocol-unix auth-anonymous=1 socket=/run/soloist-pulse/native
 set-default-sink speakers

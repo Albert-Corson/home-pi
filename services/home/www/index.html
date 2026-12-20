@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
 <!-- Home page of http://home.local: the main controls of each app, through the apps' own APIs
-     (/light/api/…, /bluetooth/api/…, /vacuum/api/…) Raspotify's now-playing file (/_spotify/now.json) and the Spotify controls (/spotify/api/…). Static, served by nginx from /opt/home/www.
+     (/light/api/…, /bluetooth/api/…, /vacuum/api/…) and Spotify Soloist's WebSocket (/_soloist/ws). Static, served by nginx from /opt/home/www.
      The full pages stay one tap away (title links); the technical dashboard is /system/. -->
 <style>
   main { max-width: 980px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left)) 32px; }
@@ -55,7 +55,7 @@
     </section>
 
     <section class="card" id="spotify">
-      <h2><a href="/spotify/">Spotify</a> <span id="sp-badge" class="badge">…</span><a class="more" href="/spotify/">More</a></h2>
+      <h2>Spotify <span id="sp-badge" class="badge">…</span></h2>
       <div class="track">
         <img id="sp-cover" alt="" hidden><div class="nocover" id="sp-nocover"></div>
         <div class="meta">
@@ -73,7 +73,6 @@
         <button class="primary" id="sp-play" aria-label="Play">▶</button>
         <button id="sp-next" aria-label="Next">⏭</button>
       </div>
-      <div class="sub" id="sp-setup" hidden style="margin:0">Play/pause needs your Spotify account: <a href="/spotify/">set it up</a>.</div>
       <div class="row" style="margin-top:10px"><a id="sp-open" href="spotify:">Open in Spotify</a></div>
       <div class="err" id="sp-err"></div>
     </section>
@@ -231,51 +230,84 @@ $("vac-routines").onclick = e => {
   });
 };
 
-/* ---------- Spotify: Raspotify's now-playing file (/_spotify/now.json, see system/raspotify-event.py) ---------- */
-let sp = null;
+/* ---------- Spotify: Soloist's local WebSocket API (/_soloist/ws → 127.0.0.1:8086, see services/soloist) ----------
+   Soloist pushes auth_state and playback_state on connect; on any other event we ask for the full state again. */
+let sp = null, spAuth = null, spWs = null, spRecvAt = 0, spRetry = 1000, spPending = false;
 const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
-async function refreshSpotify() {
-  try {
-    const r = await fetch("/_spotify/now.json", { cache: "no-store" });
-    sp = r.ok ? await r.json() : null;
-  } catch { sp = null; }
-  if (!sp) { badge($("sp-badge"), "Unreachable", "err"); return; }
-  const status = sp.status || "stopped", hasTrack = !!sp.name && status !== "stopped";
-  badge($("sp-badge"), { playing: "Playing", paused: "Paused" }[status] || "Idle", status === "playing" ? "ok" : "");
-  $("sp-title").textContent = hasTrack ? sp.name : "Nothing playing";
-  $("sp-artists").textContent = hasTrack ? (sp.artists || []).join(", ") : "";
-  const cover = hasTrack && sp.cover;
+function spSend(command, extra) {
+  if (!spWs || spWs.readyState !== WebSocket.OPEN) { $("sp-err").textContent = "Not connected to Soloist"; return false; }
+  spWs.send(JSON.stringify({ type: "command", command, ...extra }));
+  return true;
+}
+function spConnect() {
+  if (document.visibilityState !== "visible" || (spWs && spWs.readyState <= WebSocket.OPEN)) return;
+  spWs = new WebSocket(`ws://${location.host}/_soloist/ws`);
+  spWs.onopen = () => { spRetry = 1000; $("sp-err").textContent = ""; spSend("get_state"); };
+  spWs.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === "playback_state") { sp = m; spRecvAt = Date.now(); spPending = false; renderSpotify(); }
+    else if (m.type === "auth_state") { spAuth = m; renderSpotify(); }
+    else if (m.type === "command_result") { if (m.error || m.ok === false) $("sp-err").textContent = m.error || m.message || "Command failed"; }
+    else if (!spPending) { spPending = true; setTimeout(() => spSend("get_state"), 150); }
+  };
+  spWs.onclose = () => {
+    spWs = null; sp = null; renderSpotify();
+    if (document.visibilityState === "visible") setTimeout(spConnect, spRetry);
+    spRetry = Math.min(spRetry * 2, 30000);
+  };
+}
+function renderSpotify() {
+  if (!spWs || spWs.readyState !== WebSocket.OPEN) {
+    badge($("sp-badge"), "Unreachable", "err"); $("sp-title").textContent = "Soloist isn't answering";
+    $("sp-artists").textContent = ""; $("sp-progress").hidden = true; $("sp-controls").hidden = true;
+    $("sp-sub").textContent = "Check it on the System page."; return;
+  }
+  const status = sp ? sp.status : "idle";
+  const d = sp && sp.item && sp.item.decorations;
+  const active = sp ? sp.is_active : spAuth && spAuth.is_active;
+  const hasTrack = !!(d && active && status !== "idle");
+  badge($("sp-badge"), !spAuth || !spAuth.logged_in ? "Not set up" : !active ? "Idle"
+        : { playing: "Playing", paused: "Paused", buffering: "Loading" }[status] || "Idle", status === "playing" && active ? "ok" : "");
+  $("sp-title").textContent = hasTrack ? d.identity.name : "Nothing playing";
+  $("sp-artists").textContent = hasTrack ? (d.creators || []).map(c => c.entity.decorations.identity.name).join(", ") : "";
+  const covers = hasTrack && d.visual_identity ? d.visual_identity.cover || [] : [];
+  const cover = (covers.find(c => c.size === "default") || covers[0] || {}).url;
   $("sp-cover").hidden = !cover; $("sp-nocover").hidden = !!cover;
-  if (cover && $("sp-cover").src !== sp.cover) $("sp-cover").src = sp.cover;
-  $("sp-sub").textContent = hasTrack ? (sp.client ? `Controlled from ${sp.client}` : "") + (sp.volume != null ? `${sp.client ? " · " : ""}Volume ${sp.volume}%` : "")
-    : 'In Spotify, pick "Raspotify" in the devices list to play on the speakers.';
-  $("sp-open").href = hasTrack && sp.uri ? sp.uri : "spotify:";
-  $("sp-progress").hidden = !(hasTrack && sp.duration_ms);
-  updateProgress();
-  try { spCtl = await call("/spotify/api/state", null, "GET"); } catch { spCtl = null; }
-  const can = !!(spCtl && spCtl.connected);
-  $("sp-controls").hidden = !can; $("sp-setup").hidden = can || !spCtl;
-  const playing = status === "playing";
+  if (cover && $("sp-cover").src !== cover) $("sp-cover").src = cover;
+  const name = spAuth && spAuth.device_name || "Raspotify";
+  $("sp-sub").textContent = hasTrack ? `Volume ${sp.volume}%` + (sp.context && sp.context.decorations ? ` · ${sp.context.decorations.identity.name}` : "")
+    : `In Spotify, pick "${name}" in the devices list to play on the speakers.`;
+  $("sp-open").href = hasTrack ? sp.item.uri : "spotify:";
+  $("sp-progress").hidden = !(hasTrack && d.playback && d.playback.duration_ms);
+  $("sp-controls").hidden = !(spAuth && spAuth.logged_in);
+  const playing = active && status === "playing";
   $("sp-play").textContent = playing ? "⏸" : "▶";
   $("sp-play").setAttribute("aria-label", playing ? "Pause" : "Play");
+  updateProgress();
 }
-let spCtl = null;
-// The now-playing file follows within a second or two (Raspotify's event hook): refresh a bit later
-const spAct = (btn, action) => act(btn, $("sp-err"), () => call("/spotify/api/player", { action }),
-  async () => { btn.disabled = false; await refreshSpotify(); setTimeout(refreshSpotify, 1500); });
-$("sp-play").onclick = e => spAct(e.currentTarget, sp && sp.status === "playing" ? "pause" : "play");
-$("sp-prev").onclick = e => spAct(e.currentTarget, "previous");
-$("sp-next").onclick = e => spAct(e.currentTarget, "next");
+$("sp-play").onclick = () => {
+  $("sp-err").textContent = "";
+  if (sp && sp.is_active && sp.status === "playing") spSend("pause");
+  else { if (!(sp && sp.is_active)) spSend("activate"); spSend("play"); }
+};
+$("sp-prev").onclick = () => { $("sp-err").textContent = ""; spSend("skip_prev"); };
+$("sp-next").onclick = () => { $("sp-err").textContent = ""; spSend("skip_next"); };
 function updateProgress() {
-  if (!sp || !sp.duration_ms || sp.position_ms == null) return;
-  const pos = Math.min(sp.duration_ms, sp.position_ms + (sp.status === "playing" ? Date.now() - sp.position_at * 1000 : 0));
-  $("sp-bar").style.width = (100 * pos / sp.duration_ms) + "%";
-  $("sp-pos").textContent = mmss(pos); $("sp-dur").textContent = mmss(sp.duration_ms);
+  const d = sp && sp.item && sp.item.decorations, dur = d && d.playback && d.playback.duration_ms;
+  if (!dur || !sp.position) return;
+  const moving = sp.status === "playing" ? (sp.position.speed ?? 1) * (Date.now() - spRecvAt) : 0;
+  const pos = Math.min(dur, sp.position.position_ms + moving);
+  $("sp-bar").style.width = (100 * pos / dur) + "%";
+  $("sp-pos").textContent = mmss(pos); $("sp-dur").textContent = mmss(dur);
 }
 setInterval(updateProgress, 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") spConnect(); else if (spWs) spWs.close();
+});
+spConnect();
 
 /* ---------- refresh loop: only while the page is visible ---------- */
-const refreshAll = () => Promise.allSettled([refreshLight(), refreshSpotify(), refreshBt(), refreshVac()]);
+const refreshAll = () => Promise.allSettled([refreshLight(), refreshBt(), refreshVac()]);
 let timer = null;
 function schedule() {
   clearInterval(timer);

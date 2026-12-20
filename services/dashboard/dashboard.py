@@ -84,11 +84,11 @@ GROUPS = [
     },
     {
         "id": "music", "name": "Spotify & Discord",
-        "about": "Spotify Connect receiver, its playback controls and the Discord bot",
+        "about": "Spotify Connect receiver (Spotify Soloist) and the Discord bot",
         "units": [
-            ("raspotify.service", R, "Stops the music that is playing.", None),
+            ("soloist.service", R, "Stops the music that is playing.", None),
+            ("soloist-pulse.service", R, "Stops the music that is playing (Soloist's audio output).", None),
             ("dispotify.service", SWITCH, "Disconnects the bot from the voice channel.", None),
-            ("spotify.service", R, None, None),
         ],
     },
     {
