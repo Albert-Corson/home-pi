@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
-<title>Reminders</title>
+<title>Lists</title>
 <!-- Web app (home-screen / Dock shortcut): services/home/README.md -->
 <link rel="manifest" href="/_shared/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/_shared/icon-180.png">
@@ -14,171 +14,560 @@
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
 <script src="/_shared/swipe.js"></script>
-<!-- https://home.local/reminders/ (services/reminders): reminders sent as notifications to the devices
-     that enabled them. Relative URLs only (api/x): nginx strips the /reminders/ prefix. -->
+<!-- https://home.local/reminders/ (services/reminders): household lists (shopping, chores…) whose items can
+     expire and notify the devices that enabled notifications. Relative URLs only (api/x): nginx strips the
+     /reminders/ prefix. Self-contained: works with or without the nav bar in the same document. -->
 <style>
   /* Layout and app-specific parts only: colours, fonts and base styles come from home.css */
-  main { max-width: 680px; margin: 0 auto; padding: 16px; }
-  .card { margin-bottom: 12px; }
-  h2 { font-size: .95rem; margin: 0 0 10px; }
-  .note { font-size: .85rem; margin: 8px 0 0; }
-  .hint { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 12%, transparent); font-size: .9rem; }
-  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .fields .wide { grid-column: 1 / -1; }
-  .fields input, .fields select { width: 100%; min-width: 0; }
-  .fields label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--text-muted); }
-  .list { list-style: none; margin: 0; padding: 0; }
-  .list > li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
-  .list > li:first-child { border-top: 0; }
-  .list .grow { flex: 1; min-width: 0; }
-  .list .text { font-weight: 500; overflow-wrap: anywhere; }
-  .list .meta { font-size: .8rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 2px; }
-  .list button { padding: 6px 10px; font-size: .85rem; flex: none; }
-  .empty { color: var(--text-muted); font-size: .9rem; }
-  .err-text { color: var(--err); font-size: .85rem; overflow-wrap: anywhere; }
-  #toast {
-    position: fixed; left: 50%; bottom: calc(20px + var(--nav-bottom, env(safe-area-inset-bottom))); transform: translateX(-50%);
-    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px;
-    opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100% - 32px);
+  main { max-width: 680px; margin: 0 auto; padding: 12px 16px calc(84px + env(safe-area-inset-bottom)); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* ---- list switcher (wraps: nothing scrolls sideways, a horizontal swipe changes page) ---- */
+  .top { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+  .chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    height: 38px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 500;
+    background: var(--surface); color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;
   }
-  #toast.show { opacity: 1; }
+  .chip[aria-selected="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .chip .count { font-size: 12px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); text-align: center; line-height: 18px; }
+  .chip .count.err { background: var(--err); color: #fff; }
+  .chip.add { width: 38px; padding: 0; justify-content: center; font-size: 20px; font-weight: 400; }
+  .icon-btn { width: 40px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: transparent; border-color: transparent; color: var(--text-muted); flex: none; }
+  .notif-hint { font-size: 13px; color: var(--text-muted); margin: 0 0 10px; }
+  .notif-hint a { font-weight: 500; }
+
+  /* ---- items ---- */
+  .items { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .item { display: flex; align-items: center; min-height: 52px; border-top: 1px solid var(--border); transition: opacity .2s, background-color .6s; }
+  .item:first-child { border-top: 0; }
+  .item.tmp { opacity: .6; }
+  .item.done { opacity: 0; }
+  .item.done .text { text-decoration: line-through; }
+  .item.flash { background: color-mix(in srgb, var(--ok) 14%, transparent); transition: none; }
+  .tick { width: 52px; align-self: stretch; padding: 0; border: 0; border-radius: 0; background: none; display: flex; align-items: center; justify-content: center; flex: none; }
+  .tick span { width: 28px; height: 28px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text-muted) 60%, transparent); display: flex; align-items: center; justify-content: center; color: transparent; transition: background .15s, border-color .15s; }
+  .tick span svg { width: 16px; height: 16px; stroke-width: 3; }
+  .item.done .tick span, .item.flash .tick span { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .item-body {
+    flex: 1; min-width: 0; align-self: stretch; text-align: left; padding: 8px 14px 8px 0; border: 0; border-radius: 0;
+    background: none; white-space: normal; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  }
+  .item-body .text { font-size: 16px; overflow-wrap: anywhere; }
+  .item-body .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--text-muted); }
+  .item-body .meta .icon { width: 14px; height: 14px; }
+  .later-head { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 18px 4px 6px; }
+  .later .text { color: var(--text-muted); }
+  .empty { color: var(--text-muted); text-align: center; padding: 28px 12px; font-size: 14px; }
+
+  /* ---- add bar: fixed above the tab bar (thumb reach), lifted above the keyboard by script ---- */
+  .addbar {
+    position: fixed; left: 0; right: 0; bottom: var(--nav-bottom, env(safe-area-inset-bottom)); z-index: 40;
+    padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-top: 1px solid var(--border);
+  }
+  .addbar form { max-width: 648px; margin: 0 auto; display: flex; gap: 6px; align-items: center; }
+  .addbar input { flex: 1; min-width: 0; height: 44px; font-size: 16px; border-radius: 12px; padding: 0 12px; }
+  .addbar button { height: 44px; }
+  .addbar .icon-btn { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; width: 44px; }
+
+  /* ---- dialogs (editor, settings) ---- */
+  dialog {
+    width: min(460px, calc(100% - 20px)); max-height: calc(100% - 40px); padding: 0; overflow: auto;
+    background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px;
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, .4); }
+  .dlg-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .dlg-head h2 { flex: 1; font-size: 17px; margin: 0; }
+  .dlg-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--text-muted); }
+  .field input, .field select { height: 42px; color: var(--text); width: 100%; min-width: 0; }
+  .seg { display: flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .seg label { flex: 1; position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+  .seg span { display: block; text-align: center; padding: 9px 4px; font-size: 14px; color: var(--text-muted); cursor: pointer; }
+  .seg label + label span { border-left: 1px solid var(--border); }
+  .seg input:checked + span { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
+  .seg input:focus-visible + span { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -2px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .presets button { height: 36px; min-width: 48px; border-radius: 999px; }
+  .presets button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .switch-row { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .switch-row .grow { flex: 1; }
+  .switch-row input[type="time"] { height: 38px; }
+  .preview { font-size: 13px; color: var(--text-muted); margin-top: -6px; }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  .actions .grow { flex: 1; }
+  .actions button { height: 42px; padding: 0 16px; }
+  .section h3 { font-size: 14px; margin: 0 0 8px; }
+  .hint { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 12%, transparent); font-size: 14px; margin-top: 8px; }
+  .note { font-size: 13px; margin: 8px 0 0; }
+  .plain { list-style: none; margin: 0; padding: 0; }
+  .plain > li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .plain > li:first-child { border-top: 0; }
+  .plain .grow { flex: 1; min-width: 0; }
+  .plain .text { font-weight: 500; overflow-wrap: anywhere; }
+  .plain .meta { font-size: 12px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 2px; }
+  .plain button { height: 36px; padding: 0 10px; font-size: 14px; flex: none; }
+  .plain input { flex: 1; min-width: 0; height: 38px; }
+  .err-text { color: var(--err); font-size: 13px; overflow-wrap: anywhere; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: calc(76px + var(--nav-bottom, env(safe-area-inset-bottom))); transform: translateX(-50%); z-index: 60;
+    display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px);
+    background: var(--text); color: var(--bg); padding: 8px 8px 8px 16px; min-height: 44px; border-radius: 12px; font-size: 14px;
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  #toast.show { opacity: 1; pointer-events: auto; }
+  #toast-text { overflow-wrap: anywhere; padding-right: 8px; }
+  #toast button { background: transparent; border: 0; color: var(--bg); font-weight: 700; padding: 6px 10px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Reminders</h1>
-
-  <section class="card">
-    <h2>Notifications on this device</h2>
-    <div id="dev-status" class="muted">Checking…</div>
-    <div id="dev-hint" class="hint" hidden></div>
-    <div id="dev-controls" class="row" style="margin-top: 10px" hidden>
-      <input id="dev-label" placeholder="Device name" maxlength="40" style="flex: 1; min-width: 140px">
-      <button id="dev-enable" class="primary">Enable notifications</button>
-      <button id="dev-disable" hidden>Turn off</button>
-      <button id="dev-test" hidden>Send a test</button>
-    </div>
-    <p class="note muted">New device? <a href="/setup/">Set it up</a> first (once per device).</p>
-  </section>
-
-  <section class="card">
-    <h2>New reminder</h2>
-    <form id="add" class="fields">
-      <label class="wide">Reminder<input id="f-text" required maxlength="200" placeholder="Take the bins out" autocomplete="off"></label>
-      <label>Date<input id="f-date" type="date" required></label>
-      <label>Time<input id="f-time" type="time" required></label>
-      <label>Repeat<select id="f-repeat"><option value="none">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>
-      <div style="display: flex; align-items: end"><button class="primary" type="submit" style="width: 100%">Add</button></div>
-    </form>
-  </section>
-
-  <section class="card">
-    <h2>Upcoming</h2>
-    <ul id="upcoming" class="list"></ul>
-  </section>
-
-  <section class="card">
-    <h2>Devices</h2>
-    <ul id="devices" class="list"></ul>
-    <p class="note muted">Each device enables notifications itself, from this page.</p>
-  </section>
-
-  <section class="card" id="past-card" hidden>
-    <h2>Past</h2>
-    <ul id="past" class="list"></ul>
-  </section>
+  <h1 class="sr">Lists</h1>
+  <div class="top">
+    <div id="lists" class="chips" role="tablist" aria-label="Lists"></div>
+    <button id="gear" class="icon-btn" aria-label="Settings" title="Settings">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </div>
+  <p id="notif-hint" class="notif-hint" hidden>Notifications are off on this device. <a href="#" data-open-settings>Settings</a></p>
+  <div id="content"></div>
 </main>
-<div id="toast"></div>
+
+<div class="addbar" id="addbar">
+  <form id="add" autocomplete="off">
+    <input id="add-text" maxlength="200" placeholder="Add an item" aria-label="New item" autocapitalize="sentences">
+    <button type="button" id="add-more" class="icon-btn" aria-label="Add with a lifetime or a date" title="Lifetime, date, reminder">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+    </button>
+    <button type="submit" class="primary">Add</button>
+  </form>
+</div>
+
+<dialog id="editor" data-no-swipe>
+  <form id="edit-form" method="dialog">
+    <div class="dlg-head"><h2 id="edit-title">Item</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <label class="field">Item<input id="e-text" maxlength="200" required autocomplete="off"></label>
+      <label class="field">List<select id="e-list"></select></label>
+      <div class="seg" role="radiogroup" aria-label="Expiry">
+        <label><input type="radio" name="e-when" value="none"><span>No date</span></label>
+        <label><input type="radio" name="e-when" value="life"><span>Lifetime</span></label>
+        <label><input type="radio" name="e-when" value="date"><span>Date</span></label>
+      </div>
+      <div id="e-life" hidden>
+        <div class="presets" id="e-presets">
+          <button type="button" data-n="1" data-unit="d">1 d</button><button type="button" data-n="3" data-unit="d">3 d</button>
+          <button type="button" data-n="1" data-unit="w">1 w</button><button type="button" data-n="2" data-unit="w">2 w</button>
+          <button type="button" data-n="1" data-unit="m">1 mo</button>
+        </div>
+        <div class="two" style="margin-top: 10px">
+          <label class="field">Every<input id="e-n" type="number" inputmode="numeric" min="1" max="730" step="1"></label>
+          <label class="field">&nbsp;<select id="e-unit"><option value="d">days</option><option value="w">weeks</option><option value="m">months</option></select></label>
+        </div>
+        <label class="field" style="margin-top: 10px">Counting from (checking it restarts it)<input id="e-since" type="date"></label>
+      </div>
+      <div id="e-date" class="two" hidden>
+        <label class="field">Date<input id="e-day" type="date"></label>
+        <label class="field">Time<input id="e-time" type="time"></label>
+      </div>
+      <p id="e-preview" class="preview" hidden></p>
+      <div id="e-remind-row" class="switch-row" hidden>
+        <label class="switch"><input type="checkbox" id="e-remind"><span></span></label>
+        <label for="e-remind" class="grow" id="e-remind-label">Notify</label>
+        <input type="time" id="e-rtime" aria-label="Notification time">
+      </div>
+      <div class="actions">
+        <button type="button" id="e-delete" class="danger">Delete</button>
+        <span class="grow"></span>
+        <button type="submit" class="primary" id="e-save">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settings" data-no-swipe>
+  <div class="dlg-head"><h2>Settings</h2>
+    <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="dlg-body">
+    <section class="section">
+      <h3>Notifications on this device</h3>
+      <div id="dev-status" class="muted">Checking…</div>
+      <div id="dev-hint" class="hint" hidden></div>
+      <div id="dev-controls" class="row" style="margin-top: 10px; gap: 8px" hidden>
+        <input id="dev-label" placeholder="Device name" maxlength="40" style="flex: 1; min-width: 140px; height: 40px">
+        <button id="dev-enable" class="primary">Enable notifications</button>
+        <button id="dev-disable" hidden>Turn off</button>
+        <button id="dev-test" hidden>Send a test</button>
+      </div>
+      <p class="note muted">New device? <a href="/setup/">Set it up</a> first (once per device).</p>
+    </section>
+    <section class="section">
+      <h3>Devices</h3>
+      <ul id="devices" class="plain"></ul>
+      <p class="note muted">Each device enables notifications itself, from here.</p>
+    </section>
+    <section class="section">
+      <h3>Lists</h3>
+      <ul id="list-admin" class="plain"></ul>
+      <form id="new-list" class="row" style="margin-top: 8px; gap: 8px">
+        <input id="new-list-name" placeholder="New list" maxlength="40" autocomplete="off" style="flex: 1; min-width: 0; height: 40px">
+        <button type="submit">Add list</button>
+      </form>
+    </section>
+    <section class="section" id="history-card" hidden>
+      <h3>Past notifications</h3>
+      <ul id="history" class="plain"></ul>
+    </section>
+  </div>
+</dialog>
+
+<div id="toast" role="status"><span id="toast-text"></span><button id="toast-undo" hidden>Undo</button></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let state = null, mySub = null, reg = null;
+const ICON = {
+  check: `<svg class="icon" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  bell: `<svg class="icon" viewBox="0 0 24 24" aria-label="notifies"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>`,
+};
+let state = null, current = null, mySub = null, reg = null, deviceChecked = false, pending = 0, editing = null;
 
-function toast(text) {
-  const t = $("toast");
-  t.textContent = text;
-  t.classList.add("show");
+/* ---------- toast (with an optional Undo) ---------- */
+function toast(text, undo) {
+  $("toast-text").textContent = text;
+  $("toast-undo").hidden = !undo;
+  $("toast-undo").onclick = undo ? async () => {
+    $("toast").classList.remove("show");
+    while (pending) await new Promise(r => setTimeout(r, 50));   // the check itself must reach the Pi first
+    try { await api("api/items/undo", { id: undo }); } catch (e) { toast(e.message); }
+    await refresh(true);
+  } : null;
+  $("toast").classList.add("show");
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove("show"), 3500);
+  toast.timer = setTimeout(() => $("toast").classList.remove("show"), undo ? 5000 : 3500);
 }
 async function api(path, body) {
-  const r = await fetch(path, body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
+  let r;
+  try {
+    r = await fetch(path, body === undefined ? {} : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+  } catch { throw new Error("The Pi doesn't answer"); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
   return data;
 }
 
-/* ---------- dates: the server's wall-clock times (Europe/Paris), shown as they are ---------- */
+/* ---------- dates: wall-clock times (Europe/Paris, like this device), "YYYY-MM-DDTHH:MM" ---------- */
 const pad = n => String(n).padStart(2, "0");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-function when(at) {
-  const [date, time] = at.split("T");
-  const today = state.now.slice(0, 10);
-  const d = new Date(date + "T12:00");
-  const tomorrow = ymd(new Date(new Date(today + "T12:00").getTime() + 864e5));
-  const day = date === today ? "Today" : date === tomorrow ? "Tomorrow"
-    : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric" });
-  return `${day}, ${time}`;
+const nowLocal = () => { const d = new Date(); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const utc = day => { const [y, m, d] = day.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+const dayDiff = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+const fmtDay = day => new Date(day + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+function addLife(day, life) {   // same as the server's add_life
+  const [y, m, d] = day.split("-").map(Number);
+  if (life.unit === "m") {
+    const t = new Date(Date.UTC(y, m - 1 + life.n, 1));
+    const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+    t.setUTCDate(Math.min(d, last));
+    return t.toISOString().slice(0, 10);
+  }
+  return new Date(Date.UTC(y, m - 1, d + life.n * (life.unit === "w" ? 7 : 1))).toISOString().slice(0, 10);
 }
-const REPEAT = { daily: "every day", weekly: "every week" };
+const lifeDue = it => `${addLife(it.since.slice(0, 10), it.life)}T${it.time || "09:00"}`;
+const UNIT = { d: "d", w: "w", m: "mo" };
+const lifeText = l => `↻ ${l.n} ${UNIT[l.unit]}`;
+function inText(n) { return n < 14 ? `in ${n} d` : n < 60 ? `in ${Math.round(n / 7)} w` : `in ${Math.round(n / 30)} mo`; }
+function dueLabel(it) {
+  if (!it.due) return null;
+  const now = nowLocal(), today = now.slice(0, 10), day = it.due.slice(0, 10), t = it.due.slice(11);
+  const n = dayDiff(today, day);
+  if (it.due <= now) return { cls: "err", text: n <= -1 ? `${-n} d overdue` : it.life ? "expired" : `overdue · ${t}` };
+  if (n === 0) return { cls: "warn", text: it.life ? "today" : `today ${t}` };
+  if (n === 1) return { cls: "", text: it.life ? "tomorrow" : `tomorrow ${t}` };
+  return { cls: "", text: it.life ? inText(n) : `${fmtDay(day)} ${t}` };
+}
+/* Order: what needs doing now on top (expired/overdue and due today, oldest first), then the undated items in
+   the order they were added, then "Later": items due after today (lifetimes still running), soonest first. */
+function groups(items) {
+  const today = nowLocal().slice(0, 10), byDue = (a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+  const now = items.filter(i => !i.due || i.due.slice(0, 10) <= today);
+  return [now.filter(i => i.due).sort(byDue).concat(now.filter(i => !i.due)),
+          items.filter(i => i.due && i.due.slice(0, 10) > today).sort(byDue)];
+}
 
-/* ---------- lists ---------- */
+/* ---------- main view ---------- */
+const listName = id => state.lists.find(l => l.id === id)?.name ?? "";
+function pickList(id) {
+  if (!state.lists.some(l => l.id === id)) id = state.lists[0]?.id;
+  current = id;
+  localStorage.setItem("lists-current", id);
+  history.replaceState(null, "", "#list=" + id);
+}
+function row(it, later) {
+  const d = dueLabel(it);
+  const meta = [d ? `<span class="badge ${d.cls}">${esc(d.text)}</span>` : "", it.life ? `<span>${lifeText(it.life)}</span>` : "",
+                it.remind ? ICON.bell : ""].join("");
+  return `<li class="item${it._tmp ? " tmp" : ""}" data-id="${esc(it.id)}">
+    <button class="tick" data-check="${esc(it.id)}" aria-label="Done: ${esc(it.text)}"><span>${ICON.check}</span></button>
+    <button class="item-body" data-edit="${esc(it.id)}"><span class="text">${esc(it.text)}</span>${meta ? `<span class="meta">${meta}</span>` : ""}</button></li>`;
+}
 function render() {
-  const up = state.upcoming;
-  $("upcoming").innerHTML = up.length ? up.map(r => `<li><div class="grow"><div class="text">${esc(r.text)}</div>
-      <div class="meta"><span>${esc(when(r.at))}</span>${r.repeat !== "none" ? `<span class="badge">${REPEAT[r.repeat]}</span>` : ""}
-      ${r.last?.state === "missed" ? `<span class="badge warn">last one missed</span>` : ""}</div></div>
-      <button data-del="${esc(r.id)}">Delete</button></li>`).join("")
-    : `<li class="empty">Nothing planned.</li>`;
+  if (!state) return;
+  const now = nowLocal();
+  $("lists").innerHTML = state.lists.map(l => {
+    const [top] = groups(state.items.filter(i => i.list === l.id));
+    const late = top.filter(i => i.due && i.due <= now).length;
+    return `<button class="chip" role="tab" aria-selected="${l.id === current}" data-list="${esc(l.id)}">${esc(l.name)}${
+      top.length ? `<span class="count${late ? " err" : ""}">${top.length}</span>` : ""}</button>`;
+  }).join("") + `<button class="chip add" data-new-list aria-label="New list" title="New list">+</button>`;
+  const [top, later] = groups(state.items.filter(i => i.list === current));
+  $("content").innerHTML = (top.length ? `<ul class="items">${top.map(i => row(i)).join("")}</ul>`
+      : `<div class="items empty">${later.length ? "Nothing to do right now." : `Nothing in ${esc(listName(current))} yet. Add something below.`}</div>`)
+    + (later.length ? `<h2 class="later-head">Later</h2><ul class="items later">${later.map(i => row(i, true)).join("")}</ul>` : "");
+  $("add-text").placeholder = `Add to ${listName(current)}`;
+  const wantsPush = state.items.some(i => i.remind && i.due);
+  $("notif-hint").hidden = !(deviceChecked && wantsPush && !deviceOn());
+  if ($("settings").open) renderSettings(false);
+}
+async function refresh(force) {
+  if (pending && !force) return;           // an optimistic change is on its way: don't flash the old state
+  try {
+    state = await api("api/state");
+    if (!state.lists.some(l => l.id === current)) pickList(fromHash() || localStorage.getItem("lists-current"));
+    render(); renderDevice();
+  } catch (e) { toast("Couldn't load: " + e.message); }
+}
+const fromHash = () => new URLSearchParams(location.hash.slice(1)).get("list");
+addEventListener("hashchange", () => { const id = fromHash(); if (state && id && id !== current) { pickList(id); render(); } });
 
-  $("past-card").hidden = !state.past.length;
-  $("past").innerHTML = state.past.map(r => `<li><div class="grow"><div class="text">${esc(r.text)}</div>
-      <div class="meta"><span>${esc(when(r.at))}</span>${r.state === "missed"
-        ? `<span class="badge warn">missed (Pi was off)</span>`
-        : `<span class="badge ${r.delivered ? "ok" : "warn"}">sent to ${r.delivered} device${r.delivered === 1 ? "" : "s"}</span>`}</div></div>
-      <button data-del="${esc(r.id)}">Delete</button></li>`).join("");
+async function op(fn) {   // a change already shown on screen; on failure, the Pi's state comes back
+  pending++;
+  try { return await fn(); }
+  catch (e) { toast(e.message); await refresh(true); }
+  finally { pending--; }
+}
+async function checkItem(id) {
+  const it = state.items.find(i => i.id === id);
+  if (!it || it._tmp) return;
+  const li = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+  if (it.life) {
+    it.since = nowLocal(); it.due = lifeDue(it); it.notified = null;
+    render();
+    const nli = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+    nli?.classList.add("flash");
+    setTimeout(() => nli?.classList.remove("flash"), 700);
+    toast(`${it.text}: done · restarts, next ${inText(dayDiff(nowLocal().slice(0, 10), it.due.slice(0, 10)))}`, id);
+    await op(async () => { const r = await api("api/items/check", { id }); Object.assign(it, r.item); });
+  } else {
+    li?.classList.add("done");
+    toast(`Done: ${it.text}`, id);
+    await new Promise(r => setTimeout(r, 220));
+    state.items = state.items.filter(i => i !== it);
+    render();
+    await op(() => api("api/items/check", { id }));
+  }
+}
 
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-check],[data-edit],[data-list],[data-new-list],[data-open-settings],[data-close]");
+  if (!t) return;
+  if (t.dataset.check) checkItem(t.dataset.check);
+  else if (t.dataset.edit) { const it = state.items.find(i => i.id === t.dataset.edit); if (it && !it._tmp) openEditor(it); }
+  else if (t.dataset.list) { pickList(t.dataset.list); render(); scrollTo(0, 0); }
+  else if (t.hasAttribute("data-new-list")) newList(prompt("Name of the new list"));
+  else if (t.hasAttribute("data-open-settings")) { e.preventDefault(); openSettings(); }
+  else if (t.hasAttribute("data-close")) t.closest("dialog").close();
+});
+async function newList(name) {
+  if (!name || !name.trim()) return;
+  await op(async () => {
+    const l = await api("api/lists", { name });
+    state.lists.push(l); pickList(l.id); render();
+  });
+}
+
+/* ---------- add bar ---------- */
+$("add").addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = $("add-text").value.trim();
+  if (!text) return;
+  $("add-text").value = "";            // the keyboard stays up: type the next one
+  const tmp = { id: "tmp-" + Math.random().toString(36).slice(2), list: current, text, due: null, life: null, remind: false, _tmp: true };
+  state.items.push(tmp); render();
+  await op(async () => {
+    try { Object.assign(tmp, await api("api/items", { list: tmp.list, text }), { _tmp: false }); }
+    catch (err) { state.items = state.items.filter(i => i !== tmp); if (!$("add-text").value) $("add-text").value = text; throw err; }
+    render();
+  });
+});
+$("add-more").addEventListener("click", () => openEditor(null, $("add-text").value.trim()));
+// iOS: a fixed bar stays behind the keyboard; lift it to the visible area's bottom while the keyboard is up
+if (window.visualViewport) {
+  const lift = () => {
+    const kb = innerHeight - visualViewport.height - visualViewport.offsetTop;
+    $("addbar").style.bottom = kb > 60 ? kb + "px" : "";
+  };
+  visualViewport.addEventListener("resize", lift);
+  visualViewport.addEventListener("scroll", lift);
+}
+
+/* ---------- item editor ---------- */
+const when = () => document.querySelector('input[name="e-when"]:checked')?.value || "none";
+function setWhen(v) {
+  document.querySelector(`input[name="e-when"][value="${v}"]`).checked = true;
+  syncEditor();
+}
+function editorLife() { return { n: Math.max(1, parseInt($("e-n").value, 10) || 1), unit: $("e-unit").value }; }
+function syncEditor() {
+  const w = when();
+  $("e-life").hidden = w !== "life";
+  $("e-date").hidden = w !== "date";
+  $("e-remind-row").hidden = w === "none";
+  $("e-rtime").hidden = w !== "life";
+  $("e-remind-label").textContent = w === "life" ? "Notify when it expires, at" : "Notify at that time";
+  const l = editorLife();
+  for (const b of $("e-presets").children) b.setAttribute("aria-pressed", String(+b.dataset.n === l.n && b.dataset.unit === l.unit));
+  let preview = "";
+  if (w === "life" && $("e-since").value) {
+    const day = addLife($("e-since").value, l);
+    preview = `Expires ${fmtDay(day)}${dayDiff(nowLocal().slice(0, 10), day) < 0 ? " (already expired)" : ""}. Checking it restarts it.`;
+  } else if (w === "none") preview = "Checking it removes it from the list.";
+  else if (w === "date") preview = "A one-off: checking it removes it.";
+  $("e-preview").textContent = preview;
+  $("e-preview").hidden = !preview;
+}
+function openEditor(it, text) {
+  editing = it ? it.id : null;
+  const tomorrow = ymd(new Date(Date.now() + 864e5));
+  $("edit-title").textContent = it ? "Edit item" : "New item";
+  $("e-text").value = it ? it.text : text || "";
+  $("e-list").innerHTML = state.lists.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("");
+  $("e-list").value = it ? it.list : current;
+  $("e-n").value = it?.life?.n ?? 1;
+  $("e-unit").value = it?.life?.unit ?? "w";
+  $("e-since").value = it?.life ? it.since.slice(0, 10) : ymd(new Date());
+  $("e-day").value = !it?.life && it?.due ? it.due.slice(0, 10) : tomorrow;
+  $("e-time").value = !it?.life && it?.due ? it.due.slice(11) : "09:00";
+  $("e-rtime").value = it?.time || "09:00";
+  $("e-remind").checked = it ? !!it.remind : true;
+  $("e-delete").hidden = !it;
+  setWhen(it?.life ? "life" : it?.due ? "date" : "none");
+  $("editor").showModal();
+  if (!it && !text) $("e-text").focus();
+}
+$("edit-form").addEventListener("change", syncEditor);
+$("edit-form").addEventListener("input", e => { if (e.target.id === "e-n") syncEditor(); });
+$("e-presets").addEventListener("click", e => {
+  const b = e.target.closest("button[data-n]");
+  if (b) { $("e-n").value = b.dataset.n; $("e-unit").value = b.dataset.unit; syncEditor(); }
+});
+$("edit-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = $("e-text").value.trim(), w = when();
+  if (!text) return $("e-text").focus();
+  if (w === "date" && !$("e-day").value) return toast("Pick a date");
+  const p = { text, list: $("e-list").value, remind: w !== "none" && $("e-remind").checked };
+  if (w === "life") Object.assign(p, { life: editorLife(), since: $("e-since").value || ymd(new Date()), time: $("e-rtime").value || "09:00", due: null });
+  else Object.assign(p, { life: null, due: w === "date" ? `${$("e-day").value}T${$("e-time").value || "09:00"}` : null });
+  $("e-save").disabled = true;
+  try {
+    if (editing) {
+      const r = await api("api/items/update", { id: editing, ...p });
+      Object.assign(state.items.find(i => i.id === editing) || {}, r);
+    } else {
+      state.items.push(await api("api/items", p));
+      if ($("add-text").value.trim() === text) $("add-text").value = "";
+    }
+    if (!editing && p.list !== current) pickList(p.list);   // a new item: show the list it went to
+    $("editor").close();
+    render();
+  } catch (err) { toast(err.message); }
+  finally { $("e-save").disabled = false; }
+});
+$("e-delete").addEventListener("click", async () => {
+  const id = editing, it = state.items.find(i => i.id === id);
+  $("editor").close();
+  if (!it) return;
+  state.items = state.items.filter(i => i !== it);
+  render();
+  toast(`Deleted: ${it.text}`, id);
+  await op(() => api("api/items/delete", { id }));
+});
+for (const d of document.querySelectorAll("dialog"))   // a tap on the backdrop closes
+  d.addEventListener("click", e => { if (e.target === d) d.close(); });
+
+/* ---------- settings (gear) ---------- */
+function openSettings() { renderSettings(true); renderDevice(); $("settings").showModal(); }
+$("gear").addEventListener("click", openSettings);
+function when2(at) {
+  const today = nowLocal().slice(0, 10), day = at.slice(0, 10), n = dayDiff(today, day);
+  return `${n === 0 ? "Today" : n === -1 ? "Yesterday" : fmtDay(day)}, ${at.slice(11)}`;
+}
+function renderSettings(withLists) {
+  // The lists' name fields are left alone while open (a refresh would wipe what is being typed)
+  if (withLists || !$("list-admin").contains(document.activeElement)) {
+    $("list-admin").innerHTML = state.lists.map((l, i) => {
+      const n = state.items.filter(x => x.list === l.id).length;
+      return `<li><input value="${esc(l.name)}" maxlength="40" data-rename="${esc(l.id)}" aria-label="Name of the list">
+        <button data-move="${esc(l.id)}" data-dir="-1" aria-label="Move up" ${i ? "" : "disabled"}>↑</button>
+        <button data-move="${esc(l.id)}" data-dir="1" aria-label="Move down" ${i < state.lists.length - 1 ? "" : "disabled"}>↓</button>
+        <button data-del-list="${esc(l.id)}" data-count="${n}" ${state.lists.length > 1 ? "" : "disabled"}>Delete</button></li>`;
+    }).join("");
+  }
   const devs = state.devices;
   $("devices").innerHTML = devs.length ? devs.map(d => `<li><div class="grow"><div class="text">${esc(d.label)}
       ${mySub && d.endpoint === mySub.endpoint ? `<span class="badge ok">this device</span>` : ""}</div>
-      <div class="meta"><span>since ${esc(d.created.slice(0, 10))}</span>${d.last_ok ? `<span>last delivered ${esc(when(d.last_ok))}</span>` : ""}</div>
+      <div class="meta"><span>since ${esc(d.created.slice(0, 10))}</span>${d.last_ok ? `<span>last delivered ${esc(when2(d.last_ok))}</span>` : ""}</div>
       ${d.last_error ? `<div class="err-text">Last error: ${esc(d.last_error)}</div>` : ""}</div>
       <button data-unsub="${esc(d.id)}">Remove</button></li>`).join("")
-    : `<li class="empty">No device gets notifications yet.</li>`;
+    : `<li class="muted">No device gets notifications yet.</li>`;
+  $("history-card").hidden = !state.history.length;
+  $("history").innerHTML = state.history.map(h => `<li><div class="grow"><div class="text">${esc(h.text)}</div>
+      <div class="meta"><span>${esc(h.list)}</span><span>${esc(when2(h.at))}</span>${h.state === "missed"
+        ? `<span class="badge warn">missed (Pi was off)</span>`
+        : `<span class="badge ${h.delivered ? "ok" : "warn"}">sent to ${h.delivered} device${h.delivered === 1 ? "" : "s"}</span>`}</div></div></li>`).join("");
 }
-async function refresh() {
-  try { state = await api("api/state"); render(); renderDevice(); }
-  catch (e) { toast("Couldn't load: " + e.message); }
-}
-document.addEventListener("click", async e => {
-  const del = e.target.closest("[data-del]"), unsub = e.target.closest("[data-unsub]");
+$("settings").addEventListener("click", async e => {
+  const mv = e.target.closest("[data-move]"), del = e.target.closest("[data-del-list]"), unsub = e.target.closest("[data-unsub]");
   try {
-    if (del && confirm("Delete this reminder?")) { await api("api/reminders/delete", { id: del.dataset.del }); await refresh(); }
-    if (unsub && confirm("Stop notifications on this device? It can enable them again from this page.")) {
+    if (mv) { await api("api/lists/move", { id: mv.dataset.move, dir: +mv.dataset.dir }); await refresh(true); renderSettings(true); }
+    if (del) {
+      const name = listName(del.dataset.delList), n = +del.dataset.count;
+      if (!confirm(`Delete the list "${name}"${n ? ` and its ${n} item${n === 1 ? "" : "s"}` : ""}? This can't be undone.`)) return;
+      await api("api/lists/delete", { id: del.dataset.delList }); await refresh(true); renderSettings(true);
+    }
+    if (unsub && confirm("Stop notifications on this device? It can enable them again from Settings.")) {
       const d = state.devices.find(x => x.id === unsub.dataset.unsub);
       if (mySub && d && d.endpoint === mySub.endpoint) { await mySub.unsubscribe().catch(() => {}); mySub = null; }
-      await api("api/unsubscribe", { id: unsub.dataset.unsub }); await refresh();
+      await api("api/unsubscribe", { id: unsub.dataset.unsub }); await refresh(true);
     }
   } catch (err) { toast(err.message); }
 });
-
-/* ---------- new reminder ---------- */
-function resetForm() {
-  const next = new Date(Date.now() + 36e5);
-  $("f-date").value = ymd(next);
-  $("f-time").value = `${pad(next.getHours())}:00`;
-}
-$("add").addEventListener("submit", async e => {
+$("list-admin").addEventListener("change", async e => {
+  const id = e.target.dataset.rename;
+  if (!id) return;
+  const name = e.target.value.trim(), l = state.lists.find(x => x.id === id);
+  if (!name || !l) { e.target.value = l?.name || ""; return; }
+  try { Object.assign(l, await api("api/lists/update", { id, name })); render(); toast("Renamed"); }
+  catch (err) { toast(err.message); }
+});
+$("list-admin").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset.rename) e.target.blur(); });
+$("new-list").addEventListener("submit", async e => {
   e.preventDefault();
-  try {
-    await api("api/reminders", { text: $("f-text").value, date: $("f-date").value, time: $("f-time").value, repeat: $("f-repeat").value });
-    $("f-text").value = ""; $("f-repeat").value = "none"; resetForm();
-    toast("Reminder added");
-    await refresh();
-  } catch (err) { toast(err.message); }
+  const name = $("new-list-name").value.trim();
+  if (!name) return;
+  try { const l = await api("api/lists", { name }); $("new-list-name").value = ""; state.lists.push(l); renderSettings(true); render(); toast(`List "${l.name}" added`); }
+  catch (err) { toast(err.message); }
 });
 
 /* ---------- this device: service worker + Web Push ---------- */
@@ -210,23 +599,26 @@ function diag(event, extra) {
   fetch("api/diag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).catch(() => {});
 }
 function hint(html) { $("dev-hint").innerHTML = html || ""; $("dev-hint").hidden = !html; }
+function deviceOn() {
+  return !!mySub && "Notification" in window && Notification.permission === "granted"
+    && !!state && state.devices.some(d => d.endpoint === mySub.endpoint);
+}
 function renderDevice() {
   const block = blocker();
   if (block) { $("dev-status").textContent = "Notifications are not available here."; hint(block); return; }
   if (!reg) return;
   $("dev-controls").hidden = false;
   const perm = Notification.permission;
-  const on = !!mySub && perm === "granted";
-  const known = on && state && state.devices.some(d => d.endpoint === mySub.endpoint);
-  $("dev-status").innerHTML = on && known ? `<span class="badge ok">On</span> This device gets the reminders.`
+  const on = deviceOn();
+  $("dev-status").innerHTML = on ? `<span class="badge ok">On</span> This device gets the notifications.`
     : perm === "denied" ? `<span class="badge err">Blocked</span> Notifications are refused for this app.`
-    : `<span class="badge">Off</span> This device doesn't get the reminders.`;
+    : `<span class="badge">Off</span> This device doesn't get the notifications.`;
   hint(perm === "denied" ? (isIOS ? "Allow them in Settings → Notifications → this app (its Home Screen name, e.g. Home Pi, with the blue house icon), then reopen this page. Not listed? Delete the icon, add it again from https://home.local, and tap Enable again."
     : "Allow notifications for home.local in the browser's settings (Safari: Settings → Websites → Notifications), then reload.") : "");
-  $("dev-label").hidden = on && known;
-  $("dev-enable").hidden = on && known;
+  $("dev-label").hidden = on;
+  $("dev-enable").hidden = on;
   $("dev-enable").disabled = perm === "denied";
-  $("dev-disable").hidden = $("dev-test").hidden = !(on && known);
+  $("dev-disable").hidden = $("dev-test").hidden = !on;
 }
 const keyBytes = b64 => Uint8Array.from(atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(-b64.length & 3)), c => c.charCodeAt(0));
 async function sendSub(sub, label) {
@@ -253,7 +645,7 @@ $("dev-enable").addEventListener("click", async () => {
     await sendSub(sub, label);
     mySub = sub;
     toast("Notifications on");
-    await refresh();
+    await refresh(true);
   } catch (err) { diag("enable-failed", { error: err.message }); toast("Couldn't enable: " + err.message); }
   finally { btn.disabled = false; renderDevice(); }
 });
@@ -264,7 +656,7 @@ $("dev-disable").addEventListener("click", async () => {
     mySub = null;
     if (endpoint) await api("api/unsubscribe", { endpoint });
     toast("Notifications off");
-    await refresh();
+    await refresh(true);
   } catch (err) { toast(err.message); }
 });
 $("dev-test").addEventListener("click", async () => {
@@ -273,33 +665,36 @@ $("dev-test").addEventListener("click", async () => {
     const r = results[0];
     toast(!r ? "This device isn't registered" : r.status >= 200 && r.status < 300 ? "Sent: it should show up in a few seconds"
       : `Failed: ${r.status || "network"} ${r.reason}`);
-    await refresh();
+    await refresh(true);
   } catch (err) { toast(err.message); }
 });
 async function setupDevice() {
   diag("load");
-  if (blocker()) return renderDevice();
   try {
-    reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-    await navigator.serviceWorker.ready;
-    mySub = await reg.pushManager.getSubscription();
-    if (mySub && Notification.permission === "granted") {
-      // Keep the Pi's list in step (subscriptions can be renewed by the push service)
-      await sendSub(mySub, localStorage.getItem("reminders-label") || "").catch(() => {});
+    if (blocker()) return;
+    try {
+      reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+      mySub = await reg.pushManager.getSubscription();
+      if (mySub && Notification.permission === "granted") {
+        // Keep the Pi's list in step (subscriptions can be renewed by the push service)
+        await sendSub(mySub, localStorage.getItem("reminders-label") || "").catch(() => {});
+      }
+    } catch (err) {
+      $("dev-status").textContent = "Notifications are not available here.";
+      hint(`The notification service couldn't start (${esc(err.message)}). Does this device trust home.local? <a href="/setup/">Set it up</a>.`);
+      reg = null;
+      return;
     }
-  } catch (err) {
-    $("dev-status").textContent = "Notifications are not available here.";
-    hint(`The notification service couldn't start (${esc(err.message)}). Does this device trust home.local? <a href="/setup/">Set it up</a>.`);
-    return;
-  }
-  $("dev-label").value = localStorage.getItem("reminders-label") || guessLabel();
-  await refresh();
+    $("dev-label").value = localStorage.getItem("reminders-label") || guessLabel();
+    await refresh(true);
+  } finally { deviceChecked = true; render(); renderDevice(); }
 }
 
-resetForm();
-refresh().then(setupDevice);
-setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 30000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(); });
+current = fromHash() || localStorage.getItem("lists-current");
+refresh(true).then(setupDevice);
+setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 </script>
 </body>
 </html>

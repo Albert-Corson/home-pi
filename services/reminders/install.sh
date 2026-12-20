@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the reminders service (Web Push notifications) on the Raspberry Pi.
+# Install the reminders service (household lists + Web Push notifications) on the Raspberry Pi.
 # Run on the Pi from this directory, after services/home/install.sh (HTTPS, which Web Push needs): ./install.sh
 # Listens on 127.0.0.1:8087, published as https://home.local/reminders/ by nginx (services/home), which
 # also serves its service worker at /sw.js.

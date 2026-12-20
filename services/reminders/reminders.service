@@ -1,5 +1,5 @@
 [Unit]
-Description=Reminders: Web Push notifications to the home.local web app (https://home.local/reminders/, port 8087)
+Description=Lists and reminders: household lists whose items notify the home.local web app (https://home.local/reminders/, port 8087)
 Wants=network-online.target
 After=network-online.target
 
@@ -7,7 +7,7 @@ After=network-online.target
 ExecStart=/usr/bin/python3 /opt/reminders/reminders.py
 Restart=always
 RestartSec=5
-# System user created by install.sh. State: data.json (reminders, devices) and vapid.pem (the key every
+# System user created by install.sh. State: data.json (lists, items, devices) and vapid.pem (the key every
 # device's subscription is tied to: backed up by system/backup.sh)
 User=reminders
 Group=reminders

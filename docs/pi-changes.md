@@ -4,6 +4,13 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Reminders become lists (data.json version 2)
+
+`services/reminders` reinstalled (restart): lists with items that have an optional lifetime (checking resets it)
+or due date, notification at expiry. `/var/lib/reminders/data.json` migrated to version 2 at start; the old file is
+kept as `/var/lib/reminders/data.v1.json`. Revert: stop `reminders`, put `data.v1.json` back as `data.json`,
+reinstall `services/reminders` from the commit before this entry (changes made since are lost).
+
 ## 2026-12-20 — Swipe library: every page, target and current page emphasised
 
 `swipe.js` and `home.css` replaced in `/opt/home/shared/` (static, no restart). Revert: reinstall them from the

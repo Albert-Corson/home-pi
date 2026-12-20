@@ -21,7 +21,9 @@ self.addEventListener("notificationclick", e => {
   e.notification.close();
   const url = new URL(e.notification.data?.url || "/reminders/", self.location.origin).href;
   e.waitUntil((async () => {
-    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    // Top-level windows only (not pages in iframes); the URL may carry the list to show (#list=<id>)
+    const wins = (await self.clients.matchAll({ type: "window", includeUncontrolled: true }))
+      .filter(w => w.frameType !== "nested");
     const same = wins.find(w => w.url === url) || wins[0];
     if (same) {
       await same.focus();
