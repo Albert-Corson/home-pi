@@ -88,6 +88,7 @@ GROUPS = [
         "units": [
             ("soloist.service", R, "Stops the music that is playing.", None),
             ("soloist-pulse.service", R, "Stops the music that is playing (Soloist's audio output).", None),
+            ("soloist-history.service", R, None, None),
             ("dispotify.service", SWITCH, "Disconnects the bot from the voice channel.", None),
         ],
     },

@@ -151,7 +151,7 @@ Without a backup:
 ```bash
 systemctl --failed                          # nothing
 systemctl is-active pihole-FTL soloist dispotify bluetooth bluealsa bluealsa-aplay \
-    btstatus wizlight robovac soloist soloist-pulse dashboard nginx home-mdns dispotify-bt-watchdog.timer
+    btstatus wizlight robovac soloist soloist-pulse soloist-history dashboard nginx home-mdns dispotify-bt-watchdog.timer
 sudo pihole-FTL --config dns.hosts          # mabbox.bytel.fr + home.local
 dig +short @127.0.0.1 example.com           # Pi-hole answers
 bluetoothctl devices Paired                 # XGIMI MoGo 2 Pro, EDIFIER R1280DBs

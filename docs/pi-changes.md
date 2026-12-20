@@ -4,6 +4,13 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Recent playlists on the Spotify page (`soloist-history.service`)
+
+New unit `soloist-history` (`/opt/soloist/history.py`, user `soloist`, state `/var/lib/soloist-history`) and an nginx
+location `= /spotify/recent.json`. Revert: `sudo systemctl disable --now soloist-history`, remove
+`/etc/systemd/system/soloist-history.service`, `/opt/soloist/history.py` and `/var/lib/soloist-history`, reinstall
+`services/home` and `services/soloist/www` from an earlier commit.
+
 ## 2026-12-20 — Spotify Soloist replaces Raspotify; Web API service and now-playing hook removed
 
 After the trial (measurements in `services/soloist/README.md`): Soloist renamed to the device "Raspotify",
