@@ -1,5 +1,5 @@
 [Unit]
-Description=Home dashboard: links, Pi health, service status and restarts (http://home.local, behind nginx)
+Description=Home dashboard: links, Pi health, service status and restarts (https://home.local, behind nginx)
 Wants=network-online.target
 After=network-online.target
 
@@ -13,7 +13,7 @@ RestartSec=5
 User=dashboard
 Group=dashboard
 SupplementaryGroups=systemd-journal video
-# Served at http://home.local/ by nginx (services/home)
+# Served at https://home.local/system/ by nginx (services/home)
 Environment=PYTHONUNBUFFERED=1 DASHBOARD_PORT=8083
 CapabilityBoundingSet=
 MemoryMax=40M

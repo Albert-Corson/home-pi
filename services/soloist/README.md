@@ -19,7 +19,7 @@ Constraints found:
   downloaded, never committed. Check: `journalctl -u soloist-update`; the remaining days are logged at each start.
 - The key-creating account needs Premium.
 
-## Spotify page: http://home.local/spotify/
+## Spotify page: https://home.local/spotify/
 
 `www/index.html` (static, installed in `/opt/soloist/www`, served by `services/home`'s nginx) is Soloist's "head",
 over its WebSocket API (`/_soloist/ws`). It exposes **every native Soloist feature**, no Spotify developer app:

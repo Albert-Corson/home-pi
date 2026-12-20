@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install the Roborock vacuum web control on the Raspberry Pi.
 # Run on the Pi from this directory: ./install.sh
-# The page is then on http://home.local/vacuum/ (port 8082 behind nginx, see services/home).
+# The page is then on https://home.local/vacuum/ (port 8082 behind nginx, see services/home).
 # First visit asks for the Roborock account e-mail and the code it receives.
 
 set -e
@@ -32,7 +32,7 @@ sudo systemctl restart robovac
 
 sleep 4
 if systemctl is-active --quiet robovac; then
-    echo "✓ robovac running: http://home.local/vacuum/"
+    echo "✓ robovac running: https://home.local/vacuum/"
 else
     echo "✗ robovac failed to start: journalctl -u robovac -n 50"
     exit 1

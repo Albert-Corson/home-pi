@@ -1,6 +1,6 @@
 # Raspberry Pi — deployed services
 
-Inventory of everything running on the Pi, as of **2026-12-09** (checked live over SSH; home.local added 2026-12-19).
+Inventory of everything running on the Pi, as of **2026-12-09** (checked live over SSH; home.local added 2026-12-19, HTTPS and reminders 2026-12-20).
 Read this before changing anything on the Pi: the services share one small machine,
 one audio card, one Wi-Fi/Bluetooth chip and ~416 MB of RAM.
 
@@ -35,7 +35,8 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **btstatus** | BT receiver page: status, paired devices, pairing, target source, "reset Bluetooth" button | `btstatus`, `dispotify-bt-reset` (oneshot, = watchdog `--force`) | **8081**, `home.local/bluetooth/` | `services/bluetooth/status/` → `/opt/btstatus`, state `/var/lib/btstatus/target`, installer `status/install.sh` | root | ≤40 MB |
 | **wizlight** | WiZ bulb control: web app, auto-on at dusk when someone is home (phone presence), optionally dims when a chosen Bluetooth device connects (set in the web app) | `wizlight` | **8080**, `home.local/light/` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac` | **8082**, `home.local/vacuum/` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
-| **home** | http://home.local: home page with each app's main controls, nginx reverse proxy (one path per app), shared look `/_shared/`, the `home.local` name | `nginx` (+ drop-in), `home-mdns` | **80**, `home.local` | `services/home/` → `/etc/nginx/sites-available/home`, `/opt/home/shared`, `/opt/home/www` | root + www-data | ~10 MB, ≤40 MB |
+| **home** | https://home.local: home page with each app's main controls, nginx reverse proxy (one path per app), shared look `/_shared/`, the `home.local` name, HTTPS with our own CA and its setup page | `nginx` (+ drop-in), `home-mdns`, `home-tls-renew.timer` | **443**, **80** (setup page + redirects), `home.local` | `services/home/` → `/etc/nginx/sites-available/home`, `/etc/nginx/snippets/home-setup.conf`, `/opt/home/shared`, `/opt/home/www`, `/opt/home/setup`; CA `/etc/home-ca`, certificate `/etc/nginx/home-tls` (`tls.sh` → `/usr/local/sbin/home-tls`) | root + www-data | ~10 MB, ≤40 MB |
+| **reminders** | Reminders sent as Web Push notifications to the devices that enabled them; `/api/notify` for the Pi's services | `reminders` | **8087** (127.0.0.1), `home.local/reminders/`, service worker `/sw.js` | `services/reminders/` → `/opt/reminders`, state `/var/lib/reminders` (`data.json`, VAPID key `vapid.pem`) | `reminders` (system user) | ~25 MB, ≤50 MB |
 | **Soloist** | Spotify Connect receiver "Raspotify" (Spotify Soloist, the official client; replaced Raspotify/librespot on 2026-12-20) | `soloist`, `soloist-pulse` (private PulseAudio → `multi_output`), `soloist-history` (last 10 playlists for the page), `soloist-update.timer` | WebSocket **8086** (127.0.0.1), page `home.local/spotify/` | `services/soloist/` → `/usr/local/bin/soloist` (downloaded from Spotify, expires after 90 days: `soloist-update.timer` refreshes it weekly), `/opt/soloist/pulse.pa`, state `/var/lib/soloist`, `/var/lib/soloist-history` | `soloist` (system user, group `audio`) | pulse ~5 MB, soloist ~26 MB, history ~12 MB; ~25 % CPU while playing |
 | **dashboard** | System page: Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard` | **8083**, `home.local/system/` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
@@ -44,13 +45,15 @@ Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`
 `serial-getty@ttyS0`, `man-db.timer`; cloud-init is off (`/etc/cloud/cloud-init.disabled`). `/etc/systemd/system/pulseaudio.service` exists but is **disabled**
 (leftover; BlueALSA is used instead — don't enable it, it would fight over the audio card).
 
-**One name for every web app: http://home.local** (since 2026-12-19). nginx on port 80 maps paths to apps
-(`/` home page with each app's main controls, `/light/`, `/spotify/`, `/bluetooth/`, `/vacuum/`, `/pihole/`, `/system/` dashboard)
+**One name for every web app: https://home.local** (since 2026-12-19; HTTPS since 2026-12-20, with our own CA that
+each device trusts once from http://home.local/setup/). nginx on port 443 maps paths to apps
+(`/` home page with each app's main controls, `/light/`, `/spotify/`, `/bluetooth/`, `/vacuum/`, `/reminders/`, `/pihole/`, `/system/` dashboard)
 and strips the prefix; details and the rules
 for apps behind it in `services/home/README.md`. The per-app names (`light.local`, `bluetooth.local`,
 `vacuum.local`, `pidash.local`) and their `*-mdns` units are gone. `pihole.local` is the Pi's hostname (SSH).
 Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard, 8084 Pi-hole (loopback only,
-`webserver.port` in `/etc/pihole/pihole.toml`; no HTTPS since 2026-12-19). 8086 Soloist's WebSocket (loopback; 8085 was the removed Web API service). **Next free: 8087.**
+`webserver.port` in `/etc/pihole/pihole.toml`; no HTTPS since 2026-12-19). 8086 Soloist's WebSocket (loopback; 8085 was the removed Web API service),
+8087 reminders (loopback). **Next free: 8088.** Ports 80 and 443 are nginx's.
 
 ## Per-service notes
 
@@ -59,7 +62,7 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
   Since the B-box serves DNS, only the Pi itself and 192.168.1.133 (unidentified, set by hand) query it.
 - Local DNS records live in `dns.hosts` (read: `sudo pihole-FTL --config dns.hosts`): `mabbox.bytel.fr`
   (192.168.1.254) and `home.local` → 192.168.1.200. Installers rewrite the whole list — keep the others when you add one.
-- Admin UI at http://home.local/pihole/ through nginx (`webserver.paths.prefix = "/pihole"`). Side effect: the
+- Admin UI at https://home.local/pihole/ through nginx (`webserver.paths.prefix = "/pihole"`). Side effect: the
   `pihole` CLI commands that use the API (`enable`/`disable`, list edits, `-q`, `arpflush`) fail ("API not available", confirmed 2026-12-19; use the web UI or `curl 127.0.0.1:8084/api/…`); see
   `services/home/README.md`.
 - Since 2026-12-09 the house gets DHCP and DNS from the B-box: only the Pi itself (and devices set by hand)
@@ -163,6 +166,22 @@ User docs and the contract for apps behind it in `services/home/README.md`.
   Pages are used on phone and desktop, as a web app (home-screen / Dock shortcut): see "Phone, desktop and web app"
   in `services/home/README.md`.
 
+- **HTTPS with our own CA** (2026-12-20, for Web Push): "Home Pi CA" (`/etc/home-ca`, name-constrained to
+  `home.local` and 192.168.1.200) signs home.local's certificate (800 days, renewed by `home-tls-renew.timer`
+  under 60 days left). Each device trusts the CA once from http://home.local/setup/ (port 80 serves only that page
+  and redirects the rest). The CA key is in `secrets.tar.age`: **restore it before reinstalling**, or every device
+  must trust a new CA. Details in `services/home/README.md`, HTTPS.
+
+### reminders
+User docs and gotchas in `services/reminders/README.md`.
+- Web Push by hand (VAPID + RFC 8291 encryption with `python3-cryptography`; Debian has no `pywebpush`). The
+  Pi POSTs to Apple's/Google's/Mozilla's push services: needs internet and DNS (it retries for an hour).
+- iOS: only the Home Screen web app opened from https gets notifications, and each device enables them itself.
+- The VAPID key (`/var/lib/reminders/vapid.pem`) and the device list are backed up: a new key = every device
+  must enable notifications again.
+- `POST http://127.0.0.1:8087/api/notify {"title", "body", "url"}` lets any service on the Pi notify every
+  device (refused through nginx). Not used by any service yet.
+
 ### dashboard
 User docs in `services/dashboard/README.md`.
 - Runs unprivileged; restarts are authorised by a polkit rule generated from `GROUPS` in `dashboard.py`
@@ -182,7 +201,7 @@ User docs in `services/dashboard/README.md`.
 | Wi-Fi (same chip) | everything networked | Keep power saving off. Heavy Wi-Fi traffic can cause BT dropouts |
 | DNS / Pi-hole | whole house + every service needing internet | Units needing DNS at boot: `After=pihole-FTL.service` is not enough (it's `Type=simple`); wait for resolution or retry without a start limit (see `services/dispotify/dispotify.service`) |
 | System D-Bus | wizlight, chime, avahi-publish | `DynamicUser=` units **can't** reach the system bus on this Pi → use a real system user (`useradd --system`) |
-| RAM (~416 MB) | all | Set `MemoryMax=`; robovac ~90 MB, Pi-hole ~30 MB, wizlight ~26 MB, nginx ~7 MB (one worker) |
+| RAM (~416 MB) | all | Set `MemoryMax=`; robovac ~90 MB, Pi-hole ~30 MB, wizlight ~26 MB, reminders ~25 MB, nginx ~7 MB (one worker) |
 
 ## Conventions for a new service
 
@@ -192,7 +211,7 @@ Follow the wizlight/robovac pattern:
 - Install to `/opt/<name>`, config in `/etc/<name>.json`, state via `StateDirectory=` (`/var/lib/<name>`).
 - Dedicated system user, hardening (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`), `MemoryMax=`.
 - Standard library only when possible (no venv); otherwise a venv in `/opt/<name>/venv`.
-- Web UI on the next free 808x port, served at `http://home.local/<path>/`: add a `location` to
+- Web UI on the next free 808x port, served at `https://home.local/<path>/`: add a `location` to
   `services/home/nginx-home.conf` and a link (with an icon) to `LINKS` in `services/home/shared/nav.js`. No per-app name.
 - Its pages use relative URLs (`api/x`, never `/api/x`), include the shared head (viewport, manifest, icon,
   `/_shared/home.css`, `/_shared/nav.js`, `/_shared/swipe.js`: contract in `services/home/README.md`) and work on a phone as a web app.
@@ -211,8 +230,12 @@ Follow the wizlight/robovac pattern:
   and forget devices, runs as root;
   the dashboard can restart the services listed in its polkit rule, including Pi-hole).
 - SSH: `PasswordAuthentication yes`, `PermitRootLogin without-password`. Recommended (not done): password login off, root login `no`.
-- nginx (home.local) listens on IPv4 only on purpose. Other services listen on IPv6 too and the Pi has a public IPv6; there is no firewall on the Pi (no ufw/nftables).
+- nginx (home.local, ports 80 and 443) listens on IPv4 only on purpose. Other services listen on IPv6 too and the Pi has a public IPv6; there is no firewall on the Pi (no ufw/nftables).
   Only the B-box IPv6 firewall protects them, and it hasn't been checked.
+- Our CA is trusted by the household's devices: whoever gets its key (`/etc/home-ca/ca.key`, root-only, and the
+  backup) could impersonate home.local to them. Its name constraints keep it from vouching for any other site
+  (enforced by Apple's trust evaluation, checked with `security verify-cert` on 2026-12-20).
+- Reminders' `/api/notify` trusts any local process (loopback, no `X-Forwarded-For`).
 - Remote access: a Tailscale setup was discussed, **nothing deployed**. Plan if done: no port opened on the B-box,
   `*.home.arpa` names in Pi-hole with Tailscale split DNS (`.local` doesn't work over Tailscale),
   `--advertise-routes=192.168.1.200/32`, ACL limited to the phone, `tailscale serve` only (never `funnel`).

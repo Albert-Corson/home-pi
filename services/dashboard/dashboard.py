@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""System dashboard for the Raspberry Pi (http://home.local/system/): health of the Pi
+"""System dashboard for the Raspberry Pi (https://home.local/system/): health of the Pi
 and of each service, logs, and restart buttons.
 
   GET  /                 the page (index.html)
@@ -48,6 +48,8 @@ GROUPS = [
     {
         "id": "pihole", "name": "Pi-hole",
         "about": "DNS ad-blocking (devices set to use it)",
+        # (href, text): a link under the card's title (Pi-hole isn't in the phone's tab bar)
+        "link": ("/pihole/", "Open the Pi-hole admin"),
         "units": [
             ("pihole-FTL.service", R, "DNS stops for a few seconds for the Pi's services and devices using Pi-hole.", None),
         ],
@@ -93,12 +95,21 @@ GROUPS = [
         ],
     },
     {
+        "id": "reminders", "name": "Reminders",
+        "about": "Reminders and Web Push notifications to the devices",
+        "units": [
+            ("reminders.service", R, "Reminders due during the restart are sent a few seconds late.", None),
+        ],
+    },
+    {
         "id": "system", "name": "System",
         "about": "home.local (web entry point), this dashboard and name announcements",
+        "link": ("/setup/", "Set up a device for https://home.local"),
         "units": [
             ("nginx.service", R, "Every page on home.local goes away for a few seconds.", None),
             ("dashboard.service", R, "This page goes away for a few seconds.", None),
             ("home-mdns.service", R, None, None),
+            ("home-tls-renew.timer", None, None, ["-u", "home-tls-renew.service"]),
             ("avahi-daemon.service", R, "The .local names disappear for a few seconds on Apple devices.", None),
         ],
     },
@@ -367,7 +378,7 @@ class Sampler:
             u["warning"] = warning
             units.append(u)
         return {
-            "id": group["id"], "name": group["name"], "about": group["about"],
+            "id": group["id"], "name": group["name"], "about": group["about"], "link": group.get("link"),
             "units": units,
             "actions": [{k: a[k] for k in ("id", "label", "warning")} for a in group.get("actions", [])],
         }

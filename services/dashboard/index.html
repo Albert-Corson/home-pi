@@ -222,7 +222,8 @@ function renderGroups() {
     const actions = g.actions.length ? `<div class="actions">${g.actions.map((a) =>
       `<button data-action="${esc(a.id)}" ${busy.has(a.id) ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div>` : "";
     return `<section class="card"><div class="card-head">
-        <div class="grow"><h3>${esc(g.name)}</h3><div class="muted small">${esc(g.about)}</div></div>${pill}
+        <div class="grow"><h3>${esc(g.name)}</h3><div class="muted small">${esc(g.about)}</div>${g.link
+          ? `<a class="small" href="${esc(g.link[0])}">${esc(g.link[1])}</a>` : ""}</div>${pill}
       </div>${units}${actions}</section>`;
   }).join("");
   // keep the log boxes scrolled to the newest lines

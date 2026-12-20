@@ -37,7 +37,7 @@ sudo install -d /opt/soloist
 sudo install -m 644 pulse.pa /opt/soloist/
 sudo install -m 755 history.py /opt/soloist/  # recent playlists for the page (soloist-history.service)
 sudo install -d /opt/soloist/www
-sudo install -m 644 www/index.html /opt/soloist/www/  # http://home.local/spotify/ (served by services/home's nginx)
+sudo install -m 644 www/index.html /opt/soloist/www/  # https://home.local/spotify/ (served by services/home's nginx)
 sudo install -m 644 soloist-pulse.service soloist.service soloist-history.service soloist-update.service soloist-update.timer \
     /etc/systemd/system/
 sudo install -d -o soloist -g soloist -m 700 /var/lib/soloist

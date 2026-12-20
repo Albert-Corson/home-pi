@@ -1,5 +1,5 @@
 [Unit]
-Description=Remembers the last playlists played on Soloist (http://home.local/spotify/)
+Description=Remembers the last playlists played on Soloist (https://home.local/spotify/)
 After=soloist.service
 
 [Service]

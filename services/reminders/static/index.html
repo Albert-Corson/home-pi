@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+<title>Reminders</title>
+<!-- Web app (home-screen / Dock shortcut): services/home/README.md -->
+<link rel="manifest" href="/_shared/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/_shared/icon-180.png">
+<link rel="icon" href="/_shared/icon.svg">
+<!-- Shared look and nav of home.local (served by the proxy, hence the absolute path) -->
+<link rel="stylesheet" href="/_shared/home.css">
+<script src="/_shared/nav.js" defer></script>
+<script src="/_shared/swipe.js"></script>
+<!-- https://home.local/reminders/ (services/reminders): reminders sent as notifications to the devices
+     that enabled them. Relative URLs only (api/x): nginx strips the /reminders/ prefix. -->
+<style>
+  /* Layout and app-specific parts only: colours, fonts and base styles come from home.css */
+  main { max-width: 680px; margin: 0 auto; padding: 16px; }
+  .card { margin-bottom: 12px; }
+  h2 { font-size: .95rem; margin: 0 0 10px; }
+  .note { font-size: .85rem; margin: 8px 0 0; }
+  .hint { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 12%, transparent); font-size: .9rem; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fields .wide { grid-column: 1 / -1; }
+  .fields input, .fields select { width: 100%; min-width: 0; }
+  .fields label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--text-muted); }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list > li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+  .list > li:first-child { border-top: 0; }
+  .list .grow { flex: 1; min-width: 0; }
+  .list .text { font-weight: 500; overflow-wrap: anywhere; }
+  .list .meta { font-size: .8rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 2px; }
+  .list button { padding: 6px 10px; font-size: .85rem; flex: none; }
+  .empty { color: var(--text-muted); font-size: .9rem; }
+  .err-text { color: var(--err); font-size: .85rem; overflow-wrap: anywhere; }
+  #toast {
+    position: fixed; left: 50%; bottom: calc(20px + var(--nav-bottom, env(safe-area-inset-bottom))); transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100% - 32px);
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reminders</h1>
+
+  <section class="card">
+    <h2>Notifications on this device</h2>
+    <div id="dev-status" class="muted">Checking…</div>
+    <div id="dev-hint" class="hint" hidden></div>
+    <div id="dev-controls" class="row" style="margin-top: 10px" hidden>
+      <input id="dev-label" placeholder="Device name" maxlength="40" style="flex: 1; min-width: 140px">
+      <button id="dev-enable" class="primary">Enable notifications</button>
+      <button id="dev-disable" hidden>Turn off</button>
+      <button id="dev-test" hidden>Send a test</button>
+    </div>
+    <p class="note muted">New device? <a href="/setup/">Set it up</a> first (once per device).</p>
+  </section>
+
+  <section class="card">
+    <h2>New reminder</h2>
+    <form id="add" class="fields">
+      <label class="wide">Reminder<input id="f-text" required maxlength="200" placeholder="Take the bins out" autocomplete="off"></label>
+      <label>Date<input id="f-date" type="date" required></label>
+      <label>Time<input id="f-time" type="time" required></label>
+      <label>Repeat<select id="f-repeat"><option value="none">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>
+      <div style="display: flex; align-items: end"><button class="primary" type="submit" style="width: 100%">Add</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Upcoming</h2>
+    <ul id="upcoming" class="list"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Devices</h2>
+    <ul id="devices" class="list"></ul>
+    <p class="note muted">Each device enables notifications itself, from this page.</p>
+  </section>
+
+  <section class="card" id="past-card" hidden>
+    <h2>Past</h2>
+    <ul id="past" class="list"></ul>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let state = null, mySub = null, reg = null;
+
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 3500);
+}
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+}
+
+/* ---------- dates: the server's wall-clock times (Europe/Paris), shown as they are ---------- */
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function when(at) {
+  const [date, time] = at.split("T");
+  const today = state.now.slice(0, 10);
+  const d = new Date(date + "T12:00");
+  const tomorrow = ymd(new Date(new Date(today + "T12:00").getTime() + 864e5));
+  const day = date === today ? "Today" : date === tomorrow ? "Tomorrow"
+    : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric" });
+  return `${day}, ${time}`;
+}
+const REPEAT = { daily: "every day", weekly: "every week" };
+
+/* ---------- lists ---------- */
+function render() {
+  const up = state.upcoming;
+  $("upcoming").innerHTML = up.length ? up.map(r => `<li><div class="grow"><div class="text">${esc(r.text)}</div>
+      <div class="meta"><span>${esc(when(r.at))}</span>${r.repeat !== "none" ? `<span class="badge">${REPEAT[r.repeat]}</span>` : ""}
+      ${r.last?.state === "missed" ? `<span class="badge warn">last one missed</span>` : ""}</div></div>
+      <button data-del="${esc(r.id)}">Delete</button></li>`).join("")
+    : `<li class="empty">Nothing planned.</li>`;
+
+  $("past-card").hidden = !state.past.length;
+  $("past").innerHTML = state.past.map(r => `<li><div class="grow"><div class="text">${esc(r.text)}</div>
+      <div class="meta"><span>${esc(when(r.at))}</span>${r.state === "missed"
+        ? `<span class="badge warn">missed (Pi was off)</span>`
+        : `<span class="badge ${r.delivered ? "ok" : "warn"}">sent to ${r.delivered} device${r.delivered === 1 ? "" : "s"}</span>`}</div></div>
+      <button data-del="${esc(r.id)}">Delete</button></li>`).join("");
+
+  const devs = state.devices;
+  $("devices").innerHTML = devs.length ? devs.map(d => `<li><div class="grow"><div class="text">${esc(d.label)}
+      ${mySub && d.endpoint === mySub.endpoint ? `<span class="badge ok">this device</span>` : ""}</div>
+      <div class="meta"><span>since ${esc(d.created.slice(0, 10))}</span>${d.last_ok ? `<span>last delivered ${esc(when(d.last_ok))}</span>` : ""}</div>
+      ${d.last_error ? `<div class="err-text">Last error: ${esc(d.last_error)}</div>` : ""}</div>
+      <button data-unsub="${esc(d.id)}">Remove</button></li>`).join("")
+    : `<li class="empty">No device gets notifications yet.</li>`;
+}
+async function refresh() {
+  try { state = await api("api/state"); render(); renderDevice(); }
+  catch (e) { toast("Couldn't load: " + e.message); }
+}
+document.addEventListener("click", async e => {
+  const del = e.target.closest("[data-del]"), unsub = e.target.closest("[data-unsub]");
+  try {
+    if (del && confirm("Delete this reminder?")) { await api("api/reminders/delete", { id: del.dataset.del }); await refresh(); }
+    if (unsub && confirm("Stop notifications on this device? It can enable them again from this page.")) {
+      const d = state.devices.find(x => x.id === unsub.dataset.unsub);
+      if (mySub && d && d.endpoint === mySub.endpoint) { await mySub.unsubscribe().catch(() => {}); mySub = null; }
+      await api("api/unsubscribe", { id: unsub.dataset.unsub }); await refresh();
+    }
+  } catch (err) { toast(err.message); }
+});
+
+/* ---------- new reminder ---------- */
+function resetForm() {
+  const next = new Date(Date.now() + 36e5);
+  $("f-date").value = ymd(next);
+  $("f-time").value = `${pad(next.getHours())}:00`;
+}
+$("add").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("api/reminders", { text: $("f-text").value, date: $("f-date").value, time: $("f-time").value, repeat: $("f-repeat").value });
+    $("f-text").value = ""; $("f-repeat").value = "none"; resetForm();
+    toast("Reminder added");
+    await refresh();
+  } catch (err) { toast(err.message); }
+});
+
+/* ---------- this device: service worker + Web Push ---------- */
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+function guessLabel() {
+  const ua = navigator.userAgent;
+  if (/iPad/.test(ua) || (isIOS && !/iPhone/.test(ua))) return "iPad";
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/Android/.test(ua)) return "Android";
+  if (/Mac/.test(ua)) return "Mac";
+  if (/Windows/.test(ua)) return "PC";
+  return "Device";
+}
+function blocker() {
+  if (location.protocol !== "https:" || !isSecureContext)
+    return `Notifications need <b>https://home.local</b>. <a href="/setup/">Set up this device</a> first.`;
+  if (isIOS && !standalone)
+    return `On iPhone and iPad, notifications only work in the Home Screen app: in Safari, tap Share → <b>Add to Home Screen</b>, then open it from the Home Screen and come back here. <a href="/setup/">Help</a>`;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+    return `This browser can't receive notifications. On iPhone, it needs iOS 16.4 or later.`;
+  return null;
+}
+function hint(html) { $("dev-hint").innerHTML = html || ""; $("dev-hint").hidden = !html; }
+function renderDevice() {
+  const block = blocker();
+  if (block) { $("dev-status").textContent = "Notifications are not available here."; hint(block); return; }
+  if (!reg) return;
+  $("dev-controls").hidden = false;
+  const perm = Notification.permission;
+  const on = !!mySub && perm === "granted";
+  const known = on && state && state.devices.some(d => d.endpoint === mySub.endpoint);
+  $("dev-status").innerHTML = on && known ? `<span class="badge ok">On</span> This device gets the reminders.`
+    : perm === "denied" ? `<span class="badge err">Blocked</span> Notifications are refused for this app.`
+    : `<span class="badge">Off</span> This device doesn't get the reminders.`;
+  hint(perm === "denied" ? (isIOS ? "Allow them in Settings → Notifications → Home (the app's name), then reopen this page."
+    : "Allow notifications for home.local in the browser's settings (Safari: Settings → Websites → Notifications), then reload.") : "");
+  $("dev-label").hidden = on && known;
+  $("dev-enable").hidden = on && known;
+  $("dev-enable").disabled = perm === "denied";
+  $("dev-disable").hidden = $("dev-test").hidden = !(on && known);
+}
+const keyBytes = b64 => Uint8Array.from(atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(-b64.length & 3)), c => c.charCodeAt(0));
+async function sendSub(sub, label) {
+  await api("api/subscribe", { subscription: sub.toJSON(), label });
+}
+$("dev-enable").addEventListener("click", async () => {
+  const btn = $("dev-enable");
+  btn.disabled = true;
+  try {
+    // Asked from the tap itself (iOS refuses a permission request without a user gesture)
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("Notifications were not allowed"); return; }
+    const key = keyBytes(state.vapid_public_key);
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      // Subscribed with another key (the Pi's key was replaced): start over
+      const old = sub.options?.applicationServerKey;
+      if (old && new Uint8Array(old).join() !== key.join()) { await sub.unsubscribe(); sub = null; }
+    }
+    sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const label = $("dev-label").value.trim() || guessLabel();
+    localStorage.setItem("reminders-label", label);
+    await sendSub(sub, label);
+    mySub = sub;
+    toast("Notifications on");
+    await refresh();
+  } catch (err) { toast("Couldn't enable: " + err.message); }
+  finally { btn.disabled = false; renderDevice(); }
+});
+$("dev-disable").addEventListener("click", async () => {
+  try {
+    const endpoint = mySub?.endpoint;
+    await mySub?.unsubscribe();
+    mySub = null;
+    if (endpoint) await api("api/unsubscribe", { endpoint });
+    toast("Notifications off");
+    await refresh();
+  } catch (err) { toast(err.message); }
+});
+$("dev-test").addEventListener("click", async () => {
+  try {
+    const { results } = await api("api/test", { endpoint: mySub.endpoint });
+    const r = results[0];
+    toast(!r ? "This device isn't registered" : r.status >= 200 && r.status < 300 ? "Sent: it should show up in a few seconds"
+      : `Failed: ${r.status || "network"} ${r.reason}`);
+    await refresh();
+  } catch (err) { toast(err.message); }
+});
+async function setupDevice() {
+  if (blocker()) return renderDevice();
+  try {
+    reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+    mySub = await reg.pushManager.getSubscription();
+    if (mySub && Notification.permission === "granted") {
+      // Keep the Pi's list in step (subscriptions can be renewed by the push service)
+      await sendSub(mySub, localStorage.getItem("reminders-label") || "").catch(() => {});
+    }
+  } catch (err) {
+    $("dev-status").textContent = "Notifications are not available here.";
+    hint(`The notification service couldn't start (${esc(err.message)}). Does this device trust home.local? <a href="/setup/">Set it up</a>.`);
+    return;
+  }
+  $("dev-label").value = localStorage.getItem("reminders-label") || guessLabel();
+  await refresh();
+}
+
+resetForm();
+refresh().then(setupDevice);
+setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(); });
+</script>
+</body>
+</html>

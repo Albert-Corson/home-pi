@@ -27,7 +27,7 @@ set_cfg dhcp.start 192.168.1.1
 set_cfg dhcp.end 192.168.1.200
 set_cfg dhcp.router 192.168.1.254
 
-# Admin only through nginx at http://home.local/pihole/ (port 80 is nginx's): loopback port 8084,
+# Admin only through nginx at https://home.local/pihole/ (ports 80 and 443 are nginx's): loopback port 8084,
 # links prefixed with /pihole. services/home/install.sh sets the same two values.
 set_cfg webserver.port '127.0.0.1:8084o,[::1]:8084o'
 set_cfg webserver.paths.prefix /pihole

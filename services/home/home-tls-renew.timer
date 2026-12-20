@@ -1,0 +1,10 @@
+[Unit]
+Description=Monthly check of home.local's HTTPS certificate
+
+[Timer]
+OnCalendar=monthly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+<title>Set up this device</title>
+<link rel="apple-touch-icon" href="/_shared/icon-180.png">
+<link rel="icon" href="/_shared/icon.svg">
+<link rel="stylesheet" href="/_shared/home.css">
+<!-- http://home.local/setup/ (services/home/setup): makes a device trust the Home Pi CA, so it can open
+     https://home.local (needed for notifications). Served over plain HTTP too (port 80), since a device that
+     doesn't trust the CA yet gets a warning on https. No nav bar or swipe on purpose: their links go to https,
+     which an untrusted device can't open. No manifest either: don't make a web app from this http page.
+     The CA files next to it are written by tls.sh. -->
+<style>
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  .card { margin-bottom: 12px; }
+  h2 { font-size: 1rem; margin: 0 0 8px; }
+  h3 { font-size: .9rem; margin: 14px 0 6px; }
+  ol { margin: 8px 0 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .big { display: block; width: 100%; padding: 12px; font-size: 16px; font-weight: 600; text-align: center; }
+  a.big { border-radius: 10px; text-decoration: none; }
+  a.big.primary { background: var(--accent); color: #fff; }
+  a.big.plain { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  #status { display: flex; align-items: center; gap: 12px; }
+  #status .icon { font-size: 28px; line-height: 1; flex: none; }
+  #status .label { font-weight: 600; }
+  .menu { font-weight: 600; }
+  .stack { display: grid; gap: 8px; margin-top: 10px; }
+  .muted.small { font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Set up this device</h1>
+  <p class="muted">Do this once on each iPhone, iPad and Mac. It lets the device open <b>https://home.local</b>
+    safely, which notifications need.</p>
+
+  <section class="card">
+    <div id="status"><span class="icon" id="st-icon">…</span>
+      <div><div class="label" id="st-label">Checking this device…</div><div class="muted small" id="st-sub"></div></div></div>
+    <div class="stack">
+      <a class="big primary" id="open" href="https://home.local/" hidden>Open https://home.local</a>
+      <button id="again">Check again</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>1. Install the certificate</h2>
+    <h3>iPhone or iPad (in Safari)</h3>
+    <a class="big primary" href="home-pi.mobileconfig">Install the certificate</a>
+    <ol>
+      <li>Safari asks to download a configuration profile: tap <span class="menu">Allow</span>, then <span class="menu">Close</span>.</li>
+      <li>Open <span class="menu">Settings</span>. Tap <span class="menu">Profile Downloaded</span> near the top
+        (or <span class="menu">General → VPN &amp; Device Management → Home Pi</span>).</li>
+      <li>Tap <span class="menu">Install</span>, enter your passcode, tap <span class="menu">Install</span> again, then <span class="menu">Done</span>.</li>
+      <li>Go to <span class="menu">Settings → General → About → Certificate Trust Settings</span>.
+        Turn on <span class="menu">Home Pi CA</span>, then tap <span class="menu">Continue</span>.</li>
+    </ol>
+
+    <h3>Mac</h3>
+    <a class="big plain" href="home-pi-ca.crt" download>Download the certificate</a>
+    <ol>
+      <li>Open <span class="menu">home-pi-ca.crt</span> from Downloads: Keychain Access adds it.</li>
+      <li>In Keychain Access, double-click <span class="menu">Home Pi CA</span>, open <span class="menu">Trust</span>,
+        set <span class="menu">When using this certificate</span> to <span class="menu">Always Trust</span>.
+        Close the window and enter your password.</li>
+    </ol>
+    <p class="muted small">Then come back here: the check at the top turns green.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Use the app from https</h2>
+    <ol>
+      <li>Remove the old Home app (Home Screen or Dock): it opens the old http address.</li>
+      <li>Open <b>https://home.local</b> in Safari (button at the top).</li>
+      <li>iPhone or iPad: <span class="menu">Share → Add to Home Screen</span>.
+        Mac: <span class="menu">File → Add to Dock</span>.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>3. Turn on notifications</h2>
+    <p>Open the app (from the Home Screen on iPhone), go to <span class="menu">Reminders</span> and tap
+      <span class="menu">Enable notifications</span>.</p>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const host = location.hostname || "home.local";
+$("open").href = `https://${host}/`;
+$("open").textContent = `Open https://${host}`;
+
+// The device trusts the CA if an https request to the Pi goes through: a no-cors fetch fails on an
+// untrusted certificate and succeeds (opaque answer) otherwise
+async function check() {
+  $("st-icon").textContent = "…"; $("st-label").textContent = "Checking this device…"; $("st-sub").textContent = "";
+  let ok = location.protocol === "https:";
+  if (!ok) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    try {
+      await fetch(`https://${host}/setup/ok?t=${Date.now()}`, { mode: "no-cors", cache: "no-store", signal: ctl.signal });
+      ok = true;
+    } catch { ok = false; }
+    clearTimeout(timer);
+  }
+  $("st-icon").textContent = ok ? "✓" : "✗";
+  $("st-icon").style.color = ok ? "var(--ok)" : "var(--warn)";
+  $("st-label").textContent = ok ? "This device trusts home.local" : "Not trusted yet";
+  $("st-sub").textContent = ok ? "Next: step 2 below." : "Follow step 1 below, then check again.";
+  $("open").hidden = !ok;
+}
+$("again").addEventListener("click", check);
+// Back from Settings / Keychain Access: check again
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+check();
+</script>
+</body>
+</html>

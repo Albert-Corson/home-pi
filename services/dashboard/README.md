@@ -1,6 +1,6 @@
 # System dashboard
 
-The technical page of **http://home.local/system/** (served by nginx, see `services/home/`; the home page `/`
+The technical page of **https://home.local/system/** (served by nginx, see `services/home/`; the home page `/`
 holds the everyday controls).
 
 - **Pi health**: CPU, load, memory, swap (zram), temperature and throttling (`vcgencmd`), storage, Wi-Fi signal,

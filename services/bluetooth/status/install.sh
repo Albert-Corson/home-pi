@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the Bluetooth receiver page, served at http://home.local/bluetooth/ by the
+# Install the Bluetooth receiver page, served at https://home.local/bluetooth/ by the
 # home.local proxy (port 8081 on the Pi). Shows the connection, audio delay,
 # reception and dropouts; manages paired devices, pairing and the target source;
 # resets the Bluetooth chip. Run after services/bluetooth/setup.sh.
@@ -22,4 +22,4 @@ echo "✓ Files installed"
 sudo systemctl daemon-reload
 sudo systemctl enable btstatus.service
 sudo systemctl restart btstatus.service
-echo "✓ Running on port 8081 (http://home.local/bluetooth/)"
+echo "✓ Running on port 8081 (https://home.local/bluetooth/)"

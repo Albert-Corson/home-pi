@@ -1,6 +1,6 @@
 # Rebuilding the Pi from scratch
 
-How to wipe the SD card and get back the Pi exactly as it runs today (state of **2026-12-19**).
+How to wipe the SD card and get back the Pi exactly as it runs today (state of **2026-12-20**).
 Secrets, pairings and Pi-hole's state are backed up **in this repo**, encrypted, in `secrets.tar.age`, by
 [`system/backup.sh`](../system/backup.sh) (date in `secrets/BACKUP_DATE` once decrypted). If they are missing or stale, the
 steps still work; the "no backup" notes say what has to be redone by hand.
@@ -79,7 +79,9 @@ All installers below run from `~/home-pi`, as `acorson` (they call `sudo` themse
 ## 4. Install, in this order
 
 Order matters: the Bluetooth setup defines `projector_dmix`, which `/etc/asound.conf` and Soloist's PulseAudio use;
-Pi-hole must have left port 80 before nginx is installed; the dashboard, then `services/home`, go last.
+Pi-hole must have left port 80 before nginx is installed; the dashboard, then `services/home` (HTTPS), then
+`services/reminders` (Web Push needs HTTPS) go last. **Restore the CA before `services/home`**: otherwise its installer
+makes a new one, and every iPhone and Mac has to trust it again (setup page) and re-enable notifications.
 
 ```bash
 cd ~/home-pi
@@ -94,13 +96,16 @@ curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, u
 `sudo pihole setpassword`. Either way, check `sudo pihole-FTL --config webserver.port` says `…8084…` (not 80).
 
 ```bash
-./services/bluetooth/status/install.sh     # http://home.local/bluetooth/ (port 8081)
+./services/bluetooth/status/install.sh     # https://home.local/bluetooth/ (port 8081)
 ./services/dispotify/install.sh            # venv + packages; then .env (below) and the unit
 ./services/wizlight/install.sh             # port 8080
 ./services/robovac/install.sh              # port 8082 (Pillow builds slowly on the Zero)
 ./services/soloist/install.sh              # Spotify Connect "Raspotify" (Soloist + private PulseAudio); API key: its README
 ./services/dashboard/install.sh            # port 8083
-./services/home/install.sh                 # nginx: http://home.local (+ /light/ /bluetooth/ /vacuum/ /pihole/)
+# With a backup from 2026-12-20 or later: the CA and home.local's certificate first (the installer reuses them)
+sudo tar xzf ~/pi-files.tgz -C / etc/home-ca etc/nginx/home-tls
+./services/home/install.sh                 # nginx: https://home.local (+ /light/ /bluetooth/ /vacuum/ /pihole/ …), http://home.local/setup/
+./services/reminders/install.sh            # port 8087, https://home.local/reminders/
 ```
 
 Dispotify unit (after its `.env` exists):
@@ -117,7 +122,7 @@ The bot was off on the old Pi (turned off from `home.local/system/`, not backed 
 With `~/pi-files.tgz` on the Pi (tar paths have no leading `/`):
 
 ```bash
-sudo systemctl stop bluetooth wizlight robovac soloist dispotify
+sudo systemctl stop bluetooth wizlight robovac soloist dispotify reminders
 # Bluetooth pairings (source devices, Edifier speaker) and BlueALSA volumes. Same Pi = same adapter address.
 # The target source (/var/lib/btstatus/target) is not backed up: pick it again on the Bluetooth page.
 sudo tar xzf ~/pi-files.tgz -C / var/lib/bluetooth var/lib/bluealsa
@@ -127,22 +132,27 @@ sudo chown -R --reference=/var/lib/wizlight /var/lib/wizlight
 # robovac: Roborock session and device key
 sudo tar xzf ~/pi-files.tgz -C / var/lib/robovac
 sudo chown -R robovac:robovac /var/lib/robovac && sudo chmod 600 /var/lib/robovac/auth.json
+# reminders: the VAPID key the devices' subscriptions are tied to, the reminders and the device list
+sudo tar xzf ~/pi-files.tgz -C / var/lib/reminders && sudo chown -R reminders:reminders /var/lib/reminders
 # Soloist: API key and Spotify session
 sudo tar xzf ~/pi-files.tgz -C / var/lib/soloist && sudo chown -R soloist:soloist /var/lib/soloist
 # Discord token (the backup may hold it under either path)
 sudo tar xzf ~/pi-files.tgz -C /tmp home/acorson
 find /tmp/home -name .env -exec install -m 600 -o acorson -g acorson {} ~/home-pi/services/dispotify/.env \;
 sudo rm -rf /tmp/home ~/pi-files.tgz ~/pihole-teleporter.zip
-sudo systemctl start bluetooth wizlight robovac soloist dispotify
+sudo systemctl start bluetooth wizlight robovac soloist dispotify reminders
 sudo systemctl restart bluealsa bluealsa-aplay
 ```
 
 Without a backup:
-- **Bluetooth**: on http://home.local/bluetooth/, "Open pairing", pick "Dispotify" on the source device
+- **Bluetooth**: on https://home.local/bluetooth/, "Open pairing", pick "Dispotify" on the source device
   (TV…) and "Set as target"; same window for the Edifier speaker (or `./services/bluetooth/pair.sh`).
-- **wizlight**: add the phone again on http://home.local/light/ (presence list).
-- **robovac**: log in once on http://home.local/vacuum/ (Roborock e-mail + code).
+- **wizlight**: add the phone again on https://home.local/light/ (presence list).
+- **robovac**: log in once on https://home.local/vacuum/ (Roborock e-mail + code).
 - **Soloist**: its API key (`services/soloist/README.md`), then pick "Raspotify" once in the Spotify app.
+- **HTTPS / reminders**: a new CA was made: on each iPhone and Mac, remove the old "Home Pi" profile
+  (Settings → General → VPN & Device Management) or certificate (Keychain Access), go through
+  http://home.local/setup/ again, then enable notifications again on the Reminders page.
 - **Discord**: token from the Discord developer portal (`services/dispotify/setup_discord_bot.md`) into
   `services/dispotify/.env` (template `.env.example`).
 
@@ -151,15 +161,17 @@ Without a backup:
 ```bash
 systemctl --failed                          # nothing
 systemctl is-active pihole-FTL soloist dispotify bluetooth bluealsa bluealsa-aplay \
-    btstatus wizlight robovac soloist soloist-pulse soloist-history dashboard nginx home-mdns dispotify-bt-watchdog.timer
+    btstatus wizlight robovac soloist soloist-pulse soloist-history dashboard nginx home-mdns dispotify-bt-watchdog.timer \
+    home-tls-renew.timer reminders
+sudo openssl x509 -in /etc/home-ca/ca.crt -noout -fingerprint -sha256   # same CA as before the wipe (devices still trust it)
 sudo pihole-FTL --config dns.hosts          # mabbox.bytel.fr + home.local
 dig +short @127.0.0.1 example.com           # Pi-hole answers
 bluetoothctl devices Paired                 # XGIMI MoGo 2 Pro, EDIFIER R1280DBs
 free -m                                     # ~280 MB used of 416 with everything running
 ```
 
-Then from the Mac: http://home.local shows every service green (and its top bar opens each app); play something on the "Raspotify" Spotify
-Connect device (speakers), `!join` in Discord, connect the Bluetooth source device.
+Then from the Mac: https://home.local opens without a warning and the System page shows every service green (and its top bar opens each app); play something on the "Raspotify" Spotify
+Connect device (speakers), `!join` in Discord, connect the Bluetooth source device, "Send a test" on the Reminders page.
 
 ## What differs from the pre-wipe Pi
 

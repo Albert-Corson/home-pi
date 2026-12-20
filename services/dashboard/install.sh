@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install the home dashboard on the Raspberry Pi.
 # Run on the Pi from this directory: ./install.sh
-# It listens on port 8083; nginx (services/home) serves it as http://home.local/system/.
+# It listens on port 8083; nginx (services/home) serves it as https://home.local/system/.
 #
 # Rerun after adding a service to GROUPS in dashboard.py: the polkit rule that
 # allows the restarts is generated from that list.
@@ -34,7 +34,7 @@ sudo systemctl restart dashboard
 
 sleep 3
 if systemctl is-active --quiet dashboard; then
-    echo "✓ dashboard running on port 8083 (http://home.local/system/ once services/home is installed)"
+    echo "✓ dashboard running on port 8083 (https://home.local/system/ once services/home is installed)"
 else
     echo "✗ dashboard failed to start: journalctl -u dashboard -n 50"
     exit 1

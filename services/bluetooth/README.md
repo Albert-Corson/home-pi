@@ -1,6 +1,6 @@
 # Bluetooth receiver (source device audio)
 
-The Pi acts as a Bluetooth speaker (A2DP sink) named "Dispotify": audio from a Bluetooth source device (a TV, a projector, a phone) is played on the wired speakers. Everything day to day — which device is connected, adding a device, choosing which one the Pi calls — is done from the web page at http://home.local/bluetooth/. Install from the repo root, on the Pi:
+The Pi acts as a Bluetooth speaker (A2DP sink) named "Dispotify": audio from a Bluetooth source device (a TV, a projector, a phone) is played on the wired speakers. Everything day to day — which device is connected, adding a device, choosing which one the Pi calls — is done from the web page at https://home.local/bluetooth/. Install from the repo root, on the Pi:
 
 ```bash
 # Find the card name of the wired speakers (word after "card N:")

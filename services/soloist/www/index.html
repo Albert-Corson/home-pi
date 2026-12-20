@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
 <script src="/_shared/swipe.js"></script>
-<!-- http://home.local/spotify/: the "head" of Spotify Soloist (headless Spotify Connect client, device "Raspotify").
+<!-- https://home.local/spotify/: the "head" of Spotify Soloist (headless Spotify Connect client, device "Raspotify").
      Static, served by nginx from /opt/soloist/www; everything goes through Soloist's local WebSocket API
      (/_soloist/ws → 127.0.0.1:8086), which this page exposes in full (no Spotify developer app needed).
      Reference: https://developer.spotify.com/personal/documentation/soloist/reference/websocket-api -->
@@ -203,7 +203,7 @@ function send(command, extra) {
 const fetchQueue = () => { lastQueueFetch = Date.now(); return send("get_queue", { limit: queueAll ? 0 : 20 }); };  // 0 = whole queue
 function connect() {
   if (document.visibilityState !== "visible" || (ws && ws.readyState <= WebSocket.OPEN)) return;
-  ws = new WebSocket(`ws://${location.host}/_soloist/ws`);
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/_soloist/ws`);
   render();
   ws.onopen = () => { retry = 1000; send("get_auth_state"); send("get_state"); fetchQueue(); };
   ws.onmessage = e => {

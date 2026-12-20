@@ -4,6 +4,30 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — HTTPS for home.local (own CA), setup page, reminders with Web Push (DRAFT: adjust after deploy)
+
+For notifications on the iPhones (iOS only delivers Web Push to a Home Screen web app from https). Free option:
+our own CA, trusted once per device from http://home.local/setup/.
+- `services/home/install.sh`: new `/usr/local/sbin/home-tls` (`tls.sh`), CA in `/etc/home-ca/` (EC P-256, 10 years,
+  name-constrained to home.local / 192.168.1.200), certificate in `/etc/nginx/home-tls/` (800 days), units
+  `home-tls-renew.service` + `.timer` (monthly), `/opt/home/setup/` (page, `home-pi-ca.crt`, `home-pi.mobileconfig`),
+  `/etc/nginx/snippets/home-setup.conf`; nginx site rewritten: everything on **443** (HTTP/2), port 80 keeps only
+  `/setup/` and `/_shared/`, sends `/` to `/setup/` and redirects the rest to https (302). Pages rebuild the
+  Soloist WebSocket URL from the page's scheme (`wss:`). Old http Home Screen/Dock shortcuts now land on the setup
+  page: each device re-adds its web app from https.
+- New service `reminders` (`services/reminders/`): system user `reminders`, `/opt/reminders`, unit `reminders`
+  (127.0.0.1:8087), state `/var/lib/reminders` (VAPID key, data); `python3-cryptography` (already installed);
+  nginx `/reminders/` and `/sw.js`. nav.js gains Reminders; Pi-hole leaves the phone's tab bar (linked from the
+  System page). Dashboard: Reminders group, `home-tls-renew.timer`, links; polkit rule regenerated.
+- `system/backup.sh` now also saves `/etc/home-ca`, `/etc/nginx/home-tls`, `/var/lib/reminders` (rerun after deploy).
+
+Revert: `sudo systemctl disable --now reminders home-tls-renew.timer`, `sudo rm /etc/systemd/system/reminders.service
+/etc/systemd/system/home-tls-renew.* /usr/local/sbin/home-tls /etc/nginx/snippets/home-setup.conf`,
+`sudo rm -r /opt/reminders /opt/home/setup /var/lib/reminders`, `sudo userdel reminders`, then reinstall
+`services/home` and `services/dashboard` from the commit before this entry (nginx back to plain HTTP on port 80).
+Keep `/etc/home-ca` unless the devices' trust is to be dropped too (then also remove the "Home Pi" profile on
+each iPhone and the certificate in each Mac's Keychain Access).
+
 ## 2026-12-20 — Swipe: library as a stack of horizontal rows
 
 `swipe.js` and `home.css` replaced in `/opt/home/shared/` (static, no restart). Revert: reinstall them from the

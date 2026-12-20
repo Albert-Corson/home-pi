@@ -47,7 +47,7 @@ Debian 13 trixie. It runs Pi-hole, but the house gets DHCP and DNS from the B-bo
 | [docs/pi-services.md](docs/pi-services.md) | **Always, first.** Map of the machine: services, ports, units, shared resources (one audio card, one Wi-Fi/BT chip, ~416 MB RAM), cross-service rules, known issues, security state |
 | [docs/pi-changes.md](docs/pi-changes.md) | Before touching `/etc`, packages or units: every system change made so far, newest first, with how to revert. Add an entry for each change you make |
 | [docs/pi-rebuild.md](docs/pi-rebuild.md) | Rebuilding the Pi from scratch (flash, network, install order, restoring secrets, checks). Keep it working: update it whenever the install changes |
-| `services/<name>/README.md` | Working on one service (home, wizlight, dashboard, bluetooth). Any web page: `services/home/README.md` (paths, relative URLs, shared look) |
+| `services/<name>/README.md` | Working on one service (home, wizlight, dashboard, bluetooth, reminders). Any web page: `services/home/README.md` (paths, relative URLs, shared look) |
 | [services/dispotify/CLAUDE.md](services/dispotify/CLAUDE.md) | Working on the Discord bot (audio pipeline, buffering, Discord limits) |
 
 ## Layout
@@ -69,7 +69,9 @@ services/<name>/   one self-contained folder per service: code, systemd units, i
   soloist/           Spotify Connect receiver "Raspotify" (Spotify Soloist, official client)
   wizlight/          WiZ light control
   robovac/           Roborock vacuum web control
-  home/              http://home.local: nginx (one path per app), home.local name, shared look /_shared/
+  reminders/         reminders sent as Web Push notifications to the household's devices (+ /api/notify)
+  home/              https://home.local: nginx (one path per app), home.local name, shared look /_shared/,
+                     own CA + HTTPS (tls.sh), setup page /setup/ (devices trust the CA)
   dashboard/         hub page at home.local/: every service's state, logs and restart buttons
 ```
 
@@ -79,11 +81,12 @@ not their code (Soloist's binary is downloaded from Spotify, which forbids redis
 ## Rules
 
 - **Secrets live in the repo only encrypted**, in `secrets.tar.age` (age, to `system/age-recipient.txt`): Wi-Fi PSK,
-  Discord token, Roborock session, Bluetooth link keys, SSH host keys, Pi-hole's teleporter backup. Only the
+  Discord token, Roborock session, Bluetooth link keys, SSH host keys, Pi-hole's teleporter backup, the home.local CA
+  key (every device trusts it), the reminders' VAPID key. Only the
   user's private key decrypts it (`~/.config/home-pi/age-key.txt` on their Mac + their password manager); you
   never need it except to rebuild, and the user types it. Never commit a decrypted `secrets/` or any secret in
   clear; never print secrets in full, mask them when showing a file.
-- After changing anything the backup holds (Wi-Fi, pairings, tokens, Pi-hole settings), rerun
+- After changing anything the backup holds (Wi-Fi, pairings, tokens, Pi-hole settings, the CA, reminders), rerun
   `./system/backup.sh` and commit `secrets.tar.age`.
 - A new service follows "Conventions for a new service" in `docs/pi-services.md`. Install scripts run on the Pi
   as `acorson` and find their files relative to themselves (`$(dirname "$0")`).

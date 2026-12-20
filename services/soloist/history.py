@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Remembers the last 10 playlists (and albums, liked songs…) played on Soloist, for http://home.local/spotify/.
+"""Remembers the last 10 playlists (and albums, liked songs…) played on Soloist, for https://home.local/spotify/.
 
 Follows Soloist's events through `soloist ctl trace` (one "<timestamp_ms> <json>" line per WebSocket event: no
 WebSocket library needed) and writes recent.json in $STATE_DIRECTORY, which nginx serves read-only. A context

@@ -24,6 +24,8 @@ ssh "$PI" 'sudo tar czf - --ignore-failed-read -C / \
     etc/wizlight.json var/lib/wizlight \
     var/lib/robovac \
     var/lib/soloist/credentials var/lib/soloist/settings var/lib/soloist/.device_id \
+    etc/home-ca etc/nginx/home-tls \
+    var/lib/reminders \
     home/acorson/home-pi/services/dispotify/.env \
     2>/dev/null' | tar xzf - -C "$TMP/secrets/files"
 

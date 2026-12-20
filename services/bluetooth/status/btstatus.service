@@ -1,5 +1,5 @@
 [Unit]
-Description=Dispotify: Bluetooth receiver page (http://home.local/bluetooth/, port 8081)
+Description=Dispotify: Bluetooth receiver page (https://home.local/bluetooth/, port 8081)
 After=network-online.target bluetooth.service
 Wants=network-online.target
 

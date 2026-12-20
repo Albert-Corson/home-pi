@@ -1,0 +1,6 @@
+[Unit]
+Description=Re-issue home.local's HTTPS certificate when under 60 days remain (services/home/tls.sh)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/home-tls --reload

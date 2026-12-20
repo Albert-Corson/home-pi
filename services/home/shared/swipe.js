@@ -1,4 +1,4 @@
-// Swipe between the pages of http://home.local on a touch screen: left → next page of the bar, right → previous
+// Swipe between the pages of https://home.local on a touch screen: left → next page of the bar, right → previous
 // (order of the links /_shared/nav.js draws; Pi-hole is skipped: its UI has neither the bar nor this script, it
 // would be a dead end). The page follows the finger and fades a little, uncovering a library behind it: the
 // pages lying that way, stacked top to bottom as horizontal rows (icon, name, how many swipes away), the nearest

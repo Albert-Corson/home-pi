@@ -1,6 +1,7 @@
 # home.local — the Pi's web entry point
 
-Every web app on the Pi is reached through one name, **http://home.local**, from any device on the LAN:
+Every web app on the Pi is reached through one name, **https://home.local**, from any device on the LAN that
+trusts our certificate authority (set up once per device at **http://home.local/setup/**, see HTTPS below):
 
 | Path | App | Behind it |
 |---|---|---|
@@ -9,12 +10,16 @@ Every web app on the Pi is reached through one name, **http://home.local**, from
 | `/light/` | WiZ light | `:8080` |
 | `/bluetooth/` | Bluetooth receiver | `:8081` |
 | `/vacuum/` | Roborock vacuum | `:8082` |
+| `/reminders/` | Reminders, Web Push notifications (`services/reminders`) | `127.0.0.1:8087` |
 | `/pihole/` | Pi-hole admin | `127.0.0.1:8084` (loopback only) |
 | `/spotify/` | Spotify page (Soloist's controls, `services/soloist/www`) | `/opt/soloist/www/` |
 | `/_soloist/ws` | Spotify Soloist's WebSocket API (now playing, play/pause/skip) | `127.0.0.1:8086` |
-| `/_shared/` | Shared look (`home.css`, `nav.js`, `swipe.js`), web-app manifest and icon | `/opt/home/shared/` |
+| `/_shared/` | Shared look (`home.css`, `nav.js`, `swipe.js`), web-app manifest and icon (also on http) | `/opt/home/shared/` |
+| `/setup/` | Setup page: trust the CA (iOS profile, `.crt`), trust check `/setup/ok` (also on http) | `/opt/home/setup/` |
+| `/sw.js` | The web app's service worker (Web Push), at the root to cover every page | `/opt/reminders/static/sw.js` |
 
-- **nginx** (Debian package) on port 80, config `nginx-home.conf` → `/etc/nginx/sites-available/home` (Debian's
+- **nginx** (Debian package) on port 443 (HTTP/2) and 80, config `nginx-home.conf` → `/etc/nginx/sites-available/home`
+  and `home-setup.conf` → `/etc/nginx/snippets/` (what both ports serve; Debian's
   default site is disabled), `MemoryMax` drop-in `nginx-limits.conf`. Install/update: `./install.sh` (see
   Deploying in the root `CLAUDE.md`); run the dashboard's installer first, it frees port 80.
 - **Home page** (`www/index.html`): one card per app with its core actions (light on/off and brightness,
@@ -26,14 +31,38 @@ Every web app on the Pi is reached through one name, **http://home.local**, from
 - The installer also removes what came before (2026-12-19): the `*-mdns` units and Pi-hole records of
   `light.local`, `bluetooth.local`, `vacuum.local`, `pidash.local`.
 
+## HTTPS (own certificate authority)
+
+Since 2026-12-20, for Web Push (iOS only delivers it to a web app from a secure origin). Free and local: no
+public domain, no Let's Encrypt; each device trusts our CA once.
+
+- `tls.sh` (→ `/usr/local/sbin/home-tls`, run by `install.sh` and monthly by `home-tls-renew.timer`): the CA
+  **"Home Pi CA"** (EC P-256, 10 years, `/etc/home-ca/`, key root-only) and home.local's certificate (EC P-256,
+  SAN `home.local` + `192.168.1.200`, **800 days**: iOS refuses more than 825 for a user-trusted CA;
+  `/etc/nginx/home-tls/`), re-issued and nginx reloaded when under 60 days remain. It also writes the CA as
+  `home-pi-ca.crt` and the iOS profile `home-pi.mobileconfig` (`com.apple.security.root`, unsigned, so iOS shows
+  it "Not Verified": expected) into `/opt/home/setup/`.
+- **The CA is state**: in `secrets.tar.age`, restored before `install.sh` on a rebuild. A new CA = every
+  device must go through the setup page again (and re-add its web app).
+- **Port 80** serves only `/setup/` and `/_shared/` (a device that doesn't trust the CA yet would get a warning on
+  https); `/` goes to `/setup/` (old http shortcuts land there, and it says what to do), everything else is
+  redirected to https (302, not 301: browsers don't remember it for good).
+- **Setup page** (`setup/index.html`): profile and `.crt` buttons, the exact iOS/macOS menu steps, and a live check
+  (a `no-cors` fetch of `https://<host>/setup/ok` only succeeds once the device trusts the CA). No nav bar on it:
+  its links would lead to https. Linked from the System page and the Reminders page.
+- Moving from http to https changes the web app's **origin**: shortcuts made from http keep opening the old
+  address (they land on the setup page), and storage/permissions don't carry over. Re-add them from https.
+- Pages build the WebSocket URL from `location.protocol` (`wss:` on https); never hard-code `http://`/`ws://`.
+
 ## Rules for an app behind the proxy
 
 nginx strips the prefix: the app at `/light/` receives `/` and `/api/x`. So in its pages:
 
 - **Relative URLs only**: `fetch("api/x")`, `src="img/a.png"`, never `/api/x`. Server-side redirects must be
   relative too. The page itself is served at `/<prefix>/` (nginx redirects `/<prefix>` to it).
-- Nothing else is needed server-side (no prefix setting). No websockets today; add the `Upgrade` headers to
-  the app's `location` if one ever needs them.
+- Nothing else is needed server-side (no prefix setting). nginx terminates HTTPS and talks plain HTTP to the
+  app (`X-Forwarded-Proto: https`). WebSockets need the `Upgrade` headers in the app's `location` (see
+  `/_soloist/ws`) and a URL built from `location.protocol`.
 
 ## Shared look (contract)
 
@@ -54,9 +83,12 @@ Each app's `<head>` includes:
 (absolute paths on purpose: served at the root by the proxy, whatever the app's prefix).
 
 - **`nav.js`** inserts a `<header class="home-nav">` at the top of `<body>`: Home `/`, Light `/light/`,
-  Spotify `/spotify/`, Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Pi-hole `/pihole/`, System `/system/`, the current one marked
+  Spotify `/spotify/`, Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Reminders `/reminders/`, Pi-hole `/pihole/`,
+  System `/system/`, the current one marked
   `aria-current="page"`. Sticky bar of text pills at the top; **under 700 px wide it's a tab bar fixed at the
-  bottom** (thumb reach), icon over a short label, 7 equal items that fit a 375 px phone. Apps don't draw a
+  bottom** (thumb reach), icon over a short label, 7 equal items that fit a 375 px phone (~53 px each; 8 would
+  cut "Reminders" and "Bluetooth" at 10 px): Pi-hole (`deskOnly` in `LINKS`) is left out there, and the System
+  page links to it. Apps don't draw a
   competing bar, and don't style bare `header`/`nav` elements.
   Pi-hole's own UI can't load it: it only gets the link.
 - **`swipe.js`** (touch screens only): a horizontal swipe goes to the next (left) or previous (right) page of
