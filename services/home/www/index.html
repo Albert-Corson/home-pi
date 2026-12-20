@@ -305,9 +305,8 @@ function updateProgress() {
   $("sp-pos").textContent = mmss(pos); $("sp-dur").textContent = mmss(dur);
 }
 setInterval(updateProgress, 1000);
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") spConnect(); else if (spWs) spWs.close();
-});
+// An open socket costs nothing while hidden; only reconnecting waits for the page to be visible
+document.addEventListener("visibilitychange", spConnect);
 spConnect();
 
 /* ---------- refresh loop: only while the page is visible ---------- */

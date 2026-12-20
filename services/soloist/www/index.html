@@ -152,9 +152,8 @@ function connect() {
     retry = Math.min(retry * 2, 30000);
   };
 }
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") connect(); else if (ws) ws.close();
-});
+// An open socket costs nothing while hidden; only reconnecting waits for the page to be visible
+document.addEventListener("visibilitychange", connect);
 
 function render() {
   const open = ws && ws.readyState === WebSocket.OPEN;
