@@ -72,7 +72,7 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
 ### Spotify (Soloist) + Dispotify (Discord bot)
 - Spotify Connect is **Spotify Soloist** since 2026-12-20 (device name kept: "Raspotify"); details, setup and the
   trial measurements in `services/soloist/README.md`. Raspotify (librespot) is disabled but still installed, for a
-  rollback until it's purged (see `docs/pi-changes.md`).
+  rollback; **purge it on or after 2027-01-30** (user's date; commands in `docs/pi-changes.md`).
 - Audio chain and ALSA devices: see `services/dispotify/CLAUDE.md` and `system/asound.conf`. Soloist only plays
   through PulseAudio/PipeWire, so its private PulseAudio (`soloist-pulse`) plays to `multi_output`, which goes to
   `projector_dmix` (speakers) **and** `loopback_dmix` (Discord), so Spotify and the Bluetooth source can play at
