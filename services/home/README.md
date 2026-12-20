@@ -48,7 +48,7 @@ Each app's `<head>` includes:
 <link rel="icon" href="/_shared/icon.svg">
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
-<script src="/_shared/swipe.js" defer></script>
+<script src="/_shared/swipe.js"></script>
 ```
 
 (absolute paths on purpose: served at the root by the proxy, whatever the app's prefix).
@@ -61,9 +61,15 @@ Each app's `<head>` includes:
   Pi-hole's own UI can't load it: it only gets the link.
 - **`swipe.js`** (touch screens only): a horizontal swipe goes to the next (left) or previous (right) page of
   the bar, without wrapping; Pi-hole is skipped (dead end: no bar, no swipe there). The page follows the finger
-  (rubber band at the ends), with the target page's name in the uncovered strip; past 80 px or a quick flick it
-  slides off while the next page loads, else it springs back. It moves `body`'s children, never `body` itself
-  (a transform there would make the fixed tab bar and toasts relative to it). Left alone: the 24 px screen edges
+  and fades a little (rubber band at the ends), while a frosted shelf of every page in the bar's order slides along
+  (one page per threshold, target in accent once reached: shows how many swipes each page is). Past 80 px or a
+  quick flick it slides off (330 ms) while the next page loads, else it springs back (300 ms); the new page's
+  content slides in from that side and fades in (340 ms), the shelf fading out on it. The direction is handed
+  over in `sessionStorage` (ignored after 5 s), and the entrance must be in place before the first paint: that's
+  why **this script is in `<head>` without `defer`, after `home.css`** (its CSS is in `home.css`, under
+  `html[data-swipe-in]`, removed once done) and must not need `<body>` at load. Reduced motion: no slides.
+  It moves `body`'s children, never `body` itself (a transform there would make the fixed tab bar and toasts
+  relative to it); the entrance skips the bar, `#toast` and dialogs. Left alone: the 24 px screen edges
   (iOS back gesture), fields, a margin around range sliders (24 px above/below, 12 px beside: they're thin),
   anything that scrolls sideways itself, robovac's map and remote control, vertical drags. A page opts an element
   out with `data-no-swipe`.
