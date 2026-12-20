@@ -99,6 +99,7 @@ curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, u
 ./services/wizlight/install.sh             # port 8080
 ./services/robovac/install.sh              # port 8082 (Pillow builds slowly on the Zero)
 ./services/spotify/install.sh              # port 8085 (Spotify play/pause through the Web API)
+./services/soloist/install.sh              # trial: Spotify Soloist + private PulseAudio (then its API key: services/soloist/README.md)
 ./services/dashboard/install.sh            # port 8083
 ./services/home/install.sh                 # nginx: http://home.local (+ /light/ /bluetooth/ /vacuum/ /pihole/)
 ```
