@@ -202,6 +202,13 @@ function blocker() {
     return `This browser can't receive notifications. On iPhone, it needs iOS 16.4 or later.`;
   return null;
 }
+// What this device sees, to the Pi's journal (journalctl -u reminders | grep diag): debugging a phone remotely
+function diag(event, extra) {
+  const d = { event, proto: location.protocol, secure: isSecureContext, standalone, ios: isIOS,
+    sw: "serviceWorker" in navigator, push: "PushManager" in window, notif: "Notification" in window,
+    perm: "Notification" in window ? Notification.permission : "-", ua: navigator.userAgent, ...extra };
+  fetch("api/diag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).catch(() => {});
+}
 function hint(html) { $("dev-hint").innerHTML = html || ""; $("dev-hint").hidden = !html; }
 function renderDevice() {
   const block = blocker();
@@ -231,6 +238,7 @@ $("dev-enable").addEventListener("click", async () => {
   try {
     // Asked from the tap itself (iOS refuses a permission request without a user gesture)
     const perm = await Notification.requestPermission();
+    diag("asked", { result: perm });
     if (perm !== "granted") { toast("Notifications were not allowed"); return; }
     const key = keyBytes(state.vapid_public_key);
     let sub = await reg.pushManager.getSubscription();
@@ -246,7 +254,7 @@ $("dev-enable").addEventListener("click", async () => {
     mySub = sub;
     toast("Notifications on");
     await refresh();
-  } catch (err) { toast("Couldn't enable: " + err.message); }
+  } catch (err) { diag("enable-failed", { error: err.message }); toast("Couldn't enable: " + err.message); }
   finally { btn.disabled = false; renderDevice(); }
 });
 $("dev-disable").addEventListener("click", async () => {
@@ -269,6 +277,7 @@ $("dev-test").addEventListener("click", async () => {
   } catch (err) { toast(err.message); }
 });
 async function setupDevice() {
+  diag("load");
   if (blocker()) return renderDevice();
   try {
     reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });

@@ -10,6 +10,8 @@
   POST /api/unsubscribe       {"endpoint"} or {"id"}
   POST /api/test              {"endpoint"?}  a test notification to that device (default: all)
   POST /api/notify            {"title", "body", "url"?}  for the Pi's own services, on 127.0.0.1:8087 only
+  POST /api/diag              {"event", ...}  what a device's page sees (permission, standalone…), to the journal:
+                              lets us debug a phone's notification setup with journalctl, without asking the user
                               (refused through nginx): sends at once to every device
 
 Times are wall-clock times in Europe/Paris. A reminder due while the service was down is sent late if
@@ -322,6 +324,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(app.subscribe(data))
             elif self.path == "/api/unsubscribe":
                 app.unsubscribe(data)
+            elif self.path == "/api/diag":
+                # Short, flat, printable values only (it's for the journal)
+                items = list(data.items())[:12]
+                log.info("diag %s", " ".join(f"{str(k)[:20]}={str(v)[:120]!r}" for k, v in items))
             elif self.path == "/api/test":
                 results = app.push({"title": "Test notification", "body": "Notifications work on this device.",
                                     "tag": "test", "url": "/reminders/"}, data.get("endpoint"))

@@ -1,5 +1,6 @@
 {
-  "short_name": "Home",
+  "name": "Home Pi",
+  "short_name": "Home Pi",
   "scope": "/",
   "display": "standalone",
   "background_color": "#121418",
