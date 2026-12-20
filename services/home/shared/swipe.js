@@ -1,18 +1,18 @@
 // Swipe between the pages of http://home.local on a touch screen: left → next page of the bar, right → previous
 // (order of the links /_shared/nav.js draws; Pi-hole is skipped: its UI has neither the bar nor this script, it
-// would be a dead end). The page follows the finger and fades a little, while a shelf of every page slides
-// along (how many swipes to each); then it slides off (and the next page loads) or springs back. The next page
-// slides in from the side the gesture leads to.
+// would be a dead end). The page follows the finger and fades a little, uncovering a library behind it: the
+// pages lying that way as book spines, the nearest first (how many swipes to each); then it slides off (and the
+// next page loads) or springs back. The next page slides in from the side the gesture leads to.
 // Served by the proxy at /_shared/swipe.js; apps load it in <head> WITHOUT defer, after home.css: the entrance
 // must be set up before the first paint (contract: services/home/README.md). Nothing here may need <body> at load.
-// A page opts an element out with data-no-swipe. Styles of the shelf and of the entrance: home.css.
+// A page opts an element out with data-no-swipe. Styles of the library and of the entrance: home.css.
 (() => {
   if (!matchMedia("(pointer: coarse)").matches) return;
 
   const SKIP = new Set(["/pihole/"]);
   const EDGE = 24;        // px from the screen's sides left to the system (iOS edge swipe = back)
   const LOCK = 10;        // px of movement before deciding horizontal (ours) or vertical (a scroll)
-  const DISTANCE = 80;    // px of horizontal travel that commits (and moves the shelf by one page)
+  const DISTANCE = 80;    // px of horizontal travel that commits (spine 6 + 60 px: the target is in full view by then)
   const FLICK = 40;       // px enough for a fast flick (< 250 ms)
   const SLIDER_X = 12, SLIDER_Y = 24;   // margin around a range slider where a touch is the slider's (it's thin)
   const OUT_MS = 330, BACK_MS = 300;    // slide-off and spring-back (the entrance: home.css, 340 ms)
@@ -65,50 +65,53 @@
     return b.width > 0 && x >= b.left - SLIDER_X && x <= b.right + SLIDER_X && y >= b.top - SLIDER_Y && y <= b.bottom + SLIDER_Y;
   });
 
-  // ---- Shelf: every page in the bar's order, a carousel that a full threshold moves by one page ----
-  const box = document.createElement("div"), view = document.createElement("div"), track = document.createElement("div");
-  box.className = "home-shelf"; view.className = "home-shelf-view"; track.className = "home-shelf-track";
-  box.setAttribute("aria-hidden", "true");
-  view.append(track); box.append(view);
-  let shelf = null;       // {items, centres, cur}
-  const buildShelf = () => {
-    const list = pages();
-    const cur = list.findIndex(a => a.getAttribute("aria-current") === "page");
-    if (cur < 0) return null;
-    const items = list.map((a, i) => {
-      const it = document.createElement("span");
-      it.className = "home-shelf-item" + (i === cur ? " is-current" : "");
+  // ---- Library: the pages lying in the swipe's direction, as book spines in the strip the page uncovers ----
+  // A fixed layer clipped to exactly that strip (so it never covers the page, whatever stacks above what); the
+  // row of spines rides with the page's edge: the spine against it is the swipe's target, each next one a swipe
+  // farther (bar order kept: earlier pages to the left).
+  const lib = document.createElement("div"), row = document.createElement("div");
+  lib.className = "home-library"; row.className = "home-library-row";
+  lib.setAttribute("aria-hidden", "true");
+  lib.append(row);
+  let side = 0;           // pages shown: 1 = after this one (spines on the right), -1 = before (left), 0 = hidden
+  let spines = [];
+  const fill = dir => {
+    if (side === dir) return;
+    side = dir;
+    const list = pages(), cur = list.findIndex(a => a.getAttribute("aria-current") === "page");
+    const ahead = cur < 0 ? [] : dir > 0 ? list.slice(cur + 1) : list.slice(0, cur).reverse();
+    spines = ahead.map(a => {
+      const sp = document.createElement("span"), label = document.createElement("span");
+      sp.className = "home-spine"; label.className = "home-spine-label";
+      label.textContent = a.textContent.trim();
       const svg = a.querySelector("svg")?.cloneNode(true);
-      it.append(...(svg ? [svg] : []), a.textContent);
-      return it;
+      sp.append(...(svg ? [svg] : []), label);
+      return sp;
     });
-    track.replaceChildren(...items);
-    if (!box.isConnected) document.body.append(box);
-    box.style.transition = "none";
-    track.style.transition = "none";
-    return shelf = { items, cur, centres: items.map(it => it.offsetLeft + it.offsetWidth / 2) };
+    row.replaceChildren(...spines);
+    row.dataset.side = dir > 0 ? "next" : "prev";
+    if (!lib.isConnected) document.body.append(lib);
+    // A top bar (wide screen) stays over the content: start the shelf under it
+    const bar = document.querySelector(".home-nav")?.getBoundingClientRect?.();
+    lib.style.top = bar && bar.bottom > 0 && bar.top < innerHeight / 2 ? `${bar.bottom}px` : "";
   };
-  // Centre of the shelf at fractional page f (extrapolated past the ends, for the rubber band)
-  const centreAt = f => {
-    const c = shelf.centres;
-    if (c.length < 2) return c[0];
-    const i = Math.min(Math.max(Math.floor(f), 0), c.length - 2);
-    return c[i] + (f - i) * (c[i + 1] - c[i]);
-  };
-  const shelfTo = (f, opacity, ms, target = -1) => {
-    if (!shelf) return;
+  // Content shifted by `shift` px: reveal |shift| px on that side, spines riding along (target lit if asked)
+  const libraryTo = (shift, ms, lit) => {
+    if (!side) return;
+    const w = innerWidth, open = Math.min(w, Math.max(0, -side * shift));
     const t = ms ? `${ms}ms ${EASE}` : "none";
-    track.style.transition = ms ? `transform ${t}` : "none";
-    track.style.transform = `translate3d(${view.clientWidth / 2 - centreAt(f)}px,0,0)`;
-    box.style.transition = ms ? `opacity ${t}` : "none";
-    box.style.opacity = opacity;
-    shelf.items.forEach((it, i) => it.classList.toggle("is-target", i === target));
+    lib.style.transition = ms ? `clip-path ${t}, -webkit-clip-path ${t}` : "none";
+    row.style.transition = ms ? `transform ${t}` : "none";
+    lib.style.clipPath = lib.style.webkitClipPath = side > 0 ? `inset(0 0 0 ${w - open}px)` : `inset(0 ${w - open}px 0 0)`;
+    row.style.transform = `translate3d(${-side * open}px,0,0)`;
+    lib.style.visibility = "visible";
+    spines.forEach((sp, i) => sp.classList.toggle("is-target", !!lit && i === 0));
   };
-  const hideShelf = () => { box.style.transition = "none"; box.style.opacity = 0; shelf = null; };
+  const hideLibrary = () => { lib.style.visibility = "hidden"; lib.style.transition = "none"; side = 0; };
 
   // What moves: body's children, not body itself (a transform on it would make the fixed tab bar and toasts
-  // relative to it), nor the bar, the shelf, or anything fixed
-  const movable = () => [...document.body.children].filter(el => el !== box
+  // relative to it), nor the bar, the library, or anything fixed
+  const movable = () => [...document.body.children].filter(el => el !== lib
     && !el.matches(".home-nav, script, style, template, link") && getComputedStyle(el).position !== "fixed");
   let moved = [];
   const shiftTo = (x, opacity, ms) => {
@@ -124,10 +127,10 @@
     }
     moved = [];
     root.style.overflowX = "";
-    hideShelf();
+    hideLibrary();
   };
 
-  let g = null;           // gesture under way: {x, y, t, locked}
+  let g = null;           // gesture under way: {x, y, t, locked, shift}
   let committed = null;   // {from, to}: bar links whose aria-current was swapped on commit
   let giveBack = 0;
 
@@ -138,7 +141,7 @@
     if (t.clientX < EDGE || t.clientX > innerWidth - EDGE) return;
     if (e.target.closest(IGNORE) || scrollsX(e.target) || nearSlider(t.clientX, t.clientY)) return;
     if (moved.length) reset();   // a spring-back still running
-    g = { x: t.clientX, y: t.clientY, t: Date.now(), locked: false };
+    g = { x: t.clientX, y: t.clientY, t: Date.now(), locked: false, shift: 0 };
   }, { passive: true });
 
   // Finger lifted short of the threshold, a second finger, a cancel: back to 0
@@ -148,7 +151,7 @@
     if (!wasLocked) return;
     if (still.matches) { reset(); return; }
     shiftTo(0, 1, BACK_MS);
-    if (shelf) shelfTo(shelf.cur, 0, BACK_MS);
+    libraryTo(0, BACK_MS, false);
     const els = moved;
     setTimeout(() => { if (moved === els && !g) reset(); }, BACK_MS + 50);
   };
@@ -170,17 +173,15 @@
       moved = movable();
       for (const el of moved) el.style.willChange = "transform, opacity";
       root.style.overflowX = "hidden";   // content pushed off-screen mustn't widen the page
-      buildShelf();
     }
     e.preventDefault();   // ours now: no vertical scroll meanwhile
     const dir = dx < 0 ? 1 : -1, target = neighbour(dir);
     const shift = target ? dx : dx / 3;   // rubber band at the ends
     const progress = Math.min(1, Math.abs(shift) / DISTANCE);
+    g.shift = shift;
     shiftTo(shift, 1 - FADE * progress, 0);
-    if (shelf) {
-      const f = shelf.cur + dir * (target ? progress : Math.min(0.3, Math.abs(dx) / DISTANCE / 3));
-      shelfTo(f, Math.min(1, Math.abs(dx) / (DISTANCE / 2)), 0, target && progress >= 1 ? shelf.cur + dir : -1);
-    }
+    fill(dir);   // at an end: no spines, an empty shelf
+    libraryTo(shift, 0, target && progress >= 1);
   }, { passive: false });
 
   document.addEventListener("touchend", e => {
@@ -188,13 +189,15 @@
     const dx = e.changedTouches[0].clientX - g.x, ms = Date.now() - g.t;
     const dir = dx < 0 ? 1 : -1, target = neighbour(dir);
     if (!target || !(Math.abs(dx) >= DISTANCE || (Math.abs(dx) >= FLICK && ms < 250))) { abandon(); return; }
+    const last = g.shift;
     g = null;
-    // Instant feedback in the bar and the shelf, then load the page while this one slides away
+    fill(dir);   // before the bar changes: the spines are counted from this page
+    // Instant feedback in the bar and the library, then load the page while this one slides away
     const from = document.querySelector('.home-nav a[aria-current="page"]');
     from?.removeAttribute("aria-current");
     target.setAttribute("aria-current", "page");
     committed = { from, to: target };
-    if (shelf) shelfTo(shelf.cur + dir, 1, still.matches ? 0 : OUT_MS, shelf.cur + dir);
+    libraryTo(still.matches ? last : -dir * innerWidth, still.matches ? 0 : OUT_MS, true);   // all of it, target lit
     if (!still.matches) shiftTo(-dir * innerWidth, 0, OUT_MS);
     try { sessionStorage.setItem(KEY, JSON.stringify({ dir: dir > 0 ? "next" : "prev", t: Date.now() })); } catch {}
     location.href = target.href;
@@ -218,20 +221,4 @@
   };
   addEventListener("pageshow", e => { if (e.persisted) restore(); });
 
-  // Continuity with the shelf the previous page left on screen: this page centred, fading out
-  if (root.dataset.swipeIn) {
-    const greet = () => {
-      if (g || !buildShelf()) return;
-      shelfTo(shelf.cur, 1, 0, shelf.cur);
-      const s = shelf;
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (shelf !== s || g) return;
-        box.style.transition = `opacity 450ms ${EASE} 150ms`;
-        box.style.opacity = 0;
-        setTimeout(() => { if (shelf === s && !g) hideShelf(); }, 650);
-      }));
-    };
-    // nav.js (deferred) has drawn the bar by DOMContentLoaded
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", greet); else greet();
-  }
 })();

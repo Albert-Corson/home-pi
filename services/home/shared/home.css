@@ -174,45 +174,59 @@ tr:last-child td { border-bottom: 0; }
   .home-nav a:not([aria-current]):active svg { background: var(--surface-2); }
 }
 
-/* ---- swipe between pages (/_shared/swipe.js, touch screens): shelf of pages, entrance of the new page ---- */
-/* Shelf: every page of the bar in order, shown while dragging; the track slides one page per threshold */
-.home-shelf {
-  position: fixed; z-index: 200; left: 50%; top: 42%; transform: translate(-50%, -50%);
-  width: min(560px, calc(100% - 24px)); padding: 7px 0; border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
-  -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
-  border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(0, 0, 0, .16);
-  opacity: 0; pointer-events: none; -webkit-user-select: none; user-select: none;
+/* ---- swipe between pages (/_shared/swipe.js, touch screens): library of pages, entrance of the new page ---- */
+/* Library: revealed in the strip the sliding page uncovers (swipe.js clips the layer to it, so it never covers
+   the page), between the status bar and the tab bar. Spines ride with the page's edge: nearest = the target. */
+.home-library {
+  position: fixed; z-index: 50; left: 0; right: 0; top: env(safe-area-inset-top); bottom: var(--nav-bottom);
+  overflow: hidden; visibility: hidden; pointer-events: none; -webkit-user-select: none; user-select: none;
+  background: var(--bg);
 }
-/* Pages beyond the width fade out at the sides */
-.home-shelf-view {
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+/* The shelf's board, under the books */
+.home-library::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
+  background: color-mix(in srgb, var(--text-muted) 28%, var(--surface-2));
+  border-top: 1px solid var(--border);
 }
-.home-shelf-track { position: relative; display: flex; gap: 6px; width: max-content; will-change: transform; }
-.home-shelf-item {
-  flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
-  border: 1px solid transparent; font: 500 14px/1.2 var(--font); color: var(--text-muted); white-space: nowrap;
-  transition: color .2s, background-color .2s, border-color .2s;
+.home-library-row {
+  position: absolute; top: 16px; bottom: 8px; display: flex; align-items: flex-end; gap: 6px; padding: 0 6px;
+  will-change: transform;
 }
-.home-shelf-item svg {
-  flex: none; width: 18px; height: 18px;
+.home-library-row[data-side="next"] { left: 100%; }
+.home-library-row[data-side="prev"] { right: 100%; flex-direction: row-reverse; }
+.home-spine {
+  flex: none; box-sizing: border-box; width: 60px; height: 100%; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0;
+  border-radius: 6px 6px 2px 2px; border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+  box-shadow: inset 5px 0 0 color-mix(in srgb, #fff 10%, transparent), inset -5px 0 0 rgba(0, 0, 0, .06);
+  color: var(--text); font: 600 15px/1 var(--font);
+  transition: background-color .2s, color .2s, border-color .2s;
+}
+/* Books of slightly different heights and tones */
+.home-spine:nth-child(5n+2) { height: 93%; background: color-mix(in srgb, var(--accent) 5%, var(--surface-2)); }
+.home-spine:nth-child(5n+3) { height: 97%; background: color-mix(in srgb, var(--accent) 22%, var(--surface-2)); }
+.home-spine:nth-child(5n+4) { height: 90%; background: color-mix(in srgb, var(--text-muted) 16%, var(--surface-2)); }
+.home-spine:nth-child(5n+5) { height: 95%; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+/* Bands at the head and the foot of the spine */
+.home-spine::before, .home-spine::after {
+  content: ""; flex: none; width: 70%; height: 2px; border-radius: 1px; background: currentColor; opacity: .22;
+}
+.home-spine::after { margin-top: auto; }
+.home-spine svg {
+  flex: none; width: 22px; height: 22px;
   fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-.home-shelf-item.is-current { color: var(--text); background: var(--surface-2); }
-.home-shelf-item.is-target {
-  color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-}
+.home-spine-label { writing-mode: vertical-rl; white-space: nowrap; letter-spacing: .04em; }
+.home-spine.is-target { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* Entrance after a swipe: swipe.js sets html[data-swipe-in] before the first paint (it runs in <head>) and
    removes it once done. From-only keyframes: each element ends on its own values (a hidden toast stays hidden).
-   Never the bar (fixed tab bar), the shelf, toasts or dialogs. */
+   Never the bar (fixed tab bar), the library, toasts or dialogs. */
 html[data-swipe-in] { overflow-x: hidden; }
-html[data-swipe-in] body > :not(.home-nav, .home-shelf, #toast, dialog, script, style, template, link) {
+html[data-swipe-in] body > :not(.home-nav, .home-library, #toast, dialog, script, style, template, link) {
   animation: 340ms cubic-bezier(.22, .8, .3, 1) backwards home-swipe-in-next;
 }
-html[data-swipe-in="prev"] body > :not(.home-nav, .home-shelf, #toast, dialog, script, style, template, link) {
+html[data-swipe-in="prev"] body > :not(.home-nav, .home-library, #toast, dialog, script, style, template, link) {
   animation-name: home-swipe-in-prev;
 }
 @keyframes home-swipe-in-next { from { transform: translate3d(30vw, 0, 0); opacity: 0; } }
