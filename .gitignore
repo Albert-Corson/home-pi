@@ -24,8 +24,9 @@ logs/
 *.swp
 *.swo
 
-# Claude artifacts
-.claude/
+# Claude: local files ignored, the shared settings.json is committed
+.claude/*
+!.claude/settings.json
 
 # OS
 .DS_Store
