@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
 <title>System</title>
+<!-- Web app (home-screen / Dock shortcut): services/home/README.md -->
+<link rel="manifest" href="/_shared/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/_shared/icon-180.png">
+<link rel="icon" href="/_shared/icon.svg">
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
 <style>
@@ -65,7 +69,7 @@
   .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
   #toast {
-    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg);
     padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none;
     max-width: calc(100% - 32px);
   }

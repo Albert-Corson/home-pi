@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
 <title>Light</title>
+<!-- Web app (home-screen / Dock shortcut): services/home/README.md -->
+<link rel="manifest" href="/_shared/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/_shared/icon-180.png">
+<link rel="icon" href="/_shared/icon.svg">
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
 <style>
@@ -63,7 +69,7 @@
   ul.events li { padding: 8px 0; border-top: 1px solid var(--border); }
   ul.events time { color: var(--text-muted); margin-right: 6px; }
   .toast {
-    position: fixed; left: 16px; right: 16px; bottom: 20px; margin: 0 auto; max-width: 448px;
+    position: fixed; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 448px;
     background: var(--err); color: #fff; padding: 12px 16px; border-radius: var(--radius);
     opacity: 0; transition: opacity .2s; pointer-events: none;
   }

@@ -26,6 +26,11 @@
     if (href === current) a.setAttribute("aria-current", "page");
     nav.append(a);
   }
-  const insert = () => document.body.prepend(nav);
+  const insert = () => {
+    document.body.prepend(nav);
+    // On a phone the bar scrolls sideways: show the current page's link
+    const cur = nav.querySelector('[aria-current="page"]');
+    if (cur && cur.offsetLeft + cur.offsetWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - 12;
+  };
   if (document.body) insert(); else document.addEventListener("DOMContentLoaded", insert);
 })();

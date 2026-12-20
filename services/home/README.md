@@ -12,7 +12,7 @@ Every web app on the Pi is reached through one name, **http://home.local**, from
 | `/pihole/` | Pi-hole admin | `127.0.0.1:8084` (loopback only) |
 | `/spotify/` | Spotify page (Soloist's controls, `services/soloist/www`) | `/opt/soloist/www/` |
 | `/_soloist/ws` | Spotify Soloist's WebSocket API (now playing, play/pause/skip) | `127.0.0.1:8086` |
-| `/_shared/` | Shared look (`home.css`, `nav.js`) | `/opt/home/shared/` |
+| `/_shared/` | Shared look (`home.css`, `nav.js`), web-app manifest and icon | `/opt/home/shared/` |
 
 - **nginx** (Debian package) on port 80, config `nginx-home.conf` → `/etc/nginx/sites-available/home` (Debian's
   default site is disabled), `MemoryMax` drop-in `nginx-limits.conf`. Install/update: `./install.sh` (see
@@ -40,6 +40,12 @@ nginx strips the prefix: the app at `/light/` receives `/` and `/api/x`. So in i
 Each app's `<head>` includes:
 
 ```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/_shared/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/_shared/icon-180.png">
+<link rel="icon" href="/_shared/icon.svg">
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
 ```
@@ -59,6 +65,27 @@ Each app's `<head>` includes:
 - Apps keep only their layout and app-specific CSS, with colours from the variables. Adding a page to the
   bar means editing `LINKS` in `nav.js` and a `location` in `nginx-home.conf`.
 - Served with `Cache-Control: no-cache` (revalidated each load), so a change shows up at once.
+
+## Phone, desktop and web app
+
+Every page must work from a 375 px phone to a desktop, and as a **web app**: the user opens home.local from a
+home-screen shortcut on the iPhone and from a Safari "Add to Dock" app on the Mac, both without Safari's bars.
+`home.css` and the head above handle what's common; each page's own layout must stay fluid (no fixed widths,
+check at 375 px for horizontal overflow).
+
+- **Manifest** (`manifest.webmanifest`, `display: standalone`, `scope: /`): no `start_url` and no `name` on
+  purpose, so a shortcut made from any page opens that page and takes its `<title>`; the scope keeps every app of
+  home.local inside the same web-app window. nginx serves it as `application/manifest+json` (Debian's
+  `mime.types` lacks the type). Pi-hole's UI has none of this: opened from the web app it stays in the window,
+  without the top bar (back: edge swipe on iOS).
+- **Icon**: `icon.svg` is the source; the PNGs are rendered from it (command in the file). A shortcut keeps the
+  icon it was made with: re-add it to see a new one.
+- **Safe areas** (`viewport-fit=cover`): the top bar pads for the status bar/notch, `body` for the side notch
+  and the home indicator. Pages don't add the insets again; anything `position: fixed` at the bottom adds
+  `env(safe-area-inset-bottom)`.
+- **Touch**: fields are 16 px on touch screens (iOS zooms into smaller ones on focus), hover effects only apply
+  where there's a mouse (`@media (hover: hover)`, else they stick after a tap), `:active` gives tap feedback.
+  Apps follow the same rule for their own `:hover` styles.
 
 ## Pi-hole behind `/pihole/`
 

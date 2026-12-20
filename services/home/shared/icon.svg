@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- App icon of home.local (home screen / Dock). Full-bleed square: iOS and macOS round it themselves.
+       PNGs are rendered from this file: rsvg-convert -w N -h N icon.svg -o icon-N.png (N = 180, 512) -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4f86ea"/>
+      <stop offset="1" stop-color="#2f6fde"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#g)"/>
+  <path d="M256 118 L400 236 V384 a20 20 0 0 1 -20 20 H302 V306 H210 V404 H132 a20 20 0 0 1 -20 -20 V236 Z"
+        fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round"/>
+</svg>

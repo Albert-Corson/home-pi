@@ -159,6 +159,8 @@ User docs and the contract for apps behind it in `services/home/README.md`.
   Its default site is disabled; the Pi-hole admin, previously on `pihole.local:8084/admin`, is only reachable
   through it.
 - `/_shared/home.css` and `/_shared/nav.js` give every page the same look and top bar; Pi-hole only gets a link.
+  Pages are used on phone and desktop, as a web app (home-screen / Dock shortcut): see "Phone, desktop and web app"
+  in `services/home/README.md`.
 
 ### dashboard
 User docs in `services/dashboard/README.md`.
@@ -191,8 +193,8 @@ Follow the wizlight/robovac pattern:
 - Standard library only when possible (no venv); otherwise a venv in `/opt/<name>/venv`.
 - Web UI on the next free 808x port, served at `http://home.local/<path>/`: add a `location` to
   `services/home/nginx-home.conf` and a link to `LINKS` in `services/home/shared/nav.js`. No per-app name.
-- Its pages use relative URLs (`api/x`, never `/api/x`) and include the shared assets
-  (`/_shared/home.css`, `/_shared/nav.js`, contract in `services/home/README.md`).
+- Its pages use relative URLs (`api/x`, never `/api/x`), include the shared head (viewport, manifest, icon,
+  `/_shared/home.css`, `/_shared/nav.js`: contract in `services/home/README.md`) and work on a phone as a web app.
 - Log changes to `/etc` in `docs/pi-changes.md` and add the service to this file.
 - Add its units to `GROUPS` in `services/dashboard/dashboard.py`, then rerun the dashboard's `install.sh`.
 - Add its link to `services/home/shared/nav.js` and, if it has everyday actions, a card to the home page `services/home/www/index.html`.

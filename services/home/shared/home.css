@@ -40,6 +40,8 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
+  /* Home indicator and notch (phone in landscape, web app): no content under them */
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--bg);
   color: var(--text);
   font: 15px/1.45 var(--font);
@@ -50,19 +52,24 @@ h1 { font-size: 26px; }
 h2 { font-size: 19px; }
 h3 { font-size: 16px; }
 a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+@media (hover: hover) { a:hover { text-decoration: underline; } }
 .muted { color: var(--text-muted); }
 
 button {
   font: inherit; font-size: 14px; color: var(--text); background: var(--surface-2);
   border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; cursor: pointer;
   white-space: nowrap; transition: border-color .15s, opacity .15s;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
 }
-button:hover { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.danger { background: var(--err); border-color: var(--err); color: #fff; }
-button.primary:hover, button.danger:hover { filter: brightness(1.08); }
+/* Hover only where there's a mouse: on a touch screen it sticks after a tap */
+@media (hover: hover) {
+  button:hover { border-color: var(--accent); }
+  button.primary:hover, button.danger:hover { filter: brightness(1.08); }
+}
+button:active:not(:disabled) { opacity: .7; }
 
 input, select, textarea {
   font: inherit; color: var(--text); background: var(--surface);
@@ -71,7 +78,11 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus, button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px;
 }
-input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent); padding: 0; }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent); padding: 0; touch-action: manipulation; }
+/* Touch screens: iOS zooms into any field under 16px when it gets the focus */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+}
 
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); }
@@ -107,8 +118,11 @@ tr:last-child td { border-bottom: 0; }
 /* ---- top bar inserted by /_shared/nav.js ---- */
 .home-nav {
   position: sticky; top: 0; z-index: 100;
+  /* Full width under the notch despite body's insets; its own padding keeps the links clear */
+  margin: 0 calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
   display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none;
-  padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  /* Insets: status bar / notch of a web app (home-screen or Dock shortcut, no Safari bar) */
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   -webkit-backdrop-filter: saturate(1.6) blur(12px); backdrop-filter: saturate(1.6) blur(12px);
   border-bottom: 1px solid var(--border);
@@ -116,7 +130,7 @@ tr:last-child td { border-bottom: 0; }
 .home-nav::-webkit-scrollbar { display: none; }
 .home-nav a {
   flex: none; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 500;
-  color: var(--text-muted); text-decoration: none; white-space: nowrap;
+  color: var(--text-muted); text-decoration: none; white-space: nowrap; -webkit-user-select: none; user-select: none;
 }
-.home-nav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
+@media (hover: hover) { .home-nav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; } }
 .home-nav a[aria-current="page"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
