@@ -4,6 +4,11 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Swipe follows the finger, sliders protected
+
+`/opt/home/shared/swipe.js` replaced (no restart: static file). Revert: reinstall it from the commit before this
+entry.
+
 ## 2026-12-20 — Phone: bottom tab bar, swipe between pages
 
 New `/opt/home/shared/swipe.js`; `home.css`, `nav.js` and every page's HTML recopied, nginx reloaded, `wizlight`

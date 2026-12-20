@@ -60,9 +60,13 @@ Each app's `<head>` includes:
   competing bar, and don't style bare `header`/`nav` elements.
   Pi-hole's own UI can't load it: it only gets the link.
 - **`swipe.js`** (touch screens only): a horizontal swipe goes to the next (left) or previous (right) page of
-  the bar, without wrapping; Pi-hole is skipped (dead end: no bar, no swipe there). A hint shows the target page
-  while dragging. Left alone: the 24 px screen edges (iOS back gesture), fields and sliders, anything that scrolls
-  sideways itself, robovac's map and remote control. A page opts an element out with `data-no-swipe`.
+  the bar, without wrapping; Pi-hole is skipped (dead end: no bar, no swipe there). The page follows the finger
+  (rubber band at the ends), with the target page's name in the uncovered strip; past 80 px or a quick flick it
+  slides off while the next page loads, else it springs back. It moves `body`'s children, never `body` itself
+  (a transform there would make the fixed tab bar and toasts relative to it). Left alone: the 24 px screen edges
+  (iOS back gesture), fields, a margin around range sliders (24 px above/below, 12 px beside: they're thin),
+  anything that scrolls sideways itself, robovac's map and remote control, vertical drags. A page opts an element
+  out with `data-no-swipe`.
 - **`home.css`**: light and dark (`prefers-color-scheme`), system font. Variables: `--bg`, `--surface`,
   `--surface-2`, `--border`, `--text`, `--text-muted`, `--accent`, `--ok`, `--warn`, `--err`, `--radius`, `--gap`,
   `--font`, `--nav-bottom` (see Safe areas). Base styles for `body`, `h1`–`h3`, `a`, `button`, `input`/`select`/`textarea`, `table`. Classes:
