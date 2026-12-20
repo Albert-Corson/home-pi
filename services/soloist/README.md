@@ -34,8 +34,8 @@ reconnect with backoff.
 
 Not in Soloist's API, so not possible without the Spotify Web API (a developer app, refused by the user on
 2026-12-20): your playlists and liked songs, search, reordering or removing queued songs, playback speed,
-smart shuffle on/off, playing an artist or a whole podcast. `available_actions` once listed `play` without
-`pause` while playing: play/pause is never disabled from it.
+smart shuffle on/off, playing an artist or a whole podcast. `available_actions` was seen listing `play`
+without `pause` (meaning undocumented): play/pause is never disabled from it.
 
 ## Trial results (2026-12-20, Pi Zero 2 W, playing 320 kbps → speakers + Discord loopback)
 

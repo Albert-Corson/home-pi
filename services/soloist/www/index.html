@@ -281,7 +281,7 @@ function render() {
   const playing = active && status === "playing";
   $("play").textContent = playing ? "⏸" : "▶";
   $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
-  // Not gated on available_actions: it was seen listing "play" without "pause", and play/pause must always work
+  // Not gated on available_actions: it was seen listing "play" without "pause" (undocumented meaning)
   $("play").disabled = !open || !loggedIn;
   const opts = (st && st.options) || {};
   $("shuffle").classList.toggle("on", active && !!opts.shuffle);
