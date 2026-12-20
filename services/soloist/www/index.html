@@ -114,7 +114,10 @@
 
   <section class="card">
     <h2>Recently played</h2>
+    <p class="hint" style="margin-top:0">"+ Queue" adds a song back to the queue: after the songs already added,
+      before the rest of the album or playlist (Spotify's queue order).</p>
     <div class="tracks" id="previous"><span class="hint">…</span></div>
+    <div class="err" id="prev-err"></div>
   </section>
 </main>
 <script>
@@ -218,9 +221,10 @@ function updatePosition() {
 }
 setInterval(updatePosition, 1000);
 
-function trackRow(entry, i) {
+function trackRow(entry, i, requeue) {
   const it = entry.item || {};
-  const go = i != null ? `<span class="go">${i === 0 ? "next" : "+" + (i + 1)}</span>` : "";
+  const go = i != null ? `<span class="go">${i === 0 ? "next" : "+" + (i + 1)}</span>`
+    : requeue && /^spotify:(track|episode):/.test(it.uri || "") ? `<button class="small" data-uri="${esc(it.uri)}">+ Queue</button>` : "";
   const img = coverOf(it, "small");
   const added = entry.source === "queue" ? ' <span class="badge">queued</span>' : "";
   return `<div class="track">${img ? `<img src="${esc(img)}" alt="">` : '<div class="ph"></div>'}
@@ -230,7 +234,7 @@ function renderQueue(q) {
   const up = q.upcoming || [], prev = (q.previous || []).slice(-8).reverse();
   $("upnext").innerHTML = up.length ? up.slice(0, 20).map((e, i) => trackRow(e, i).replace('<div class="track">', `<div class="track" data-i="${i}" role="button" tabindex="0">`)).join("")
     : '<span class="hint">Nothing queued.</span>';
-  $("previous").innerHTML = prev.length ? prev.map(e => trackRow(e)).join("") : '<span class="hint">Nothing yet.</span>';
+  $("previous").innerHTML = prev.length ? prev.map(e => trackRow(e, null, true)).join("") : '<span class="hint">Nothing yet.</span>';
 }
 
 /* ---------- actions ---------- */
@@ -288,6 +292,14 @@ async function jumpTo(i) {
   jumping = false; $("upnext").classList.remove("busy"); $("jump-status").textContent = "";
   send("get_queue", { limit: 20 });
 }
+$("previous").onclick = async e => {
+  const b = e.target.closest("button[data-uri]");
+  if (!b) return;
+  $("prev-err").textContent = "";
+  if (!send("add_to_queue", { uri: b.dataset.uri })) { $("prev-err").textContent = "Not connected to Soloist"; return; }
+  b.disabled = true; b.textContent = "Queued ✓";
+  setTimeout(() => send("get_queue", { limit: 20 }), 400);
+};
 $("upnext").onclick = e => { const row = e.target.closest(".track[data-i]"); if (row) jumpTo(+row.dataset.i); };
 $("upnext").onkeydown = e => { const row = e.target.closest(".track[data-i]"); if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); jumpTo(+row.dataset.i); } };
 
