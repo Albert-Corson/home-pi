@@ -230,19 +230,17 @@ const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.f
 async function refreshSpotify() {
   try {
     const r = await fetch("/_spotify/now.json", { cache: "no-store" });
-    sp = r.status === 404 ? { status: "down" } : r.ok ? await r.json() : null;
+    sp = r.ok ? await r.json() : null;
   } catch { sp = null; }
   if (!sp) { badge($("sp-badge"), "Unreachable", "err"); return; }
-  const status = sp.status || "stopped", hasTrack = !!sp.name && status !== "stopped" && status !== "down";
-  badge($("sp-badge"), { playing: "Playing", paused: "Paused", down: "Not running" }[status] || "Idle",
-        { playing: "ok", down: "err" }[status] || "");
-  $("sp-title").textContent = hasTrack ? sp.name : status === "down" ? "Raspotify isn't running" : "Nothing playing";
+  const status = sp.status || "stopped", hasTrack = !!sp.name && status !== "stopped";
+  badge($("sp-badge"), { playing: "Playing", paused: "Paused" }[status] || "Idle", status === "playing" ? "ok" : "");
+  $("sp-title").textContent = hasTrack ? sp.name : "Nothing playing";
   $("sp-artists").textContent = hasTrack ? (sp.artists || []).join(", ") : "";
   const cover = hasTrack && sp.cover;
   $("sp-cover").hidden = !cover; $("sp-nocover").hidden = !!cover;
   if (cover && $("sp-cover").src !== sp.cover) $("sp-cover").src = sp.cover;
-  $("sp-sub").textContent = status === "down" ? "Restart it from the System page."
-    : hasTrack ? (sp.client ? `Controlled from ${sp.client}` : "") + (sp.volume != null ? `${sp.client ? " · " : ""}Volume ${sp.volume}%` : "")
+  $("sp-sub").textContent = hasTrack ? (sp.client ? `Controlled from ${sp.client}` : "") + (sp.volume != null ? `${sp.client ? " · " : ""}Volume ${sp.volume}%` : "")
     : 'In Spotify, pick "Raspotify" in the devices list to play on the speakers.';
   $("sp-open").href = hasTrack && sp.uri ? sp.uri : "spotify:";
   $("sp-progress").hidden = !(hasTrack && sp.duration_ms);
