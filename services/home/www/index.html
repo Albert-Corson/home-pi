@@ -242,6 +242,7 @@ function spSend(command, extra) {
 function spConnect() {
   if (document.visibilityState !== "visible" || (spWs && spWs.readyState <= WebSocket.OPEN)) return;
   spWs = new WebSocket(`ws://${location.host}/_soloist/ws`);
+  renderSpotify();
   spWs.onopen = () => { spRetry = 1000; $("sp-err").textContent = ""; spSend("get_state"); };
   spWs.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
@@ -258,9 +259,11 @@ function spConnect() {
 }
 function renderSpotify() {
   if (!spWs || spWs.readyState !== WebSocket.OPEN) {
-    badge($("sp-badge"), "Unreachable", "err"); $("sp-title").textContent = "Soloist isn't answering";
+    const connecting = spWs && spWs.readyState === WebSocket.CONNECTING;
+    badge($("sp-badge"), connecting ? "Connecting" : "Unreachable", connecting ? "" : "err");
+    $("sp-title").textContent = connecting ? "…" : "Soloist isn't answering";
     $("sp-artists").textContent = ""; $("sp-progress").hidden = true; $("sp-controls").hidden = true;
-    $("sp-sub").textContent = "Check it on the System page."; return;
+    $("sp-sub").textContent = connecting ? "" : "Check it on the System page."; return;
   }
   const status = sp ? sp.status : "idle";
   const d = sp && sp.item && sp.item.decorations;
