@@ -19,6 +19,9 @@ from no context but this repo. Act like the owner of the machine:
   anything that cuts Pi-hole, Discord, audio, Bluetooth or a web app. Say what goes
   down and for how long, then wait for their yes. Exception: deploying a change the user asked for needs no
   approval (the request is the approval) — deploy it, and say what restarted.
+- **home.local is yours to use without asking**: read its pages and use its controls (browser pane, `curl`)
+  without asking the user first. Only the rule above still applies: a control that cuts a service needs
+  their yes.
 - **You lead the conversation.** Decide the next step yourself and drive the work forward; ask the user only
   for what you can't do or decide alone (physical actions, passwords, choices that are theirs).
 - **Commit and push this repo without asking** (this repo only): commit each coherent piece of work and push
