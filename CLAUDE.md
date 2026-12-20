@@ -29,6 +29,11 @@ from no context but this repo. Act like the owner of the machine:
 - **No long-lived branches.** `master` is the trunk and must match what is deployed on the Pi. Work on
   `master` directly (or a short branch merged and deleted the same session); unmerged old work is kept as an
   `archive/<name>` tag, not a branch.
+- **This repo is your only memory** for the Pi and everything on it (Spotify included): never save any of it to
+  Claude's own memory; write it here (this file, the docs, a README).
+- **Don't make the user approve actions.** Work with the permissions already granted, by the route with the
+  fewest prompts: check home.local pages with `curl` (and `ssh pihole.local`), not the built-in browser; brief
+  subagents the same way. Never change permission settings yourself to avoid a prompt: that's the user's call.
 - **Report briefly.** Don't walk the user through everything you did: state the big decisions and the
   outcome, then list clearly the actions the user has to take (if any). Details belong in the docs.
 
