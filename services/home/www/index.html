@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
 <!-- Home page of http://home.local: the main controls of each app, through the apps' own APIs
-     (/light/api/…, /bluetooth/api/…, /vacuum/api/…). Static, served by nginx from /opt/home/www.
+     (/light/api/…, /bluetooth/api/…, /vacuum/api/…) and Raspotify's now-playing file (/_spotify/now.json). Static, served by nginx from /opt/home/www.
      The full pages stay one tap away (title links); the technical dashboard is /system/. -->
 <style>
   main { max-width: 980px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left)) 32px; }
@@ -28,6 +28,14 @@
   .item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .err { color: var(--err); font-size: 13px; margin-top: 8px; min-height: 0; }
   .err:empty { display: none; }
+  .track { display: flex; gap: 12px; align-items: center; margin: 6px 0 10px; }
+  .track img, .track .nocover { width: 64px; height: 64px; border-radius: 8px; flex: none; object-fit: cover;
+                                background: var(--surface-2); }
+  .track .meta { min-width: 0; }
+  .track .meta div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); width: 0; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin: 4px 0 10px; }
 </style>
 </head>
 <body>
@@ -44,6 +52,23 @@
         <span id="light-dim-val" class="muted" style="width:3em;text-align:right"></span>
       </div>
       <div class="err" id="light-err"></div>
+    </section>
+
+    <section class="card" id="spotify">
+      <h2>Spotify <span id="sp-badge" class="badge">…</span></h2>
+      <div class="track">
+        <img id="sp-cover" alt="" hidden><div class="nocover" id="sp-nocover"></div>
+        <div class="meta">
+          <div class="status" id="sp-title" style="margin:0">…</div>
+          <div class="muted" id="sp-artists"></div>
+        </div>
+      </div>
+      <div id="sp-progress" hidden>
+        <div class="bar"><span id="sp-bar"></span></div>
+        <div class="times"><span id="sp-pos"></span><span id="sp-dur"></span></div>
+      </div>
+      <div class="sub" id="sp-sub"></div>
+      <a id="sp-open" href="spotify:" style="display:block"><button class="big primary" style="pointer-events:none">Open Spotify</button></a>
     </section>
 
     <section class="card" id="bt">
@@ -199,8 +224,40 @@ $("vac-routines").onclick = e => {
   });
 };
 
+/* ---------- Spotify: Raspotify's now-playing file (/_spotify/now.json, see system/raspotify-event.py) ---------- */
+let sp = null;
+const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+async function refreshSpotify() {
+  try {
+    const r = await fetch("/_spotify/now.json", { cache: "no-store" });
+    sp = r.status === 404 ? { status: "down" } : r.ok ? await r.json() : null;
+  } catch { sp = null; }
+  if (!sp) { badge($("sp-badge"), "Unreachable", "err"); return; }
+  const status = sp.status || "stopped", hasTrack = !!sp.name && status !== "stopped" && status !== "down";
+  badge($("sp-badge"), { playing: "Playing", paused: "Paused", down: "Not running" }[status] || "Idle",
+        { playing: "ok", down: "err" }[status] || "");
+  $("sp-title").textContent = hasTrack ? sp.name : status === "down" ? "Raspotify isn't running" : "Nothing playing";
+  $("sp-artists").textContent = hasTrack ? (sp.artists || []).join(", ") : "";
+  const cover = hasTrack && sp.cover;
+  $("sp-cover").hidden = !cover; $("sp-nocover").hidden = !!cover;
+  if (cover && $("sp-cover").src !== sp.cover) $("sp-cover").src = sp.cover;
+  $("sp-sub").textContent = status === "down" ? "Restart it from the System page."
+    : hasTrack ? (sp.client ? `Controlled from ${sp.client}` : "") + (sp.volume != null ? `${sp.client ? " · " : ""}Volume ${sp.volume}%` : "")
+    : 'In Spotify, pick "Raspotify" in the devices list to play on the speakers.';
+  $("sp-open").href = hasTrack && sp.uri ? sp.uri : "spotify:";
+  $("sp-progress").hidden = !(hasTrack && sp.duration_ms);
+  updateProgress();
+}
+function updateProgress() {
+  if (!sp || !sp.duration_ms || sp.position_ms == null) return;
+  const pos = Math.min(sp.duration_ms, sp.position_ms + (sp.status === "playing" ? Date.now() - sp.position_at * 1000 : 0));
+  $("sp-bar").style.width = (100 * pos / sp.duration_ms) + "%";
+  $("sp-pos").textContent = mmss(pos); $("sp-dur").textContent = mmss(sp.duration_ms);
+}
+setInterval(updateProgress, 1000);
+
 /* ---------- refresh loop: only while the page is visible ---------- */
-const refreshAll = () => Promise.allSettled([refreshLight(), refreshBt(), refreshVac()]);
+const refreshAll = () => Promise.allSettled([refreshLight(), refreshSpotify(), refreshBt(), refreshVac()]);
 let timer = null;
 function schedule() {
   clearInterval(timer);

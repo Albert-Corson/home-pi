@@ -27,7 +27,8 @@ echo "✓ /etc/asound.conf installed"
 if ! dpkg -s raspotify > /dev/null 2>&1; then
     curl -sL https://dtcooper.github.io/raspotify/install.sh | sh
 fi
+sudo install -m 755 raspotify-event.py /usr/local/lib/raspotify-event
 sudo install -m 644 raspotify.conf /etc/raspotify/conf
 sudo systemctl enable raspotify
 sudo systemctl restart raspotify
-echo "✓ Raspotify configured (device multi_output, 320 kbps)"
+echo "✓ Raspotify configured (device multi_output, 320 kbps, now-playing hook)"
