@@ -286,6 +286,7 @@ function renderSpotify() {
   if (cover && $("sp-cover").src !== cover) $("sp-cover").src = cover;
   const name = spAuth && spAuth.device_name || "Raspotify";
   $("sp-sub").textContent = hasTrack ? `Volume ${sp.volume}%` + (sp.context && sp.context.decorations ? ` · ${sp.context.decorations.identity.name}` : "")
+    : spLast && spLast.name ? `▶ plays your last playlist: ${spLast.name}`
     : `In Spotify, pick "${name}" in the devices list to play on the speakers.`;
   $("sp-open").href = hasTrack ? sp.item.uri : "spotify:";
   $("sp-progress").hidden = !(hasTrack && d.playback && d.playback.duration_ms);
@@ -295,10 +296,22 @@ function renderSpotify() {
   $("sp-play").setAttribute("aria-label", playing ? "Pause" : "Play");
   updateProgress();
 }
-$("sp-play").onclick = () => {
+// ▶ with nothing loaded on the Pi (no song, or another device has Spotify) starts the last playlist played here,
+// from /spotify/recent.json (services/soloist/history.py); a paused song just resumes
+let spLast = null;
+async function spLoadLast() {
+  try { const r = await fetch("/spotify/recent.json", { cache: "no-cache" }); if (r.ok) spLast = (await r.json())[0] || null; } catch {}
+  renderSpotify();
+}
+spLoadLast();
+const spLoaded = () => !!(sp && sp.is_active && sp.item && sp.item.uri && sp.status !== "idle");
+$("sp-play").onclick = async () => {
   $("sp-err").textContent = "";
-  if (sp && sp.is_active && sp.status === "playing") spSend("pause");
-  else { if (!(sp && sp.is_active)) spSend("activate"); spSend("play"); }
+  if (sp && sp.is_active && sp.status === "playing") { spSend("pause"); return; }
+  if (spLoaded()) { spSend("play"); return; }
+  await spLoadLast();
+  if (!spSend("activate")) return;
+  if (spLast) spSend("play", { uri: spLast.uri }); else spSend("play");
 };
 $("sp-prev").onclick = () => { $("sp-err").textContent = ""; spSend("skip_prev"); };
 $("sp-next").onclick = () => { $("sp-err").textContent = ""; spSend("skip_next"); };
