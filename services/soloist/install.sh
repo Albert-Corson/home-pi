@@ -35,6 +35,8 @@ fi
 
 sudo install -d /opt/soloist
 sudo install -m 644 pulse.pa /opt/soloist/
+sudo install -d /opt/soloist/www
+sudo install -m 644 www/index.html /opt/soloist/www/  # http://home.local/spotify/ (served by services/home's nginx)
 sudo install -m 644 soloist-pulse.service soloist.service soloist-update.service soloist-update.timer /etc/systemd/system/
 sudo install -d -o soloist -g soloist -m 700 /var/lib/soloist
 sudo systemctl daemon-reload

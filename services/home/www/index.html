@@ -55,7 +55,7 @@
     </section>
 
     <section class="card" id="spotify">
-      <h2>Spotify <span id="sp-badge" class="badge">…</span></h2>
+      <h2><a href="/spotify/">Spotify</a> <span id="sp-badge" class="badge">…</span><a class="more" href="/spotify/">More</a></h2>
       <div class="track">
         <img id="sp-cover" alt="" hidden><div class="nocover" id="sp-nocover"></div>
         <div class="meta">
@@ -248,7 +248,8 @@ function spConnect() {
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if (m.type === "playback_state") { sp = m; spRecvAt = Date.now(); spPending = false; renderSpotify(); }
     else if (m.type === "auth_state") { spAuth = m; renderSpotify(); }
-    else if (m.type === "command_result") { if (m.error || m.ok === false) $("sp-err").textContent = m.error || m.message || "Command failed"; }
+    else if (m.type === "error") $("sp-err").textContent = m.message || "Soloist refused the command";
+    else if (m.type === "command_result") {}
     else if (!spPending) { spPending = true; setTimeout(() => spSend("get_state"), 150); }
   };
   spWs.onclose = () => {
