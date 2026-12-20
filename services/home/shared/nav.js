@@ -1,14 +1,16 @@
-// Top bar shared by every page on http://home.local. Served by the proxy at /_shared/nav.js;
-// apps load it with <script src="/_shared/nav.js" defer></script> (contract: services/home/README.md).
+// Bar shared by every page on http://home.local: top bar on a desktop, bottom tab bar on a phone (home.css).
+// Served by the proxy at /_shared/nav.js; apps load it with <script src="/_shared/nav.js" defer></script>
+// (contract: services/home/README.md).
 (() => {
+  // [href, label, icon]: icon = inner SVG of a 24×24 stroke icon, shown only in the phone's tab bar
   const LINKS = [
-    ["/", "Home"],
-    ["/light/", "Light"],
-    ["/spotify/", "Spotify"],
-    ["/bluetooth/", "Bluetooth"],
-    ["/vacuum/", "Vacuum"],
-    ["/pihole/", "Pi-hole"],   // Pi-hole's own UI: it can't load this bar
-    ["/system/", "System"],
+    ["/", "Home", '<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11.5h13V9"/><path d="M10 20.5V15h4v5.5"/>'],
+    ["/light/", "Light", '<path d="M9 18h6"/><path d="M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.6v.1h6v-.1c0-.6.3-1.2.8-1.6A6.5 6.5 0 0 0 12 2.5z"/>'],
+    ["/spotify/", "Spotify", '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'],
+    ["/bluetooth/", "Bluetooth", '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>'],
+    ["/vacuum/", "Vacuum", '<circle cx="12" cy="12" r="9"/><path d="M4.5 9h15"/><circle cx="12" cy="14.5" r="2"/>'],
+    ["/pihole/", "Pi-hole", '<path d="M12 21.5s7.5-3.5 7.5-9.5V5.5L12 2.5l-7.5 3V12c0 6 7.5 9.5 7.5 9.5z"/><path d="m9 12 2 2 4-4"/>'],   // Pi-hole's own UI: it can't load this bar
+    ["/system/", "System", '<path d="M21.5 12h-4l-3 8.5-5-17-3 8.5h-4"/>'],
   ];
   const path = location.pathname;
   // Longest matching prefix wins, so "/" is current only on the hub itself
@@ -19,16 +21,16 @@
   }
   const nav = document.createElement("header");
   nav.className = "home-nav";
-  for (const [href, label] of LINKS) {
+  for (const [href, label, icon] of LINKS) {
     const a = document.createElement("a");
     a.href = href;
-    a.textContent = label;
+    a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span>`;
     if (href === current) a.setAttribute("aria-current", "page");
     nav.append(a);
   }
   const insert = () => {
     document.body.prepend(nav);
-    // On a phone the bar scrolls sideways: show the current page's link
+    // Narrow window where the top bar scrolls sideways: show the current page's link
     const cur = nav.querySelector('[aria-current="page"]');
     if (cur && cur.offsetLeft + cur.offsetWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - 12;
   };

@@ -12,7 +12,7 @@ Every web app on the Pi is reached through one name, **http://home.local**, from
 | `/pihole/` | Pi-hole admin | `127.0.0.1:8084` (loopback only) |
 | `/spotify/` | Spotify page (Soloist's controls, `services/soloist/www`) | `/opt/soloist/www/` |
 | `/_soloist/ws` | Spotify Soloist's WebSocket API (now playing, play/pause/skip) | `127.0.0.1:8086` |
-| `/_shared/` | Shared look (`home.css`, `nav.js`), web-app manifest and icon | `/opt/home/shared/` |
+| `/_shared/` | Shared look (`home.css`, `nav.js`, `swipe.js`), web-app manifest and icon | `/opt/home/shared/` |
 
 - **nginx** (Debian package) on port 80, config `nginx-home.conf` → `/etc/nginx/sites-available/home` (Debian's
   default site is disabled), `MemoryMax` drop-in `nginx-limits.conf`. Install/update: `./install.sh` (see
@@ -48,17 +48,24 @@ Each app's `<head>` includes:
 <link rel="icon" href="/_shared/icon.svg">
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
+<script src="/_shared/swipe.js" defer></script>
 ```
 
 (absolute paths on purpose: served at the root by the proxy, whatever the app's prefix).
 
 - **`nav.js`** inserts a `<header class="home-nav">` at the top of `<body>`: Home `/`, Light `/light/`,
   Spotify `/spotify/`, Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Pi-hole `/pihole/`, System `/system/`, the current one marked
-  `aria-current="page"`. Apps don't draw a competing top bar, and don't style bare `header`/`nav` elements.
+  `aria-current="page"`. Sticky bar of text pills at the top; **under 700 px wide it's a tab bar fixed at the
+  bottom** (thumb reach), icon over a short label, 7 equal items that fit a 375 px phone. Apps don't draw a
+  competing bar, and don't style bare `header`/`nav` elements.
   Pi-hole's own UI can't load it: it only gets the link.
+- **`swipe.js`** (touch screens only): a horizontal swipe goes to the next (left) or previous (right) page of
+  the bar, without wrapping; Pi-hole is skipped (dead end: no bar, no swipe there). A hint shows the target page
+  while dragging. Left alone: the 24 px screen edges (iOS back gesture), fields and sliders, anything that scrolls
+  sideways itself, robovac's map and remote control. A page opts an element out with `data-no-swipe`.
 - **`home.css`**: light and dark (`prefers-color-scheme`), system font. Variables: `--bg`, `--surface`,
   `--surface-2`, `--border`, `--text`, `--text-muted`, `--accent`, `--ok`, `--warn`, `--err`, `--radius`, `--gap`,
-  `--font`. Base styles for `body`, `h1`–`h3`, `a`, `button`, `input`/`select`/`textarea`, `table`. Classes:
+  `--font`, `--nav-bottom` (see Safe areas). Base styles for `body`, `h1`–`h3`, `a`, `button`, `input`/`select`/`textarea`, `table`. Classes:
   `.card` (panel), `.grid` (responsive grid of cards), `button.primary`, `button.danger`, `.badge` with
   `.ok`/`.warn`/`.err` (status pills), `.muted`, `.row` (flex row with gap), `.switch`
   (`<label class="switch"><input type="checkbox"><span></span></label>`).
@@ -81,8 +88,10 @@ check at 375 px for horizontal overflow).
 - **Icon**: `icon.svg` is the source; the PNGs are rendered from it (command in the file). A shortcut keeps the
   icon it was made with: re-add it to see a new one.
 - **Safe areas** (`viewport-fit=cover`): the top bar pads for the status bar/notch, `body` for the side notch
-  and the home indicator. Pages don't add the insets again; anything `position: fixed` at the bottom adds
-  `env(safe-area-inset-bottom)`.
+  and the home indicator; on a phone (bottom tab bar) `body` pads for the status bar and the tab bar pads for
+  the home indicator, and `body` keeps room for the tab bar. Pages don't add the insets again; anything
+  `position: fixed` at the bottom (toasts) uses `bottom: calc(20px + var(--nav-bottom, env(safe-area-inset-bottom)))`:
+  `--nav-bottom` is the home indicator inset, plus the tab bar's height on a phone.
 - **Touch**: fields are 16 px on touch screens (iOS zooms into smaller ones on focus), hover effects only apply
   where there's a mouse (`@media (hover: hover)`, else they stick after a tap), `:active` gives tap feedback.
   Apps follow the same rule for their own `:hover` styles.

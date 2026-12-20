@@ -31,7 +31,7 @@ dpkg -s nginx > /dev/null 2>&1 || { sudo apt-get update -q && sudo apt-get insta
 dpkg -s avahi-utils > /dev/null 2>&1 || sudo apt-get install -y avahi-utils
 
 sudo install -d /opt/home/shared
-sudo install -m 644 shared/home.css shared/nav.js shared/manifest.webmanifest shared/icon.svg shared/icon-180.png shared/icon-512.png /opt/home/shared/
+sudo install -m 644 shared/home.css shared/nav.js shared/swipe.js shared/manifest.webmanifest shared/icon.svg shared/icon-180.png shared/icon-512.png /opt/home/shared/
 sudo install -d /opt/home/www
 sudo install -m 644 www/index.html /opt/home/www/
 sudo install -m 644 nginx-home.conf /etc/nginx/sites-available/home
