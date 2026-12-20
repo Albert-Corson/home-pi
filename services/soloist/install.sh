@@ -16,7 +16,8 @@ fi
 
 # PulseAudio: Soloist only plays through PipeWire or PulseAudio. Only the server is used, as its own
 # instance (soloist-pulse.service); the per-login user units are masked so nothing else starts one.
-if ! dpkg -s pulseaudio > /dev/null 2>&1; then
+# (dpkg -s alone isn't enough: a package removed earlier, state "rc", still answers it)
+if [ "$(dpkg-query -W -f='${Status}' pulseaudio 2>/dev/null)" != "install ok installed" ]; then
     sudo apt-get update -q && sudo apt-get install -y --no-install-recommends pulseaudio
 fi
 sudo systemctl --global mask pulseaudio.service pulseaudio.socket > /dev/null 2>&1 || true
