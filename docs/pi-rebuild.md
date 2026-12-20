@@ -97,6 +97,7 @@ curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, u
 ./services/dispotify/install.sh            # venv + packages; then .env (below) and the unit
 ./services/wizlight/install.sh             # port 8080
 ./services/robovac/install.sh              # port 8082 (Pillow builds slowly on the Zero)
+./services/spotify/install.sh              # port 8085 (Spotify play/pause through the Web API)
 ./services/dashboard/install.sh            # port 8083
 ./services/home/install.sh                 # nginx: http://home.local (+ /light/ /bluetooth/ /vacuum/ /pihole/)
 ```
@@ -113,7 +114,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now dispotify
 With `~/pi-files.tgz` on the Pi (tar paths have no leading `/`):
 
 ```bash
-sudo systemctl stop bluetooth wizlight robovac dispotify
+sudo systemctl stop bluetooth wizlight robovac spotify dispotify
 # Bluetooth pairings (source devices, Edifier speaker) and BlueALSA volumes. Same Pi = same adapter address.
 # The target source (/var/lib/btstatus/target) is not backed up: pick it again on the Bluetooth page.
 sudo tar xzf ~/pi-files.tgz -C / var/lib/bluetooth var/lib/bluealsa
@@ -123,11 +124,13 @@ sudo chown -R --reference=/var/lib/wizlight /var/lib/wizlight
 # robovac: Roborock session and device key
 sudo tar xzf ~/pi-files.tgz -C / var/lib/robovac
 sudo chown -R robovac:robovac /var/lib/robovac && sudo chmod 600 /var/lib/robovac/auth.json
+# spotify: Client ID and refresh token
+sudo tar xzf ~/pi-files.tgz -C / var/lib/spotify && sudo chown -R spotify:spotify /var/lib/spotify
 # Discord token (the backup may hold it under either path)
 sudo tar xzf ~/pi-files.tgz -C /tmp home/acorson
 find /tmp/home -name .env -exec install -m 600 -o acorson -g acorson {} ~/home-pi/services/dispotify/.env \;
 sudo rm -rf /tmp/home ~/pi-files.tgz ~/pihole-teleporter.zip
-sudo systemctl start bluetooth wizlight robovac dispotify
+sudo systemctl start bluetooth wizlight robovac spotify dispotify
 sudo systemctl restart bluealsa bluealsa-aplay
 ```
 
@@ -136,6 +139,7 @@ Without a backup:
   (TV…) and "Set as target"; same window for the Edifier speaker (or `./services/bluetooth/pair.sh`).
 - **wizlight**: add the phone again on http://home.local/light/ (presence list).
 - **robovac**: log in once on http://home.local/vacuum/ (Roborock e-mail + code).
+- **spotify**: follow http://home.local/spotify/ (Client ID of the user's Spotify app, then connect).
 - **Discord**: token from the Discord developer portal (`services/dispotify/setup_discord_bot.md`) into
   `services/dispotify/.env` (template `.env.example`).
 
@@ -144,7 +148,7 @@ Without a backup:
 ```bash
 systemctl --failed                          # nothing
 systemctl is-active pihole-FTL raspotify dispotify bluetooth bluealsa bluealsa-aplay \
-    btstatus wizlight robovac dashboard nginx home-mdns dispotify-bt-watchdog.timer
+    btstatus wizlight robovac spotify dashboard nginx home-mdns dispotify-bt-watchdog.timer
 sudo pihole-FTL --config dns.hosts          # mabbox.bytel.fr + home.local
 dig +short @127.0.0.1 example.com           # Pi-hole answers
 bluetoothctl devices Paired                 # XGIMI MoGo 2 Pro, EDIFIER R1280DBs

@@ -4,6 +4,14 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Spotify playback controls (`services/spotify/`)
+
+New service `spotify` (system user `spotify`, `/opt/spotify`, state `/var/lib/spotify`, port 8085 on loopback),
+behind nginx at `/spotify/`; added to the dashboard's restartable units (polkit rule regenerated) and to the
+encrypted backup. Revert: `sudo systemctl disable --now spotify`, `sudo rm /etc/systemd/system/spotify.service`,
+`sudo rm -r /opt/spotify /var/lib/spotify`, `sudo userdel spotify`, then deploy the previous `services/home/` and
+`services/dashboard/` and rerun their installers.
+
 ## 2026-12-20 — Raspotify now-playing hook for the home page
 
 `/etc/raspotify/conf` gains `LIBRESPOT_ONEVENT=/usr/local/lib/raspotify-event` (from `system/raspotify-event.py`,

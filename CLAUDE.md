@@ -57,6 +57,7 @@ secrets.tar.age    encrypted backup of the Pi's secrets and state (decrypts to s
 services/<name>/   one self-contained folder per service: code, systemd units, install.sh, docs
   dispotify/         Discord bot streaming Raspotify to a voice channel
   bluetooth/         Bluetooth receiver (source device → speakers): setup.sh, watchdog, chime, status/ page
+  spotify/           Spotify play/pause through the Web API
   wizlight/          WiZ light control
   robovac/           Roborock vacuum web control
   home/              http://home.local: nginx (one path per app), home.local name, shared look /_shared/

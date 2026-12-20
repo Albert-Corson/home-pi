@@ -37,6 +37,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **wizlight** | WiZ bulb control: web app, auto-on at dusk when someone is home (phone presence), optionally dims when a chosen Bluetooth device connects (set in the web app) | `wizlight` | **8080**, `home.local/light/` | `services/wizlight/` → `/opt/wizlight`, config `/etc/wizlight.json`, state `/var/lib/wizlight/` | `wizlight` (system user, in group `bluetooth`) | ~26 MB, ≤50 MB |
 | **robovac** | Roborock vacuum web control (status, map, commands) | `robovac` | **8082**, `home.local/vacuum/` | `services/robovac/` → `/opt/robovac` (+ venv), state `/var/lib/robovac/` | `robovac` (system user) | 74–93 MB, ≤160 MB |
 | **home** | http://home.local: home page with each app's main controls, nginx reverse proxy (one path per app), shared look `/_shared/`, the `home.local` name | `nginx` (+ drop-in), `home-mdns` | **80**, `home.local` | `services/home/` → `/etc/nginx/sites-available/home`, `/opt/home/shared`, `/opt/home/www` | root + www-data | ~10 MB, ≤40 MB |
+| **spotify** | Spotify play/pause/next/previous on Raspotify through the Web API (user's own Spotify app, OAuth PKCE) | `spotify` | **8085** (127.0.0.1 only), `home.local/spotify/` | `services/spotify/` → `/opt/spotify`, state `/var/lib/spotify/state.json` (Client ID + refresh token, 600) | `spotify` (system user) | ~15 MB, ≤40 MB |
 | **dashboard** | System page: Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard` | **8083**, `home.local/system/` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`, `NetworkManager`,
@@ -44,12 +45,12 @@ Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`
 (leftover; BlueALSA is used instead — don't enable it, it would fight over the audio card).
 
 **One name for every web app: http://home.local** (since 2026-12-19). nginx on port 80 maps paths to apps
-(`/` home page with each app's main controls, `/light/`, `/bluetooth/`, `/vacuum/`, `/pihole/`, `/system/` dashboard)
+(`/` home page with each app's main controls, `/light/`, `/spotify/`, `/bluetooth/`, `/vacuum/`, `/pihole/`, `/system/` dashboard)
 and strips the prefix; details and the rules
 for apps behind it in `services/home/README.md`. The per-app names (`light.local`, `bluetooth.local`,
 `vacuum.local`, `pidash.local`) and their `*-mdns` units are gone. `pihole.local` is the Pi's hostname (SSH).
 Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard, 8084 Pi-hole (loopback only,
-`webserver.port` in `/etc/pihole/pihole.toml`; no HTTPS since 2026-12-19). **Next free: 8085.**
+`webserver.port` in `/etc/pihole/pihole.toml`; no HTTPS since 2026-12-19). 8085 spotify. **Next free: 8086.**
 
 ## Per-service notes
 
@@ -74,8 +75,8 @@ Web apps go on 808x: 8080 wizlight, 8081 btstatus, 8082 robovac, 8083 dashboard,
 - Now playing: `LIBRESPOT_ONEVENT` runs `system/raspotify-event.py` (→ `/usr/local/lib/raspotify-event`, as root in
   Raspotify's sandbox) on each playback event; it writes `/run/raspotify/now.json`, which nginx serves at
   `/_spotify/now.json` for the home page's Spotify card (`{"status":"stopped"}` until the first event). librespot has no
-  local control API, so the card can't play/pause/skip: that would need the Spotify Web API (OAuth with the user's
-  account), not set up.
+  local control API, so the card's play/pause/skip buttons go through the Spotify Web API (`services/spotify/`,
+  see its README).
 - `dispotify.service` runs from `~/home-pi/services/dispotify` (deploy checkout of `master`, own `venv/` and `.env` there).
 - Was down 2026-10-25 → 2026-11-12: at boot it started before Pi-hole's DNS was ready
   (`ClientConnectorDNSError … discord.com`), hit the restart limit (5 in 300 s) and gave up.

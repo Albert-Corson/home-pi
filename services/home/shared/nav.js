@@ -4,6 +4,7 @@
   const LINKS = [
     ["/", "Home"],
     ["/light/", "Light"],
+    ["/spotify/", "Spotify"],
     ["/bluetooth/", "Bluetooth"],
     ["/vacuum/", "Vacuum"],
     ["/pihole/", "Pi-hole"],   // Pi-hole's own UI: it can't load this bar
