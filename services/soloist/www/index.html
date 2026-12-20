@@ -8,11 +8,12 @@
 <script src="/_shared/nav.js" defer></script>
 <!-- http://home.local/spotify/: the "head" of Spotify Soloist (headless Spotify Connect client, device "Raspotify").
      Static, served by nginx from /opt/soloist/www; everything goes through Soloist's local WebSocket API
-     (/_soloist/ws → 127.0.0.1:8086). Message reference:
-     https://developer.spotify.com/personal/documentation/soloist/reference/websocket-api -->
+     (/_soloist/ws → 127.0.0.1:8086), which this page exposes in full (no Spotify developer app needed).
+     Reference: https://developer.spotify.com/personal/documentation/soloist/reference/websocket-api -->
 <style>
   main { max-width: 760px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left)) 32px; }
   .card { margin-bottom: var(--gap); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   .now { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 18px; align-items: center; }
   @media (max-width: 520px) { .now { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
   .cover { width: 100%; max-width: 200px; aspect-ratio: 1; border-radius: 12px; object-fit: cover;
@@ -20,6 +21,11 @@
   .title { font-size: 22px; font-weight: 700; line-height: 1.2; }
   .artists { font-size: 16px; margin-top: 4px; }
   .meta { color: var(--text-muted); font-size: 13px; margin-top: 6px; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  @media (max-width: 520px) { .tags { justify-content: center; } }
+  .quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  @media (max-width: 520px) { .quick { justify-content: center; } }
+  .quick button, .quick a { font-size: 13px; }
   .seek { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; font-size: 12px; color: var(--text-muted); }
   .seek input { flex: 1; }
   .seek span { width: 3em; font-variant-numeric: tabular-nums; }
@@ -31,30 +37,41 @@
   .controls .small { font-size: 13px; }
   .volume { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
   .volume input { flex: 1; }
+  .volume button { padding: 4px 8px; }
   .volume span { width: 3em; text-align: right; color: var(--text-muted); font-size: 13px; }
   .tracks { display: flex; flex-direction: column; }
-  .track { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+  .track { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--border); min-width: 0; }
   .track:last-child { border-bottom: 0; }
-  #upnext .track { cursor: pointer; border-radius: 8px; }
-  #upnext .track:hover { background: var(--surface-2); }
-  #upnext.busy .track { cursor: progress; opacity: .6; }
-  .track .go { color: var(--text-muted); font-size: 13px; flex: none; }
   .track img, .track .ph { width: 40px; height: 40px; border-radius: 6px; flex: none; object-fit: cover; background: var(--surface-2); }
   .track .t { min-width: 0; flex: 1; }
   .track .t div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .track .a { color: var(--text-muted); font-size: 13px; }
+  .track .acts { display: flex; gap: 6px; flex: none; }
+  .track .acts button { font-size: 12px; padding: 5px 8px; }
+  #upnext .track .t { cursor: pointer; }
+  #upnext .track:hover { background: var(--surface-2); border-radius: 8px; }
+  #upnext.busy .track { cursor: progress; opacity: .6; }
+  .go { color: var(--text-muted); font-size: 12px; flex: none; width: 2.6em; text-align: right; }
   .link-row { display: flex; gap: 8px; flex-wrap: wrap; }
   .link-row input { flex: 1; min-width: 200px; }
   .err { color: var(--err); font-size: 13px; margin-top: 8px; }
   .err:empty { display: none; }
   .hint { color: var(--text-muted); font-size: 13px; }
+  details summary { cursor: pointer; color: var(--text-muted); font-size: 13px; }
+  kbd { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+  dl.info { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0 0; font-size: 13px; }
+  dl.info dt { color: var(--text-muted); }
+  dl.info dd { margin: 0; }
 </style>
 </head>
 <body>
 <main>
-  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+  <div class="head">
     <h1 style="margin:0">Spotify</h1>
-    <span class="badge" id="badge">Connecting</span>
+    <div class="row" style="gap:8px">
+      <span class="badge" id="device"></span>
+      <span class="badge" id="badge">Connecting</span>
+    </div>
   </div>
 
   <section class="card">
@@ -65,10 +82,12 @@
         <div class="artists" id="artists"></div>
         <div class="meta" id="album"></div>
         <div class="meta" id="context"></div>
+        <div class="tags" id="tags"></div>
+        <div class="quick" id="quick"></div>
       </div>
     </div>
 
-    <div class="seek" id="seek-row">
+    <div class="seek">
       <span id="pos">0:00</span>
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
       <span id="dur">0:00</span>
@@ -76,16 +95,16 @@
 
     <div class="controls">
       <button id="shuffle" title="Shuffle" aria-label="Shuffle">🔀</button>
-      <button class="small" id="back" title="Back 15 s" aria-label="Back 15 seconds">−15</button>
-      <button id="prev" title="Previous" aria-label="Previous">⏮</button>
+      <button class="small" id="back" title="Back 15 s" aria-label="Back">−15</button>
+      <button id="prev" title="Previous (or restart the song)" aria-label="Previous">⏮</button>
       <button class="primary main" id="play" aria-label="Play">▶</button>
       <button id="next" title="Next" aria-label="Next">⏭</button>
-      <button class="small" id="fwd" title="Forward 15 s" aria-label="Forward 15 seconds">+15</button>
+      <button class="small" id="fwd" title="Forward 15 s" aria-label="Forward">+15</button>
       <button id="repeat" title="Repeat: off" aria-label="Repeat">🔁</button>
     </div>
 
     <div class="volume">
-      <span style="text-align:left;width:auto">🔈</span>
+      <button id="mute" title="Mute" aria-label="Mute">🔈</button>
       <input type="range" id="volume" min="0" max="100" step="1" aria-label="Volume">
       <span id="volume-val"></span>
     </div>
@@ -95,7 +114,7 @@
 
   <section class="card">
     <h2>Play a link</h2>
-    <p class="hint" style="margin-top:0">Paste a Spotify link (Share → Copy link) to a song, album, playlist, artist or podcast.</p>
+    <p class="hint" style="margin-top:0">Paste a Spotify link (Share → Copy link) to a song, album, playlist or podcast episode.</p>
     <div class="link-row">
       <input type="text" id="link" placeholder="https://open.spotify.com/…" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button class="primary" id="link-play">Play</button>
@@ -105,8 +124,11 @@
   </section>
 
   <section class="card">
-    <h2>Up next</h2>
-    <p class="hint" style="margin-top:0">Tap a song to jump to it: the songs before it are skipped, the rest of the queue stays.</p>
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Up next</h2>
+      <button id="queue-all" class="small">Show all</button>
+    </div>
+    <p class="hint">Tap a song to jump to it: the songs before it are skipped, the rest of the queue stays.</p>
     <div class="tracks" id="upnext"><span class="hint">…</span></div>
     <div class="hint" id="jump-status"></div>
     <div class="err" id="jump-err"></div>
@@ -114,10 +136,26 @@
 
   <section class="card">
     <h2>Recently played</h2>
-    <p class="hint" style="margin-top:0">"+ Queue" adds a song back to the queue: after the songs already added,
-      before the rest of the album or playlist (Spotify's queue order).</p>
+    <p class="hint" style="margin-top:0">"+ Queue" adds a song back: after the songs already added, before the rest of the
+      album or playlist (Spotify's queue order). "▶" plays it now.</p>
     <div class="tracks" id="previous"><span class="hint">…</span></div>
     <div class="err" id="prev-err"></div>
+  </section>
+
+  <section class="card">
+    <h2>Speakers</h2>
+    <dl class="info" id="info"></dl>
+    <div class="row" style="margin-top:12px">
+      <button id="activate">Play on the speakers</button>
+      <button id="deactivate">Release the speakers</button>
+    </div>
+    <p class="hint">"Release" stops the Pi from being Spotify's active device, so another device can take over.
+      Volume here is Soloist's own: Spotify apps show and change the same value.</p>
+    <details>
+      <summary>Keyboard shortcuts</summary>
+      <p class="hint"><kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> −15/+15 s · <kbd>N</kbd>/<kbd>P</kbd> next/previous ·
+        <kbd>↑</kbd>/<kbd>↓</kbd> volume ±5 · <kbd>M</kbd> mute · <kbd>S</kbd> shuffle · <kbd>R</kbd> repeat</p>
+    </details>
   </section>
 </main>
 <script>
@@ -126,13 +164,21 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
 const nameOf = e => e && e.decorations && e.decorations.identity ? e.decorations.identity.name : "";
 const artistsOf = item => ((item && item.decorations && item.decorations.creators) || []).map(c => nameOf(c.entity)).join(", ");
+const parentOf = item => item && item.decorations && item.decorations.parent && item.decorations.parent.entity;
 const coverOf = (item, size) => {
   const covers = (item && item.decorations && item.decorations.visual_identity && item.decorations.visual_identity.cover) || [];
   return (covers.find(c => c.size === size) || covers[0] || {}).url || "";
 };
+// spotify:track:ID → https://open.spotify.com/track/ID (opens the app on phones)
+const webUrl = uri => { const m = /^spotify:([a-z]+):([A-Za-z0-9]+)$/.exec(uri || ""); return m ? `https://open.spotify.com/${m[1]}/${m[2]}` : ""; };
+// Types `play` accepts (documented: track, album, playlist, episode); `add_to_queue`: tracks only
+const PLAYABLE = /^spotify:(track|album|playlist|episode):/;
+const QUEUEABLE = /^spotify:track:/;
+const EMPTY = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
 
 let ws = null, auth = null, st = null, recvAt = 0, retry = 1000, refetch = false;
 let seeking = false, volumeDrag = false, queue = { upcoming: [], previous: [] }, trackChanges = 0, jumping = false;
+let queueAll = false, lastVolume = 40, lastQueueFetch = 0;
 
 function send(command, extra) {
   if (!ws || ws.readyState !== WebSocket.OPEN) { $("err").textContent = "Not connected to Soloist"; return false; }
@@ -140,21 +186,28 @@ function send(command, extra) {
   ws.send(JSON.stringify({ type: "command", command, ...extra }));
   return true;
 }
+const fetchQueue = () => { lastQueueFetch = Date.now(); return send("get_queue", { limit: queueAll ? 0 : 20 }); };  // 0 = whole queue
 function connect() {
   if (document.visibilityState !== "visible" || (ws && ws.readyState <= WebSocket.OPEN)) return;
   ws = new WebSocket(`ws://${location.host}/_soloist/ws`);
   render();
-  ws.onopen = () => { retry = 1000; send("get_state"); send("get_queue", { limit: 20 }); };
+  ws.onopen = () => { retry = 1000; send("get_auth_state"); send("get_state"); fetchQueue(); };
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if (m.type === "playback_state") { st = m; recvAt = Date.now(); refetch = false; render(); }
     else if (m.type === "auth_state") { auth = m; render(); }
-    else if (m.type === "queue_changed") { queue = m; renderQueue(m); }
+    else if (m.type === "queue_changed") {
+      // Broadcasts are capped at 10 entries: keep a longer list we asked for if this one is just its head
+      queue = m; renderQueue();
+      // (at most every 3 s, so a queue of exactly 10 songs doesn't loop)
+      if (queueAll && (m.upcoming || []).length === 10 && Date.now() - lastQueueFetch > 3000) setTimeout(fetchQueue, 200);
+    }
     else if (m.type === "error") $("err").textContent = m.message || "Soloist refused the command";
+    else if (m.type === "device_changed") { auth = { ...(auth || {}), is_active: m.is_active, device_name: m.device_name }; send("get_state"); }
     else if (m.type !== "command_result" && !refetch) {
       if (m.type === "track_changed") trackChanges++;
       refetch = true;
-      setTimeout(() => { send("get_state"); if (m.type === "track_changed" || m.type === "context_changed") send("get_queue", { limit: 20 }); }, 150);
+      setTimeout(() => { send("get_state"); if (m.type === "track_changed" || m.type === "context_changed") fetchQueue(); }, 150);
     }
   };
   ws.onclose = () => {
@@ -166,45 +219,93 @@ function connect() {
 // An open socket costs nothing while hidden; only reconnecting waits for the page to be visible
 document.addEventListener("visibilitychange", connect);
 
+const can = action => !!(st && st.is_active && (!st.available_actions || action in st.available_actions));
+
 function render() {
   const open = ws && ws.readyState === WebSocket.OPEN;
+  const loggedIn = !!(auth && auth.logged_in);
   const active = open && !!(st ? st.is_active : auth && auth.is_active);
   const status = st ? st.status : "idle";
-  const item = active && st && st.item;
+  const item = active && st && st.item && st.item.uri !== undefined ? st.item : null;
+  const isAd = item && item.entity_type === "ad";
+  const name = auth && auth.device_name || "Raspotify";
+
+  $("device").textContent = "🔊 " + name;
   const b = $("badge");
   if (!open) { b.textContent = ws ? "Connecting" : "Unreachable"; b.className = "badge" + (ws ? "" : " err"); }
-  else if (!auth || !auth.logged_in) { b.textContent = "Not set up"; b.className = "badge warn"; }
+  else if (!loggedIn) { b.textContent = "Not set up"; b.className = "badge warn"; }
   else if (!active) { b.textContent = "Idle"; b.className = "badge"; }
-  else { b.textContent = { playing: "Playing", paused: "Paused", buffering: "Loading" }[status] || "Idle";
+  else { b.textContent = isAd ? "Ad" : { playing: "Playing", paused: "Paused", buffering: "Loading" }[status] || "Idle";
          b.className = "badge" + (status === "playing" ? " ok" : ""); }
 
-  $("title").textContent = item ? nameOf(item) : open ? "Nothing playing" : "Soloist isn't answering";
-  $("artists").textContent = item ? artistsOf(item) : "";
-  const album = item && item.decorations.parent && item.decorations.parent.entity;
-  $("album").textContent = album ? nameOf(album) : "";
-  $("context").textContent = item && st.context && nameOf(st.context) ? "From " + nameOf(st.context) : "";
+  $("title").textContent = item ? (isAd ? "Advertisement" : nameOf(item)) : open ? "Nothing playing" : "Soloist isn't answering";
+  $("artists").textContent = item && !isAd ? artistsOf(item) : "";
+  const parent = item && parentOf(item);
+  $("album").textContent = parent ? nameOf(parent) : "";
+  const ctx = item && st.context;
+  $("context").textContent = ctx && nameOf(ctx) ? "From " + nameOf(ctx) : "";
   const cover = item ? coverOf(item, "large") : "";
-  // No cover: an empty SVG keeps the square placeholder (an <img> without src draws a broken-image icon)
-  const src = cover || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+  const src = cover || EMPTY;
   if ($("cover").getAttribute("src") !== src) $("cover").src = src;
 
-  const name = auth && auth.device_name || "Raspotify";
+  // Tags: explicit/ratings, where the song comes from, smart shuffle, playback speed
+  const tags = [];
+  if (item) {
+    for (const r of (item.decorations.playback && item.decorations.playback.content_ratings) || [])
+      tags.push(r === "explicit" ? "🅴 Explicit" : r.replace(/_/g, " "));
+    const opts = st.options || {};
+    if (opts.modes && opts.modes.context_enhancement === "RECOMMENDATION") tags.push("✨ Smart shuffle");
+    const speed = opts.playback_speed;
+    if (speed && speed !== 1) tags.push(`${speed}×`);
+    if (item.entity_type === "episode") tags.push("🎙 Podcast");
+  }
+  $("tags").innerHTML = tags.map(t => `<span class="badge">${esc(t)}</span>`).join("");
+
+  // Quick actions: play the whole album / playlist from the start, open or copy the song's link
+  const quick = [];
+  if (item && !isAd) {
+    if (parent && PLAYABLE.test(parent.uri || "") && parent.uri !== (ctx && ctx.uri))
+      quick.push(`<button data-play="${esc(parent.uri)}">▶ Play the ${parent.entity_type === "album" ? "album" : esc(parent.entity_type)}</button>`);
+    if (ctx && PLAYABLE.test(ctx.uri || ""))
+      quick.push(`<button data-play="${esc(ctx.uri)}">↺ Restart this ${esc(ctx.entity_type || "list")}</button>`);
+    const url = webUrl(item.uri);
+    if (url) quick.push(`<a class="btnlike" href="${esc(url)}" target="_blank" rel="noopener"><button tabindex="-1">Open in Spotify</button></a>`,
+                        `<button data-copy="${esc(url)}">Copy link</button>`);
+  }
+  $("quick").innerHTML = quick.join("");
+
   $("hint").hidden = active || !open;
-  $("hint").textContent = !auth || !auth.logged_in ? `Pick "${name}" once in the Spotify app to sign Soloist in.`
+  $("hint").textContent = !loggedIn ? `Pick "${name}" once in the Spotify app to sign Soloist in.`
     : `Press ▶ to move playback to the speakers, or pick "${name}" in the Spotify app.`;
 
   const playing = active && status === "playing";
   $("play").textContent = playing ? "⏸" : "▶";
   $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
+  $("play").disabled = !open || !loggedIn || (active && !can(playing ? "pause" : "play"));
   const opts = (st && st.options) || {};
   $("shuffle").classList.toggle("on", active && !!opts.shuffle);
   const repeat = active ? opts.repeat || "off" : "off";
   $("repeat").classList.toggle("on", repeat !== "off");
   $("repeat").textContent = repeat === "track" ? "🔂" : "🔁";
   $("repeat").title = "Repeat: " + { off: "off", context: "all", track: "this song" }[repeat];
-  ["shuffle", "back", "prev", "next", "fwd", "repeat", "seek", "volume"].forEach(id => $(id).disabled = !active);
-  $("play").disabled = !open || !(auth && auth.logged_in);
+  const step = a => (st && st.available_actions && st.available_actions[a] && st.available_actions[a].step_ms) || 15000;
+  $("back").textContent = "−" + step("seek_backward") / 1000; $("fwd").textContent = "+" + step("seek_forward") / 1000;
+  const map = { shuffle: "shuffle", back: "seek_backward", prev: "skip_prev", next: "skip_next", fwd: "seek_forward",
+                repeat: "set_repeat", seek: "seek" };
+  for (const [id, action] of Object.entries(map)) $(id).disabled = !can(action);
+  $("volume").disabled = $("mute").disabled = !active;
+  $("link-queue").disabled = !active;
   if (!volumeDrag && st && st.volume != null) { $("volume").value = st.volume; $("volume-val").textContent = st.volume + "%"; }
+  if (st && st.volume) lastVolume = st.volume;
+  $("mute").textContent = st && st.volume === 0 ? "🔇" : "🔈";
+
+  // Speakers card
+  const rows = [["Device", name], ["Signed in", loggedIn ? "yes" : "no"], ["Active device", active ? "yes (the Pi plays)" : "no"]];
+  if (st && st.options) rows.push(["Shuffle / repeat", `${st.options.shuffle ? "on" : "off"} / ${({ off: "off", context: "all", track: "this song" })[st.options.repeat] || "off"}`]);
+  if (st && st.volume != null) rows.push(["Volume", st.volume + "%"]);
+  $("info").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  $("activate").disabled = !open || !loggedIn || active;
+  $("deactivate").disabled = !active;
   updatePosition();
 }
 function position() {
@@ -212,7 +313,7 @@ function position() {
   const moving = st.status === "playing" ? (st.position.speed ?? 1) * (Date.now() - recvAt) : 0;
   return st.position.position_ms + moving;
 }
-function duration() { return st && st.item && st.item.decorations.playback ? st.item.decorations.playback.duration_ms : 0; }
+function duration() { return st && st.item && st.item.decorations && st.item.decorations.playback ? st.item.decorations.playback.duration_ms || 0 : 0; }
 function updatePosition() {
   const dur = duration(), pos = Math.min(dur, position());
   if (!seeking) $("seek").value = dur ? Math.round(1000 * pos / dur) : 0;
@@ -221,46 +322,96 @@ function updatePosition() {
 }
 setInterval(updatePosition, 1000);
 
-function trackRow(entry, i, requeue) {
+function trackRow(entry, opts) {
   const it = entry.item || {};
-  const go = i != null ? `<span class="go">${i === 0 ? "next" : "+" + (i + 1)}</span>`
-    : requeue && /^spotify:(track|episode):/.test(it.uri || "") ? `<button class="small" data-uri="${esc(it.uri)}">+ Queue</button>` : "";
   const img = coverOf(it, "small");
-  const added = entry.source === "queue" ? ' <span class="badge">queued</span>' : "";
-  return `<div class="track">${img ? `<img src="${esc(img)}" alt="">` : '<div class="ph"></div>'}
-    <div class="t"><div>${esc(nameOf(it))}${added}</div><div class="a">${esc(artistsOf(it))}</div></div>${go}</div>`;
+  const tag = entry.source === "queue" ? ' <span class="badge">queued</span>'
+            : entry.source === "autoplay" ? ' <span class="badge">autoplay</span>' : "";
+  const explicit = ((it.decorations && it.decorations.playback && it.decorations.playback.content_ratings) || []).includes("explicit") ? " 🅴" : "";
+  const acts = [];
+  if (opts.play && PLAYABLE.test(it.uri || "")) acts.push(`<button data-play="${esc(it.uri)}" title="Play now">▶</button>`);
+  if (opts.queue && QUEUEABLE.test(it.uri || "")) acts.push(`<button data-queue="${esc(it.uri)}">+ Queue</button>`);
+  const go = opts.index != null ? `<span class="go">${opts.index === 0 ? "next" : "+" + (opts.index + 1)}</span>` : "";
+  const attrs = opts.index != null ? ` data-i="${opts.index}" role="button" tabindex="0"` : "";
+  return `<div class="track"${attrs}>${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<div class="ph"></div>'}
+    <div class="t"><div>${esc(nameOf(it))}${explicit}${tag}</div><div class="a">${esc(artistsOf(it))}</div></div>
+    ${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}${go}</div>`;
 }
-function renderQueue(q) {
-  const up = q.upcoming || [], prev = (q.previous || []).slice(-8).reverse();
-  $("upnext").innerHTML = up.length ? up.slice(0, 20).map((e, i) => trackRow(e, i).replace('<div class="track">', `<div class="track" data-i="${i}" role="button" tabindex="0">`)).join("")
-    : '<span class="hint">Nothing queued.</span>';
-  $("previous").innerHTML = prev.length ? prev.map(e => trackRow(e, null, true)).join("") : '<span class="hint">Nothing yet.</span>';
+function renderQueue() {
+  const up = queue.upcoming || [], prev = queue.previous || [];  // previous: most recent first
+  $("upnext").innerHTML = up.length ? up.map((e, i) => trackRow(e, { index: i })).join("") : '<span class="hint">Nothing queued.</span>';
+  $("previous").innerHTML = prev.length ? prev.slice(0, queueAll ? prev.length : 8).map(e => trackRow(e, { play: true, queue: true })).join("")
+    : '<span class="hint">Nothing yet.</span>';
+  $("queue-all").textContent = queueAll ? "Show less" : "Show all";
 }
 
 /* ---------- actions ---------- */
-$("play").onclick = () => {
+function playUri(uri) { if (!(st && st.is_active)) send("activate"); send("play", { uri }); }
+function togglePlay() {
   if (st && st.is_active && st.status === "playing") send("pause");
   else { if (!(st && st.is_active)) send("activate"); send("play"); }
-};
-$("prev").onclick = () => send("skip_prev");
-$("next").onclick = () => send("skip_next");
-$("back").onclick = () => send("seek", { position_ms: Math.max(0, Math.round(position()) - 15000) });
-$("fwd").onclick = () => send("seek", { position_ms: Math.min(duration(), Math.round(position()) + 15000) });
-$("shuffle").onclick = () => send("set_shuffle", { enabled: !(st && st.options && st.options.shuffle) });
+}
+function seekBy(ms) { send("seek", { position_ms: Math.max(0, Math.min(duration(), Math.round(position()) + ms)) }); }
+function setVolume(v) { v = Math.max(0, Math.min(100, Math.round(v))); send("set_volume", { volume: v }); }
+function toggleShuffle() { send("set_shuffle", { enabled: !(st && st.options && st.options.shuffle) }); }
 // Repeat cycles off → all (context) → this song (track) → off; Soloist sets the two flags separately
-$("repeat").onclick = () => {
+function cycleRepeat() {
   const r = (st && st.options && st.options.repeat) || "off";
   if (r === "off") { send("set_repeat_context", { enabled: true }); send("set_repeat_track", { enabled: false }); }
   else if (r === "context") send("set_repeat_track", { enabled: true });
   else { send("set_repeat_track", { enabled: false }); send("set_repeat_context", { enabled: false }); }
-};
+}
+function toggleMute() { setVolume(st && st.volume === 0 ? lastVolume || 40 : 0); }
+
+$("play").onclick = togglePlay;
+$("prev").onclick = () => send("skip_prev");
+$("next").onclick = () => send("skip_next");
+$("back").onclick = () => seekBy(-((st && st.available_actions && st.available_actions.seek_backward && st.available_actions.seek_backward.step_ms) || 15000));
+$("fwd").onclick = () => seekBy((st && st.available_actions && st.available_actions.seek_forward && st.available_actions.seek_forward.step_ms) || 15000);
+$("shuffle").onclick = toggleShuffle;
+$("repeat").onclick = cycleRepeat;
+$("mute").onclick = toggleMute;
 $("seek").oninput = () => { seeking = true; updatePosition(); };
-$("seek").onchange = () => {
-  send("seek", { position_ms: Math.round(duration() * $("seek").value / 1000) });
-  setTimeout(() => { seeking = false; }, 800);
-};
+$("seek").onchange = () => { send("seek", { position_ms: Math.round(duration() * $("seek").value / 1000) }); setTimeout(() => { seeking = false; }, 800); };
 $("volume").oninput = e => { volumeDrag = true; $("volume-val").textContent = e.target.value + "%"; };
-$("volume").onchange = e => { send("set_volume", { volume: +e.target.value }); setTimeout(() => { volumeDrag = false; }, 800); };
+$("volume").onchange = e => { setVolume(+e.target.value); setTimeout(() => { volumeDrag = false; }, 800); };
+$("activate").onclick = () => send("activate");
+$("deactivate").onclick = () => send("deactivate");
+$("queue-all").onclick = () => { queueAll = !queueAll; fetchQueue(); renderQueue(); };
+
+// Buttons built in lists and quick actions: data-play, data-queue, data-copy
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-play], button[data-queue], button[data-copy]");
+  if (!b) return;
+  e.stopPropagation();
+  if (b.dataset.play) playUri(b.dataset.play);
+  else if (b.dataset.queue) {
+    if (send("add_to_queue", { uri: b.dataset.queue })) { b.disabled = true; b.textContent = "Queued ✓"; setTimeout(fetchQueue, 400); }
+  } else if (b.dataset.copy) {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied ✓"; }
+    catch { prompt("Copy this link:", b.dataset.copy); }
+  }
+}, true);
+
+// https://open.spotify.com/(intl-xx/)track/ID?si=… → spotify:track:ID; spotify:… URIs pass through
+function toUri(text) {
+  text = text.trim();
+  if (/^spotify:[a-z]+:[A-Za-z0-9]+$/.test(text)) return text;
+  const m = text.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/);
+  return m ? `spotify:${m[1]}:${m[2]}` : null;
+}
+function fromLink(toQueue) {
+  $("link-err").textContent = "";
+  const uri = toUri($("link").value);
+  if (!uri) { $("link-err").textContent = "That isn't a Spotify link."; return; }
+  if (toQueue && !QUEUEABLE.test(uri)) { $("link-err").textContent = "Only songs can be queued."; return; }
+  if (!toQueue && !PLAYABLE.test(uri)) { $("link-err").textContent = "Soloist plays songs, albums, playlists and episodes (not artists or whole podcasts)."; return; }
+  if (toQueue) { if (send("add_to_queue", { uri })) { $("link").value = ""; setTimeout(fetchQueue, 400); } }
+  else { playUri(uri); $("link").value = ""; }
+}
+$("link-play").onclick = () => fromLink(false);
+$("link-queue").onclick = () => fromLink(true);
+$("link").onkeydown = e => { if (e.key === "Enter") fromLink(false); };
 
 /* Jump to a song of "Up next": Soloist has no "skip to", so skip one song at a time, waiting for each track
    change, until the chosen song plays. Skipped songs are dropped; the rest of the queue stays as it is. */
@@ -290,37 +441,27 @@ async function jumpTo(i) {
     }
   } catch (e) { $("jump-err").textContent = e.message; }
   jumping = false; $("upnext").classList.remove("busy"); $("jump-status").textContent = "";
-  send("get_queue", { limit: 20 });
+  fetchQueue();
 }
-$("previous").onclick = async e => {
-  const b = e.target.closest("button[data-uri]");
-  if (!b) return;
-  $("prev-err").textContent = "";
-  if (!send("add_to_queue", { uri: b.dataset.uri })) { $("prev-err").textContent = "Not connected to Soloist"; return; }
-  b.disabled = true; b.textContent = "Queued ✓";
-  setTimeout(() => send("get_queue", { limit: 20 }), 400);
-};
 $("upnext").onclick = e => { const row = e.target.closest(".track[data-i]"); if (row) jumpTo(+row.dataset.i); };
-$("upnext").onkeydown = e => { const row = e.target.closest(".track[data-i]"); if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); jumpTo(+row.dataset.i); } };
+$("upnext").onkeydown = e => {
+  const row = e.target.closest(".track[data-i]");
+  if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); jumpTo(+row.dataset.i); }
+};
 
-// https://open.spotify.com/(intl-xx/)track/ID?si=… → spotify:track:ID; spotify:… URIs pass through
-function toUri(text) {
-  text = text.trim();
-  if (/^spotify:[a-z]+:[A-Za-z0-9]+$/.test(text)) return text;
-  const m = text.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/);
-  return m ? `spotify:${m[1]}:${m[2]}` : null;
-}
-function fromLink(queue) {
-  $("link-err").textContent = "";
-  const uri = toUri($("link").value);
-  if (!uri) { $("link-err").textContent = "That isn't a Spotify link."; return; }
-  if (queue && !/^spotify:(track|episode):/.test(uri)) { $("link-err").textContent = "Only songs and episodes can be queued."; return; }
-  if (!queue && !(st && st.is_active)) send("activate");
-  if (send(queue ? "add_to_queue" : "play", { uri })) $("link").value = "";
-}
-$("link-play").onclick = () => fromLink(false);
-$("link-queue").onclick = () => fromLink(true);
-$("link").onkeydown = e => { if (e.key === "Enter") fromLink(false); };
+// Keyboard shortcuts (not while typing in a field)
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.target.closest && e.target.closest(".track[data-i]") && (e.key === " " || e.key === "Enter")) return;
+  const vol = st && st.volume != null ? st.volume : 40;
+  const keys = {
+    " ": togglePlay, ArrowLeft: () => $("back").click(), ArrowRight: () => $("fwd").click(),
+    n: () => send("skip_next"), p: () => send("skip_prev"), ArrowUp: () => setVolume(vol + 5), ArrowDown: () => setVolume(vol - 5),
+    m: toggleMute, s: toggleShuffle, r: cycleRepeat,
+  };
+  const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (fn && st && (st.is_active || e.key === " ")) { e.preventDefault(); fn(); }
+});
 
 connect();
 </script>
