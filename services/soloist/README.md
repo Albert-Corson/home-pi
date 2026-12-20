@@ -22,14 +22,20 @@ Constraints found:
 ## Spotify page: http://home.local/spotify/
 
 `www/index.html` (static, installed in `/opt/soloist/www`, served by `services/home`'s nginx) is Soloist's "head",
-over its WebSocket API (`/_soloist/ws`): now playing with cover, seek bar and ±15 s, play/pause/previous/next,
-shuffle, repeat (off → all → this song: two Soloist flags), volume, up next (tap a song to jump to it: Soloist
-has no "skip to", so the page sends `skip_next` one at a time, waiting for each track change, ~1 s per song; the
-rest of the queue is kept), recently played ("+ Queue" re-adds a song with `add_to_queue`: after the songs
-already added, before the rest of the context), and "play a
-link" (a pasted open.spotify.com link becomes a `spotify:` URI: play it, or queue a song/episode). The home page's
-Spotify card is the short version. Both keep their socket open while hidden and reconnect with backoff.
-Not possible: reordering or removing queued songs (the WebSocket API has no such command, only `add_to_queue`).
+over its WebSocket API (`/_soloist/ws`). It exposes **every native Soloist feature**, no Spotify developer app:
+now playing (cover, album, context, explicit / autoplay / smart-shuffle / podcast tags), seek bar and the
+`available_actions` steps (±15 s), play/pause/previous/next, shuffle, repeat (off → all → this song: two Soloist
+flags), volume and mute, "play the album" / "restart this playlist", open or copy the song's link, play a pasted
+link or queue a song, up next (whole queue on "Show all"; tap a song to jump to it: no native "skip to", so the page
+sends `skip_next` one at a time waiting for each track change, ~1 s per song, the rest of the queue is kept),
+recently played (▶ play now, "+ Queue"), take or release the speakers (`activate` / `deactivate`), keyboard
+shortcuts. The home page's Spotify card is the short version. Both keep their socket open while hidden and
+reconnect with backoff.
+
+Not in Soloist's API, so not possible without the Spotify Web API (a developer app, refused by the user on
+2026-12-20): your playlists and liked songs, search, reordering or removing queued songs, playback speed,
+smart shuffle on/off, playing an artist or a whole podcast. `available_actions` once listed `play` without
+`pause` while playing: play/pause is never disabled from it.
 
 ## Trial results (2026-12-20, Pi Zero 2 W, playing 320 kbps → speakers + Discord loopback)
 
