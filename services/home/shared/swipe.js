@@ -1,8 +1,9 @@
 // Swipe between the pages of http://home.local on a touch screen: left → next page of the bar, right → previous
 // (order of the links /_shared/nav.js draws; Pi-hole is skipped: its UI has neither the bar nor this script, it
 // would be a dead end). The page follows the finger and fades a little, uncovering a library behind it: the
-// pages lying that way as book spines, the nearest first (how many swipes to each); then it slides off (and the
-// next page loads) or springs back. The next page slides in from the side the gesture leads to.
+// pages lying that way, stacked top to bottom as horizontal rows (icon, name, how many swipes away), the nearest
+// first; then it slides off (and the next page loads) or springs back. The next page slides in from the side
+// the gesture leads to.
 // Served by the proxy at /_shared/swipe.js; apps load it in <head> WITHOUT defer, after home.css: the entrance
 // must be set up before the first paint (contract: services/home/README.md). Nothing here may need <body> at load.
 // A page opts an element out with data-no-swipe. Styles of the library and of the entrance: home.css.
@@ -12,7 +13,8 @@
   const SKIP = new Set(["/pihole/"]);
   const EDGE = 24;        // px from the screen's sides left to the system (iOS edge swipe = back)
   const LOCK = 10;        // px of movement before deciding horizontal (ours) or vertical (a scroll)
-  const DISTANCE = 80;    // px of horizontal travel that commits (spine 6 + 60 px: the target is in full view by then)
+  const DISTANCE = 80;    // px of horizontal travel that commits (the target's count and icon are in view by then)
+  const DOCK = 16;        // px between the library's column and the screen's side once it's all out
   const FLICK = 40;       // px enough for a fast flick (< 250 ms)
   const SLIDER_X = 12, SLIDER_Y = 24;   // margin around a range slider where a touch is the slider's (it's thin)
   const OUT_MS = 330, BACK_MS = 300;    // slide-off and spring-back (the entrance: home.css, 340 ms)
@@ -65,47 +67,50 @@
     return b.width > 0 && x >= b.left - SLIDER_X && x <= b.right + SLIDER_X && y >= b.top - SLIDER_Y && y <= b.bottom + SLIDER_Y;
   });
 
-  // ---- Library: the pages lying in the swipe's direction, as book spines in the strip the page uncovers ----
-  // A fixed layer clipped to exactly that strip (so it never covers the page, whatever stacks above what); the
-  // row of spines rides with the page's edge: the spine against it is the swipe's target, each next one a swipe
-  // farther (bar order kept: earlier pages to the left).
-  const lib = document.createElement("div"), row = document.createElement("div");
-  lib.className = "home-library"; row.className = "home-library-row";
+  // ---- Library: the pages lying in the swipe's direction, in the strip the page uncovers ----
+  // A fixed layer clipped to exactly that strip (so it never covers the page, whatever stacks above what). In it a
+  // column of horizontal rows, the swipe's target on top, each next one a swipe farther. The column rides with the
+  // page's edge, rows flush against it (count first, then icon, then name), until it's all out: then it stays put,
+  // DOCK px from the screen's side, so the rows stop moving and can be read while the page goes on.
+  const lib = document.createElement("div"), col = document.createElement("div");
+  lib.className = "home-library"; col.className = "home-library-col";
   lib.setAttribute("aria-hidden", "true");
-  lib.append(row);
-  let side = 0;           // pages shown: 1 = after this one (spines on the right), -1 = before (left), 0 = hidden
-  let spines = [];
+  lib.append(col);
+  let side = 0;           // pages shown: 1 = after this one (strip on the right), -1 = before (left), 0 = hidden
+  let rows = [], stop = Infinity;
   const fill = dir => {
     if (side === dir) return;
     side = dir;
     const list = pages(), cur = list.findIndex(a => a.getAttribute("aria-current") === "page");
     const ahead = cur < 0 ? [] : dir > 0 ? list.slice(cur + 1) : list.slice(0, cur).reverse();
-    spines = ahead.map(a => {
-      const sp = document.createElement("span"), label = document.createElement("span");
-      sp.className = "home-spine"; label.className = "home-spine-label";
+    rows = ahead.map((a, i) => {
+      const r = document.createElement("span"), n = document.createElement("span"), label = document.createElement("span");
+      r.className = "home-library-item"; n.className = "home-library-count"; label.className = "home-library-label";
+      n.textContent = String(i + 1);   // swipes to get there
       label.textContent = a.textContent.trim();
       const svg = a.querySelector("svg")?.cloneNode(true);
-      sp.append(...(svg ? [svg] : []), label);
-      return sp;
+      r.append(n, ...(svg ? [svg] : []), label);
+      return r;
     });
-    row.replaceChildren(...spines);
-    row.dataset.side = dir > 0 ? "next" : "prev";
+    col.replaceChildren(...rows);
+    col.dataset.side = dir > 0 ? "next" : "prev";
     if (!lib.isConnected) document.body.append(lib);
-    // A top bar (wide screen) stays over the content: start the shelf under it
+    // A top bar (wide screen) stays over the content: start the library under it
     const bar = document.querySelector(".home-nav")?.getBoundingClientRect?.();
     lib.style.top = bar && bar.bottom > 0 && bar.top < innerHeight / 2 ? `${bar.bottom}px` : "";
+    stop = col.offsetWidth ? col.offsetWidth + DOCK : Infinity;   // laid out even while hidden
   };
-  // Content shifted by `shift` px: reveal |shift| px on that side, spines riding along (target lit if asked)
+  // Content shifted by `shift` px: reveal |shift| px on that side, the column riding along (target lit if asked)
   const libraryTo = (shift, ms, lit) => {
     if (!side) return;
     const w = innerWidth, open = Math.min(w, Math.max(0, -side * shift));
     const t = ms ? `${ms}ms ${EASE}` : "none";
     lib.style.transition = ms ? `clip-path ${t}, -webkit-clip-path ${t}` : "none";
-    row.style.transition = ms ? `transform ${t}` : "none";
+    col.style.transition = ms ? `transform ${t}` : "none";
     lib.style.clipPath = lib.style.webkitClipPath = side > 0 ? `inset(0 0 0 ${w - open}px)` : `inset(0 ${w - open}px 0 0)`;
-    row.style.transform = `translate3d(${-side * open}px,0,0)`;
+    col.style.transform = `translate3d(${-side * Math.min(open, stop)}px,0,0)`;
     lib.style.visibility = "visible";
-    spines.forEach((sp, i) => sp.classList.toggle("is-target", !!lit && i === 0));
+    rows.forEach((r, i) => r.classList.toggle("is-target", !!lit && i === 0));
   };
   const hideLibrary = () => { lib.style.visibility = "hidden"; lib.style.transition = "none"; side = 0; };
 
@@ -180,7 +185,7 @@
     const progress = Math.min(1, Math.abs(shift) / DISTANCE);
     g.shift = shift;
     shiftTo(shift, 1 - FADE * progress, 0);
-    fill(dir);   // at an end: no spines, an empty shelf
+    fill(dir);   // at an end: no rows, an empty strip
     libraryTo(shift, 0, target && progress >= 1);
   }, { passive: false });
 
@@ -191,7 +196,7 @@
     if (!target || !(Math.abs(dx) >= DISTANCE || (Math.abs(dx) >= FLICK && ms < 250))) { abandon(); return; }
     const last = g.shift;
     g = null;
-    fill(dir);   // before the bar changes: the spines are counted from this page
+    fill(dir);   // before the bar changes: the rows are counted from this page
     // Instant feedback in the bar and the library, then load the page while this one slides away
     const from = document.querySelector('.home-nav a[aria-current="page"]');
     from?.removeAttribute("aria-current");

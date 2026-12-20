@@ -176,49 +176,41 @@ tr:last-child td { border-bottom: 0; }
 
 /* ---- swipe between pages (/_shared/swipe.js, touch screens): library of pages, entrance of the new page ---- */
 /* Library: revealed in the strip the sliding page uncovers (swipe.js clips the layer to it, so it never covers
-   the page), between the status bar and the tab bar. Spines ride with the page's edge: nearest = the target. */
+   the page), between the status bar and the tab bar. A column of rows, the target on top, rides with the page's
+   edge (rows flush against it) and docks by the screen's side once it's all out (swipe.js). */
 .home-library {
   position: fixed; z-index: 50; left: 0; right: 0; top: env(safe-area-inset-top); bottom: var(--nav-bottom);
   overflow: hidden; visibility: hidden; pointer-events: none; -webkit-user-select: none; user-select: none;
   background: var(--bg);
 }
-/* The shelf's board, under the books */
-.home-library::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
-  background: color-mix(in srgb, var(--text-muted) 28%, var(--surface-2));
-  border-top: 1px solid var(--border);
-}
-.home-library-row {
-  position: absolute; top: 16px; bottom: 8px; display: flex; align-items: flex-end; gap: 6px; padding: 0 6px;
+.home-library-col {
+  position: absolute; top: 0; bottom: 0; box-sizing: border-box; width: max-content; max-width: min(236px, 75vw);
+  display: flex; flex-direction: column; justify-content: center; justify-content: safe center;
+  gap: 8px; padding: 0 8px 8vh;
   will-change: transform;
 }
-.home-library-row[data-side="next"] { left: 100%; }
-.home-library-row[data-side="prev"] { right: 100%; flex-direction: row-reverse; }
-.home-spine {
-  flex: none; box-sizing: border-box; width: 60px; height: 100%; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0;
-  border-radius: 6px 6px 2px 2px; border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-  box-shadow: inset 5px 0 0 color-mix(in srgb, #fff 10%, transparent), inset -5px 0 0 rgba(0, 0, 0, .06);
-  color: var(--text); font: 600 15px/1 var(--font);
+.home-library-col[data-side="next"] { left: 100%; }
+.home-library-col[data-side="prev"] { right: 100%; }
+/* Count, icon, name: the count against the page's edge comes out first (in view at the 80 px threshold) */
+.home-library-item {
+  flex: none; box-sizing: border-box; height: 46px; min-width: 0; display: flex; align-items: center; gap: 10px;
+  padding: 0 14px 0 10px; border-radius: 14px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: 600 15px/1 var(--font);
   transition: background-color .2s, color .2s, border-color .2s;
 }
-/* Books of slightly different heights and tones */
-.home-spine:nth-child(5n+2) { height: 93%; background: color-mix(in srgb, var(--accent) 5%, var(--surface-2)); }
-.home-spine:nth-child(5n+3) { height: 97%; background: color-mix(in srgb, var(--accent) 22%, var(--surface-2)); }
-.home-spine:nth-child(5n+4) { height: 90%; background: color-mix(in srgb, var(--text-muted) 16%, var(--surface-2)); }
-.home-spine:nth-child(5n+5) { height: 95%; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
-/* Bands at the head and the foot of the spine */
-.home-spine::before, .home-spine::after {
-  content: ""; flex: none; width: 70%; height: 2px; border-radius: 1px; background: currentColor; opacity: .22;
+.home-library-col[data-side="prev"] .home-library-item { flex-direction: row-reverse; padding: 0 10px 0 14px; }
+.home-library-count {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums;
 }
-.home-spine::after { margin-top: auto; }
-.home-spine svg {
+.home-library-item svg {
   flex: none; width: 22px; height: 22px;
   fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-.home-spine-label { writing-mode: vertical-rl; white-space: nowrap; letter-spacing: .04em; }
-.home-spine.is-target { background: var(--accent); border-color: var(--accent); color: #fff; }
+.home-library-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-library-col[data-side="prev"] .home-library-label { text-align: right; }
+.home-library-item.is-target { background: var(--accent); border-color: var(--accent); color: #fff; }
+.home-library-item.is-target .home-library-count { background: rgba(255, 255, 255, .25); color: #fff; }
 /* Entrance after a swipe: swipe.js sets html[data-swipe-in] before the first paint (it runs in <head>) and
    removes it once done. From-only keyframes: each element ends on its own values (a hidden toast stays hidden).
    Never the bar (fixed tab bar), the library, toasts or dialogs. */

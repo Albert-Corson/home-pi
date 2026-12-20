@@ -61,13 +61,13 @@ Each app's `<head>` includes:
   Pi-hole's own UI can't load it: it only gets the link.
 - **`swipe.js`** (touch screens only): a horizontal swipe goes to the next (left) or previous (right) page of
   the bar, without wrapping; Pi-hole is skipped (dead end: no bar, no swipe there). The page follows the finger
-  and fades a little (rubber band at the ends), uncovering a **library**: the pages lying that way as book spines
-  (icon, name written vertically) in the strip the page leaves, never over it. The spines ride with the page's
-  edge, nearest first: the one against the edge is the target (in accent once past the threshold), each next one
-  a swipe farther, so the count says how many swipes each page is (bar order kept: earlier pages on the left).
-  Spines are 60 px wide plus 6 px gaps: the target is in full view just before the 80 px threshold, the next one
-  peeks. It's a fixed layer under the bars, clipped with `clip-path: inset()` to exactly the uncovered strip on
-  every frame (whatever is stacked above what, it can't cover the page), animated with the same curve as the
+  and fades a little (rubber band at the ends), uncovering a **library**: in the strip the page leaves, never over it,
+  the pages lying that way stacked top to bottom as horizontal rows (swipe count, icon, name), the target on top
+  (in accent once past the threshold), each next row a swipe farther. The column rides with the page's edge, rows
+  flush against it with the count nearest, so the target's count and icon are out by the 80 px threshold (its name
+  is cut until then); once the column is all out it docks 16 px from the screen's side and stops moving, so the
+  rows are still while the page slides off. It's a fixed layer under the bars, clipped with `clip-path: inset()`
+  to exactly the uncovered strip on every frame (whatever is stacked above what, it can't cover the page), animated with the same curve as the
   page. Past 80 px or a quick flick the page slides off (330 ms, the whole library showing) while the next page
   loads, else it springs back (300 ms, the library covered again); the new page's content slides in from that
   side and fades in (340 ms). The direction is handed
