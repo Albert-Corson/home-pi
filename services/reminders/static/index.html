@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
-<title>Lists</title>
+<title>Notebook</title>
 <!-- Web app (home-screen / Dock shortcut): services/home/README.md -->
 <link rel="manifest" href="/_shared/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/_shared/icon-180.png">
@@ -14,18 +14,26 @@
 <link rel="stylesheet" href="/_shared/home.css">
 <script src="/_shared/nav.js" defer></script>
 <script src="/_shared/swipe.js"></script>
-<!-- https://home.local/reminders/ (services/reminders): household lists (shopping, chores…) whose items can
-     expire and notify the devices that enabled notifications. Relative URLs only (api/x): nginx strips the
-     /reminders/ prefix. Self-contained: works with or without the nav bar in the same document. -->
+<!-- https://home.local/reminders/ (services/reminders): the household's Notebook. Lists (shopping, chores…)
+     whose items can expire and notify the devices that enabled notifications, and recipes (servings that scale
+     the quantities, steps with timers that notify when they end, ingredients → shopping list).
+     Relative URLs only (api/x): nginx strips the /reminders/ prefix. Self-contained: works alone or in a frame
+     of the home.local shell (notification permission and push subscription go through window.top). -->
 <style>
   /* Layout and app-specific parts only: colours, fonts and base styles come from home.css */
   main { max-width: 680px; margin: 0 auto; padding: 12px 16px calc(84px + env(safe-area-inset-bottom)); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .grow { flex: 1; min-width: 0; }
+
+  /* ---- top: Lists | Recipes, gear ---- */
+  .top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .modes { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+  .modes button { height: 36px; min-width: 96px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); font-size: 15px; font-weight: 600; }
+  .modes button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
 
   /* ---- list switcher (wraps: nothing scrolls sideways, a horizontal swipe changes page) ---- */
-  .top { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
-  .chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .chip {
     height: 38px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 500;
     background: var(--surface); color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px;
@@ -37,8 +45,9 @@
   .icon-btn { width: 40px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: transparent; border-color: transparent; color: var(--text-muted); flex: none; }
   .notif-hint { font-size: 13px; color: var(--text-muted); margin: 0 0 10px; }
   .notif-hint a { font-weight: 500; }
+  #search { width: 100%; height: 42px; margin-bottom: 10px; border-radius: 12px; }
 
-  /* ---- items ---- */
+  /* ---- items (lists), also the rows of a recipe ---- */
   .items { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .item { display: flex; align-items: center; min-height: 52px; border-top: 1px solid var(--border); transition: opacity .2s, background-color .6s; }
   .item:first-child { border-top: 0; }
@@ -49,7 +58,8 @@
   .tick { width: 52px; align-self: stretch; padding: 0; border: 0; border-radius: 0; background: none; display: flex; align-items: center; justify-content: center; flex: none; }
   .tick span { width: 28px; height: 28px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text-muted) 60%, transparent); display: flex; align-items: center; justify-content: center; color: transparent; transition: background .15s, border-color .15s; }
   .tick span svg { width: 16px; height: 16px; stroke-width: 3; }
-  .item.done .tick span, .item.flash .tick span { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .item.done .tick span, .item.flash .tick span, .item.checked .tick span { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .item.checked .text { text-decoration: line-through; color: var(--text-muted); }
   .item-body {
     flex: 1; min-width: 0; align-self: stretch; text-align: left; padding: 8px 14px 8px 0; border: 0; border-radius: 0;
     background: none; white-space: normal; display: flex; flex-direction: column; justify-content: center; gap: 3px;
@@ -61,19 +71,61 @@
   .later .text { color: var(--text-muted); }
   .empty { color: var(--text-muted); text-align: center; padding: 28px 12px; font-size: 14px; }
 
-  /* ---- add bar: fixed above the tab bar (thumb reach), lifted above the keyboard by script ---- */
+  /* ---- recipes ---- */
+  .rgrid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+  .rcard {
+    display: flex; align-items: center; gap: 12px; min-height: 74px; padding: 12px 14px; text-align: left; white-space: normal;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: 15px;
+  }
+  .rc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .rc-title { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+  .rmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 12px; color: var(--text-muted); }
+  .avatar {
+    --h: 210; width: 46px; height: 46px; border-radius: 13px; flex: none; display: flex; align-items: center; justify-content: center;
+    font-size: 21px; font-weight: 700; background: hsl(var(--h) 70% 50% / .16); color: hsl(var(--h) 55% 38%);
+  }
+  @media (prefers-color-scheme: dark) { .avatar { background: hsl(var(--h) 60% 50% / .24); color: hsl(var(--h) 75% 74%); } }
+  .avatar.big { width: 60px; height: 60px; border-radius: 17px; font-size: 28px; }
+  .rv-nav { display: flex; align-items: center; gap: 8px; margin: -4px 0 6px; }
+  .back { height: 40px; padding: 0 6px 0 0; border: 0; background: none; color: var(--accent); font-size: 16px; display: inline-flex; align-items: center; gap: 2px; }
+  .rv-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .rv-head h2 { margin: 0 0 4px; font-size: 22px; overflow-wrap: anywhere; }
+  .rv-serv { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: 15px; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+  .stepper button { width: 46px; height: 42px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 22px; line-height: 1; }
+  .stepper output { min-width: 34px; text-align: center; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .sec-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 18px 4px 6px; min-height: 32px; }
+  .sec-head .link { height: 32px; padding: 0 2px; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+  .qty { font-weight: 650; }
+  .to-taste { font-size: 12px; color: var(--text-muted); }
+  .step-n { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .tcell { display: flex; align-items: center; gap: 2px; padding-right: 8px; flex: none; }
+  .tmr { height: 38px; padding: 0 11px; border-radius: 999px; font-size: 14px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 5px; }
+  .tmr .icon { width: 16px; height: 16px; }
+  .tmr.run { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); font-weight: 650; }
+  .tmr.paused { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); font-weight: 650; }
+  .tmr.ended { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 650; animation: pulse .9s ease-in-out infinite alternate; }
+  .tmr.ghost { width: 40px; padding: 0; justify-content: center; background: none; border-color: transparent; color: var(--text-muted); }
+  .tmr.x { width: 34px; padding: 0; justify-content: center; background: none; border-color: transparent; color: var(--text-muted); }
+  @keyframes pulse { to { opacity: .55; } }
+  @media (prefers-reduced-motion: reduce) { .tmr.ended { animation: none; } }
+  .notes { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; font-size: 15px; }
+
+  /* ---- bottom bars: fixed above the tab bar (thumb reach); the add bar is lifted above the keyboard by script ---- */
   .addbar {
     position: fixed; left: 0; right: 0; bottom: var(--nav-bottom, env(safe-area-inset-bottom)); z-index: 40;
     padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
     background: color-mix(in srgb, var(--bg) 92%, transparent);
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-top: 1px solid var(--border);
   }
-  .addbar form { max-width: 648px; margin: 0 auto; display: flex; gap: 6px; align-items: center; }
+  .addbar .bar { max-width: 648px; margin: 0 auto; display: flex; gap: 6px; align-items: center; }
   .addbar input { flex: 1; min-width: 0; height: 44px; font-size: 16px; border-radius: 12px; padding: 0 12px; }
   .addbar button { height: 44px; }
   .addbar .icon-btn { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; width: 44px; }
+  .cook-timers { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
+  .cook-timers.ended { color: var(--ok); }
 
-  /* ---- dialogs (editor, settings) ---- */
+  /* ---- dialogs (editors, settings, shopping sheet) ---- */
   dialog {
     width: min(460px, calc(100% - 20px)); max-height: calc(100% - 40px); padding: 0; overflow: auto;
     background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px;
@@ -84,7 +136,8 @@
   .dlg-head h2 { flex: 1; font-size: 17px; margin: 0; }
   .dlg-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
   .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--text-muted); }
-  .field input, .field select { height: 42px; color: var(--text); width: 100%; min-width: 0; }
+  .field input, .field select, .field textarea { color: var(--text); width: 100%; min-width: 0; }
+  .field input, .field select { height: 42px; }
   .seg { display: flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
   .seg label { flex: 1; position: relative; }
   .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; }
@@ -115,6 +168,25 @@
   .plain button { height: 36px; padding: 0 10px; font-size: 14px; flex: none; }
   .plain input { flex: 1; min-width: 0; height: 38px; }
   .err-text { color: var(--err); font-size: 13px; overflow-wrap: anywhere; }
+  /* recipe editor rows */
+  .ed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ing-row { display: grid; grid-template-columns: 54px 60px minmax(0, 1fr) auto; gap: 5px; align-items: center; }
+  .ed-list input { height: 40px; width: 100%; min-width: 0; padding: 6px 8px; }
+  .row-btns { display: flex; gap: 2px; }
+  .row-btns button { width: 30px; height: 40px; padding: 0; background: none; border-color: transparent; color: var(--text-muted); }
+  .step-row { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .step-row:first-child { border-top: 0; padding-top: 0; }
+  .step-row .step-n { padding-top: 10px; }
+  .step-row textarea { width: 100%; min-height: 64px; resize: vertical; }
+  .step-row .sub { grid-column: 2; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
+  .step-row .sub input { width: 76px; flex: none; }
+  .ed-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .ed-tools button { height: 40px; }
+  #re-paste textarea, #re-notes { width: 100%; }
+  /* shopping sheet */
+  .check-row { display: flex; align-items: center; gap: 12px; min-height: 44px; flex: 1; min-width: 0; cursor: pointer; font-size: 15px; color: var(--text); }
+  .check-row input { width: 22px; height: 22px; flex: none; margin: 0; }
+  .check-row .grow { overflow-wrap: anywhere; }
 
   #toast {
     position: fixed; left: 50%; bottom: calc(76px + var(--nav-bottom, env(safe-area-inset-bottom))); transform: translateX(-50%); z-index: 60;
@@ -129,25 +201,41 @@
 </head>
 <body>
 <main>
-  <h1 class="sr">Lists</h1>
+  <h1 class="sr">Notebook</h1>
   <div class="top">
-    <div id="lists" class="chips" role="tablist" aria-label="Lists"></div>
+    <div class="modes" role="tablist" aria-label="Notebook">
+      <button role="tab" data-mode="list" aria-selected="true">Lists</button>
+      <button role="tab" data-mode="recipes" aria-selected="false">Recipes</button>
+    </div>
+    <span class="grow"></span>
     <button id="gear" class="icon-btn" aria-label="Settings" title="Settings">
       <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
   </div>
+  <div id="lists" class="chips" role="tablist" aria-label="Lists"></div>
+  <input id="search" type="search" placeholder="Search recipes" aria-label="Search recipes" autocomplete="off" hidden>
   <p id="notif-hint" class="notif-hint" hidden>Notifications are off on this device. <a href="#" data-open-settings>Settings</a></p>
   <div id="content"></div>
 </main>
 
 <div class="addbar" id="addbar">
-  <form id="add" autocomplete="off">
+  <form id="add" class="bar" autocomplete="off">
     <input id="add-text" maxlength="200" placeholder="Add an item" aria-label="New item" autocapitalize="sentences">
     <button type="button" id="add-more" class="icon-btn" aria-label="Add with a lifetime or a date" title="Lifetime, date, reminder">
       <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
     </button>
     <button type="submit" class="primary">Add</button>
   </form>
+</div>
+
+<div class="addbar" id="cookbar" hidden>
+  <div class="bar">
+    <button type="button" id="cook-timers" class="cook-timers" data-cook-jump></button>
+    <button type="button" class="icon-btn" data-shop aria-label="Add ingredients to a list" title="Add ingredients to a list">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>
+    </button>
+    <button type="button" class="primary" data-finish>Finish</button>
+  </div>
 </div>
 
 <dialog id="editor" data-no-swipe>
@@ -193,6 +281,60 @@
   </form>
 </dialog>
 
+<dialog id="recipe-editor" data-no-swipe>
+  <form id="re-form" method="dialog" autocomplete="off">
+    <div class="dlg-head"><h2 id="re-head">New recipe</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <label class="field">Name (start it with an emoji to set its picture)<input id="re-title" maxlength="100" required placeholder="🍝 Pasta carbonara"></label>
+      <label class="field">Servings: what the quantities are for<input id="re-servings" type="number" inputmode="numeric" min="1" max="100" step="1"></label>
+      <section class="section">
+        <h3>Ingredients</h3>
+        <ul id="re-ings" class="ed-list" data-kind="ingredients"></ul>
+        <div class="ed-tools">
+          <button type="button" id="re-add-ing">+ Ingredient</button>
+          <button type="button" id="re-paste-toggle">Paste a list…</button>
+        </div>
+        <div id="re-paste" hidden style="margin-top: 8px">
+          <textarea id="re-paste-text" rows="5" placeholder="One per line:&#10;200 g flour&#10;2 eggs&#10;1 tbsp olive oil&#10;salt"></textarea>
+          <button type="button" id="re-paste-go" style="margin-top: 6px; height: 40px">Add these lines</button>
+        </div>
+      </section>
+      <section class="section">
+        <h3>Steps</h3>
+        <ol id="re-steps" class="ed-list" data-kind="steps"></ol>
+        <div class="ed-tools"><button type="button" id="re-add-step">+ Step</button></div>
+      </section>
+      <label class="field">Notes<textarea id="re-notes" rows="3" maxlength="2000"></textarea></label>
+      <div class="actions">
+        <button type="button" id="re-delete" class="danger">Delete</button>
+        <span class="grow"></span>
+        <button type="submit" class="primary" id="re-save">Save</button>
+      </div>
+    </div>
+  </form>
+  <datalist id="units"><option value="g"><option value="kg"><option value="ml"><option value="cl"><option value="l"><option value="tsp"><option value="tbsp"><option value="cup"><option value="pcs"><option value="pinch"><option value="clove"><option value="slice"><option value="can"></datalist>
+</dialog>
+
+<dialog id="shop" data-no-swipe>
+  <form id="shop-form" method="dialog">
+    <div class="dlg-head"><h2 id="shop-title">Add to a list</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <p id="shop-intro" class="muted" style="margin: 0"></p>
+      <label class="field">List<select id="shop-list"></select></label>
+      <div class="actions"><span id="shop-count" class="muted grow"></span><button type="button" id="shop-all" style="height: 36px">Select all</button></div>
+      <ul id="shop-items" class="plain"></ul>
+      <p class="note muted" style="margin: 0">Already on the list (same name, no date)? The amount is added to it.</p>
+      <div class="actions">
+        <button type="button" data-close>Cancel</button>
+        <span class="grow"></span>
+        <button type="submit" class="primary" id="shop-go">Add</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="settings" data-no-swipe>
   <div class="dlg-head"><h2>Settings</h2>
     <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -207,7 +349,7 @@
         <button id="dev-disable" hidden>Turn off</button>
         <button id="dev-test" hidden>Send a test</button>
       </div>
-      <p class="note muted">New device? <a href="/setup/">Set it up</a> first (once per device).</p>
+      <p class="note muted">New device? <a href="/setup/">Set it up</a> first (once per device). Notifications: lists' reminders and recipe timers.</p>
     </section>
     <section class="section">
       <h3>Devices</h3>
@@ -237,8 +379,12 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const ICON = {
   check: `<svg class="icon" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
   bell: `<svg class="icon" viewBox="0 0 24 24" aria-label="notifies"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>`,
+  timer: `<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>`,
+  pencil: `<svg class="icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>`,
 };
-let state = null, current = null, mySub = null, reg = null, deviceChecked = false, pending = 0, editing = null;
+// view: "list" (a list, `current`), "recipes" (all recipes) or "recipe" (one, `recipeId`); in the URL's hash
+let state = null, current = null, view = "list", recipeId = null, mySub = null, reg = null, deviceChecked = false,
+    pending = 0, editing = null, skew = 0, lastRefresh = 0;
 
 /* ---------- toast (with an optional Undo) ---------- */
 function toast(text, undo) {
@@ -305,15 +451,125 @@ function groups(items) {
           items.filter(i => i.due && i.due.slice(0, 10) > today).sort(byDue)];
 }
 
-/* ---------- main view ---------- */
+/* ---------- recipe quantities: same functions as the server's (reminders.py), keep them in step ---------- */
+const SPOON = new Set(["tsp", "tbsp", "cup", "cups", "teaspoon", "teaspoons", "tablespoon", "tablespoons"]);
+const COUNT = new Set(["", "pc", "pcs", "piece", "pieces", "pinch", "pinches", "clove", "cloves", "slice", "slices",
+                       "can", "cans", "bunch", "sprig", "sprigs", "leaf", "leaves", "egg", "eggs"]);
+const unitKind = u => { u = String(u || "").trim().toLowerCase().replace(/\.+$/, ""); return SPOON.has(u) ? "spoon" : COUNT.has(u) ? "count" : "measure"; };
+function scaleQty(q, unit, chosen, base) {
+  if (q == null || chosen === base) return q;
+  const v = q * chosen / base, k = unitKind(unit);
+  if (k === "spoon") return Math.max(.25, Math.floor(v * 4 + .5) / 4);
+  if (k === "count") return Math.max(.5, Math.floor(v * 2 + .5) / 2);
+  if (v >= 100) return Math.floor(v / 5 + .5) * 5;
+  if (v >= 10) return Math.floor(v + .5);
+  if (v >= 1) return Math.floor(v * 10 + .5) / 10;
+  return Math.max(.01, Math.floor(v * 100 + .5) / 100);
+}
+function fmtQty(v, unit) {
+  if (unitKind(unit) !== "measure") {
+    const whole = Math.floor(v), frac = { 0: "", 25: "¼", 50: "½", 75: "¾" }[Math.round((v - whole) * 100)];
+    if (frac !== undefined && (whole || frac)) return (whole ? String(whole) : "") + frac;
+  }
+  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+}
+const amountText = (q, unit) => q == null ? "" : `${fmtQty(q, unit)}${unit ? " " + unit : ""}`;
+function parseQty(s) {   // "1,5", "1/2", "1 1/2", "1½", "½" → number; "" → null; anything else NaN
+  s = String(s ?? "").trim().replace(",", ".");
+  if (!s) return null;
+  const F = { "½": .5, "¼": .25, "¾": .75 };
+  let m;
+  if ((m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/))) return +m[1] + m[2] / m[3];
+  if ((m = s.match(/^(\d+)\/(\d+)$/))) return m[1] / m[2];
+  if ((m = s.match(/^(\d+(?:\.\d+)?)?\s*([½¼¾])?$/)) && (m[1] || m[2])) return (+m[1] || 0) + (F[m[2]] || 0);
+  return NaN;
+}
+const UNITS_RE = "kg|g|mg|ml|cl|dl|l|tsp|tbsp|teaspoons?|tablespoons?|cups?|pcs|pc|pieces?|pinch(?:es)?|cloves?|slices?|cans?|bunch|sprigs?|leaves|leaf";
+const LINE_RE = new RegExp(`^(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:[.,]\\d+)?\\s*[½¼¾]?|[½¼¾])\\s*(?:(${UNITS_RE})\\.?(?![\\p{L}]))?\\s*(?:of\\s+)?(.*)$`, "iu");
+function parseLine(line) {   // "200 g flour", "2 eggs", "1 tbsp olive oil", "salt" → an ingredient (best effort)
+  line = line.replace(/^[-•*\s]+/, "").trim();
+  if (!line) return null;
+  const m = line.match(LINE_RE);
+  if (!m || !m[3].trim()) return { name: line.slice(0, 100), qty: "", unit: "" };
+  return { name: m[3].trim().slice(0, 100), qty: m[1].trim().replace(/\s+/g, " "), unit: (m[2] || "").toLowerCase() };
+}
+function fmtDur(s) {   // a timer's length: "45 s", "10 min", "1 h 30", "2:30"
+  if (s < 60) return `${s} s`;
+  if (s % 60) return `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  const m = s / 60;
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? " " + pad(m % 60) : ""}`;
+}
+function fmtLeft(s) {   // a countdown: "4:05", "1:02:00"
+  s = Math.ceil(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+}
+function parseTimer(s) {   // "5" (min), "1.5" (min), "5:30" (min:s) → seconds; "" → null; else NaN
+  s = String(s ?? "").trim().replace(",", ".");
+  if (!s) return null;
+  let m;
+  if ((m = s.match(/^(\d+):(\d{1,2})$/))) return +m[1] * 60 + +m[2];
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(+s * 60);
+  return NaN;
+}
+
+/* ---------- recipe helpers ---------- */
+const nowTs = () => (Date.now() + skew) / 1000;          // the Pi's clock
+const recipe = () => state?.recipes.find(r => r.id === recipeId);
+const sessionOf = r => r.session || (r.session = { servings: null, ingredients: [], steps: [], timers: {} });
+const chosenOf = r => sessionOf(r).servings || r.servings;
+const active = r => { const s = r && sessionOf(r); return !!s && !!(s.servings || s.ingredients.length || s.steps.length || Object.keys(s.timers).length); };
+function tState(t) {
+  if (!t) return "idle";
+  if (!t.ends_at) return "paused";
+  return t.ends_at > nowTs() ? "running" : "ended";
+}
+const leftOf = t => t.ends_at ? Math.max(0, t.ends_at - nowTs()) : t.left || 0;
+function avatar(title) {   // a leading emoji, else the initial; a hue from the title
+  const m = title.match(/^\s*(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/u);
+  let h = 0;
+  for (const c of title) h = (h * 31 + c.codePointAt(0)) % 360;
+  const rest = m ? title.slice(m[0].length).trim() || title : title;
+  return { label: m ? m[1] : (rest.trim()[0] || "?").toUpperCase(), h, rest };
+}
+const avatarHtml = (title, big) => { const a = avatar(title); return `<span class="avatar${big ? " big" : ""}" style="--h: ${a.h}" aria-hidden="true">${esc(a.label)}</span>`; };
+const totalTime = r => r.steps.reduce((n, s) => n + (s.timer_s || 0), 0);
+function timersOf(r) {   // [{sid, n, t, st}] of a recipe, the soonest first
+  const steps = r.steps.map(s => s.id);
+  return Object.entries(sessionOf(r).timers).map(([sid, t]) => ({ sid, n: steps.indexOf(sid) + 1, t, st: tState(t) }))
+    .sort((a, b) => leftOf(a.t) - leftOf(b.t));
+}
+
+/* ---------- navigation (hash: #list=<id>, #recipes, #recipe=<id>) ---------- */
 const listName = id => state.lists.find(l => l.id === id)?.name ?? "";
+function readHash(hash) {
+  const p = new URLSearchParams((hash ?? location.hash).replace(/^#/, ""));
+  if (p.get("recipe")) return { view: "recipe", id: p.get("recipe") };
+  if (p.has("recipes")) return { view: "recipes" };
+  if (p.get("list")) return { view: "list", id: p.get("list") };
+  return null;
+}
 function pickList(id) {
   if (!state.lists.some(l => l.id === id)) id = state.lists[0]?.id;
   current = id;
   localStorage.setItem("lists-current", id);
-  history.replaceState(null, "", "#list=" + id);
 }
-function row(it, later) {
+function go(v, id) {   // show a view (no reload: the URL's hash only)
+  if (v === "recipe" && !state.recipes.some(r => r.id === id)) v = "recipes";
+  view = v;
+  if (v === "list") pickList(id ?? current);
+  recipeId = v === "recipe" ? id : null;
+  const hash = v === "list" ? "#list=" + current : v === "recipes" ? "#recipes" : "#recipe=" + id;
+  history.replaceState(null, "", hash);
+  localStorage.setItem("notebook-view", hash);
+}
+addEventListener("hashchange", () => {   // e.g. a notification opened on this page
+  const h = readHash();
+  if (state && h) { go(h.view, h.id); render(); scrollTo(0, 0); }
+});
+
+/* ---------- main view ---------- */
+function row(it) {
   const d = dueLabel(it);
   const meta = [d ? `<span class="badge ${d.cls}">${esc(d.text)}</span>` : "", it.life ? `<span>${lifeText(it.life)}</span>` : "",
                 it.remind ? ICON.bell : ""].join("");
@@ -321,8 +577,7 @@ function row(it, later) {
     <button class="tick" data-check="${esc(it.id)}" aria-label="Done: ${esc(it.text)}"><span>${ICON.check}</span></button>
     <button class="item-body" data-edit="${esc(it.id)}"><span class="text">${esc(it.text)}</span>${meta ? `<span class="meta">${meta}</span>` : ""}</button></li>`;
 }
-function render() {
-  if (!state) return;
+function renderList() {
   const now = nowLocal();
   $("lists").innerHTML = state.lists.map(l => {
     const [top] = groups(state.items.filter(i => i.list === l.id));
@@ -333,22 +588,111 @@ function render() {
   const [top, later] = groups(state.items.filter(i => i.list === current));
   $("content").innerHTML = (top.length ? `<ul class="items">${top.map(i => row(i)).join("")}</ul>`
       : `<div class="items empty">${later.length ? "Nothing to do right now." : `Nothing in ${esc(listName(current))} yet. Add something below.`}</div>`)
-    + (later.length ? `<h2 class="later-head">Later</h2><ul class="items later">${later.map(i => row(i, true)).join("")}</ul>` : "");
+    + (later.length ? `<h2 class="later-head">Later</h2><ul class="items later">${later.map(i => row(i)).join("")}</ul>` : "");
   $("add-text").placeholder = `Add to ${listName(current)}`;
-  const wantsPush = state.items.some(i => i.remind && i.due);
+}
+const sortKey = r => avatar(r.title).rest.toLocaleLowerCase();
+function renderRecipes() {
+  const q = $("search").value.trim().toLocaleLowerCase();
+  $("search").hidden = state.recipes.length <= 8 && !q;
+  const all = state.recipes.slice().sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const shown = q ? all.filter(r => r.title.toLocaleLowerCase().includes(q) || r.ingredients.some(i => i.name.toLocaleLowerCase().includes(q))) : all;
+  $("content").innerHTML = shown.length ? `<div class="rgrid">${shown.map(r => {
+      const total = totalTime(r), tm = timersOf(r).find(x => x.st !== "idle");
+      const badge = tm ? `<span class="badge ${tm.st === "ended" ? "ok" : ""}" ${tm.st === "running" ? `data-countdown="${esc(r.id)}:${esc(tm.sid)}"` : ""}>${
+          tm.st === "ended" ? "timer done" : tm.st === "paused" ? "paused" : fmtLeft(leftOf(tm.t))}</span>`
+        : active(r) ? `<span class="badge">cooking</span>` : "";
+      return `<button class="rcard" data-recipe="${esc(r.id)}">${avatarHtml(r.title)}<span class="rc-body">
+        <span class="rc-title">${esc(avatar(r.title).rest)}</span>
+        <span class="rmeta"><span>${r.servings} serving${r.servings === 1 ? "" : "s"}</span><span>${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}</span>${
+          total ? `<span>⏱ ${fmtDur(total)}</span>` : ""}</span></span>${badge}</button>`;
+    }).join("")}</div>`
+    : `<div class="items empty">${q ? "No recipe matches." : "No recipes yet. Type a name below to add one."}</div>`;
+  $("add-text").placeholder = "New recipe";
+}
+function timerCell(r, s) {
+  const t = sessionOf(r).timers[s.id], st = tState(t), sid = esc(s.id);
+  const x = `<button class="tmr x" data-timer="cancel" data-sid="${sid}" aria-label="Cancel the timer">✕</button>`;
+  if (st === "running") return `<button class="tmr run" data-timer="pause" data-sid="${sid}" aria-label="Pause the timer">${ICON.timer}<span data-countdown="${esc(r.id)}:${sid}">${fmtLeft(leftOf(t))}</span></button>${x}`;
+  if (st === "paused") return `<button class="tmr paused" data-timer="resume" data-sid="${sid}" aria-label="Resume the timer">▶ ${fmtLeft(leftOf(t))}</button>${x}`;
+  if (st === "ended") return `<button class="tmr ended" data-timer="cancel" data-sid="${sid}" aria-label="Timer done: dismiss">✓ Done</button>`;
+  return s.timer_s ? `<button class="tmr" data-timer="start" data-sid="${sid}" aria-label="Start a ${fmtDur(s.timer_s)} timer">${ICON.timer}${fmtDur(s.timer_s)}</button>`
+    : `<button class="tmr ghost" data-timer="start" data-sid="${sid}" aria-label="Start a timer" title="Start a timer">${ICON.timer}</button>`;
+}
+function renderRecipe() {
+  const r = recipe(), sess = sessionOf(r), chosen = chosenOf(r), total = totalTime(r);
+  const ings = r.ingredients.map(i => {
+    const done = sess.ingredients.includes(i.id), amount = amountText(scaleQty(i.qty, i.unit, chosen, r.servings), i.unit);
+    return `<li class="item${done ? " checked" : ""}">
+      <button class="tick" data-ing="${esc(i.id)}" aria-pressed="${done}" aria-label="Got it: ${esc(i.name)}"><span>${ICON.check}</span></button>
+      <button class="item-body" data-ing="${esc(i.id)}"><span class="text">${amount ? `<span class="qty">${esc(amount)}</span> ` : ""}${esc(i.name)}${
+        amount ? "" : ` <span class="to-taste">to taste</span>`}</span></button></li>`;
+  }).join("");
+  const steps = r.steps.map((s, n) => {
+    const done = sess.steps.includes(s.id);
+    return `<li class="item${done ? " checked" : ""}" id="step-${esc(s.id)}">
+      <button class="tick" data-step="${esc(s.id)}" aria-pressed="${done}" aria-label="Step ${n + 1} done"><span>${ICON.check}</span></button>
+      <button class="item-body" data-step="${esc(s.id)}"><span class="step-n">Step ${n + 1}</span><span class="text">${esc(s.text)}</span></button>
+      <div class="tcell">${timerCell(r, s)}</div></li>`;
+  }).join("");
+  const nIng = sess.ingredients.length, nStep = sess.steps.length;
+  $("content").innerHTML = `
+    <div class="rv-nav"><button class="back" data-mode="recipes">‹ Recipes</button><span class="grow"></span>
+      <button class="icon-btn" data-edit-recipe aria-label="Edit the recipe" title="Edit">${ICON.pencil}</button></div>
+    <div class="rv-head">${avatarHtml(r.title, true)}<div class="grow"><h2>${esc(avatar(r.title).rest)}</h2>
+      <div class="rmeta"><span>${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}</span><span>${r.steps.length} step${r.steps.length === 1 ? "" : "s"}</span>${
+        total ? `<span>⏱ ${fmtDur(total)} of timers</span>` : ""}</div></div></div>
+    <div class="rv-serv"><span>Servings</span>
+      <div class="stepper"><button data-serv="-1" aria-label="Fewer servings" ${chosen <= 1 ? "disabled" : ""}>−</button><output aria-live="polite">${chosen}</output><button data-serv="1" aria-label="More servings" ${chosen >= 100 ? "disabled" : ""}>+</button></div>
+      ${chosen !== r.servings ? `<span class="muted" style="font-size: 13px">recipe for ${r.servings} · <a href="#" data-serv-reset>reset</a></span>` : ""}</div>
+    <h3 class="sec-head"><span>Ingredients${r.ingredients.length ? ` · ${nIng}/${r.ingredients.length}` : ""}</span><span class="grow"></span>
+      ${r.ingredients.length ? `<button class="link" data-shop>Add to a list…</button>` : ""}</h3>
+    ${ings ? `<ul class="items">${ings}</ul>` : `<div class="items empty">No ingredients. <a href="#" data-edit-recipe>Edit</a></div>`}
+    <h3 class="sec-head"><span>Steps${r.steps.length ? ` · ${nStep}/${r.steps.length}` : ""}</span></h3>
+    ${steps ? `<ol class="items">${steps}</ol>` : `<div class="items empty">No steps. <a href="#" data-edit-recipe>Edit</a></div>`}
+    ${r.notes ? `<h3 class="sec-head"><span>Notes</span></h3><div class="notes">${esc(r.notes)}</div>` : ""}`;
+  renderCookbar();
+}
+function renderCookbar() {
+  const r = recipe();
+  if (!r) return;
+  const tm = timersOf(r).filter(x => x.st !== "idle"), ended = tm.find(x => x.st === "ended");
+  const first = ended || tm.find(x => x.st === "running") || tm[0];
+  const b = $("cook-timers");
+  b.classList.toggle("ended", !!ended);
+  b.dataset.sid = first ? first.sid : "";
+  b.textContent = !first ? "" : `${first.st === "ended" ? "✓" : first.st === "paused" ? "⏸" : "⏱"} Step ${first.n} · ${
+    first.st === "ended" ? "done" : fmtLeft(leftOf(first.t))}${tm.length > 1 ? ` (+${tm.length - 1})` : ""}`;
+}
+function render() {
+  if (!state) return;
+  for (const b of document.querySelectorAll("[data-mode][role=tab]"))
+    b.setAttribute("aria-selected", String(b.dataset.mode === (view === "list" ? "list" : "recipes")));
+  $("lists").hidden = view !== "list";
+  if (view !== "recipes") $("search").hidden = true;
+  $("addbar").hidden = view === "recipe";
+  $("cookbar").hidden = view !== "recipe";
+  $("add-more").hidden = view !== "list";
+  $("add-text").setAttribute("aria-label", view === "list" ? "New item" : "New recipe");
+  if (view === "list") renderList(); else if (view === "recipes") renderRecipes(); else renderRecipe();
+  const wantsPush = state.items.some(i => i.remind && i.due) || state.recipes.some(r => Object.keys(sessionOf(r).timers).length);
   $("notif-hint").hidden = !(deviceChecked && wantsPush && !deviceOn());
   if ($("settings").open) renderSettings(false);
+  syncWake();
 }
 async function refresh(force) {
   if (pending && !force) return;           // an optimistic change is on its way: don't flash the old state
+  lastRefresh = Date.now();
   try {
-    state = await api("api/state");
-    if (!state.lists.some(l => l.id === current)) pickList(fromHash() || localStorage.getItem("lists-current"));
+    const t0 = Date.now(), s = await api("api/state");
+    s.recipes ||= [];
+    if (s.ts) skew = s.ts * 1000 - (t0 + Date.now()) / 2;
+    state = s;
+    if (view === "list" && !state.lists.some(l => l.id === current)) go("list");
+    if (view === "recipe" && !recipe()) go("recipes");
     render(); renderDevice();
   } catch (e) { toast("Couldn't load: " + e.message); }
 }
-const fromHash = () => new URLSearchParams(location.hash.slice(1)).get("list");
-addEventListener("hashchange", () => { const id = fromHash(); if (state && id && id !== current) { pickList(id); render(); } });
 
 async function op(fn) {   // a change already shown on screen; on failure, the Pi's state comes back
   pending++;
@@ -378,29 +722,133 @@ async function checkItem(id) {
   }
 }
 
+/* ---------- cooking: checkboxes, servings, timers (shared with every device through the Pi) ---------- */
+async function sessionOp(r, body) {
+  render();
+  await op(async () => { r.session = await api("api/recipes/session", { id: r.id, ...body }); render(); });
+}
+function toggle(kind, id) {
+  const r = recipe(), sess = sessionOf(r), key = kind === "ingredient" ? "ingredients" : "steps";
+  const done = !sess[key].includes(id);
+  sess[key] = done ? [...sess[key], id] : sess[key].filter(x => x !== id);
+  sessionOp(r, { [kind]: { id, done } });
+}
+function setServings(n) {
+  const r = recipe();
+  n = Math.min(100, Math.max(1, n));
+  sessionOf(r).servings = n === r.servings ? null : n;
+  sessionOp(r, { servings: n });
+}
+async function timer(action, sid) {
+  const r = recipe(), timers = sessionOf(r).timers, step = r.steps.find(s => s.id === sid), t = timers[sid];
+  if (!step) return;
+  const body = { id: r.id, step: sid, action };
+  if (action === "start") {
+    let secs = step.timer_s;
+    if (!secs) {
+      const n = r.steps.indexOf(step) + 1;
+      const answer = prompt(`Timer for step ${n}, in minutes (or min:s)`, "5");
+      if (answer == null || !answer.trim()) return;
+      secs = parseTimer(answer);
+      if (!(secs >= 1 && secs <= 86400)) return toast("A timer: 1 s to 24 h");
+      body.seconds = secs;
+    }
+    timers[sid] = { duration: secs, ends_at: nowTs() + secs, left: null, done: null };
+  } else if (action === "pause" && t) { t.left = leftOf(t); t.ends_at = null; }
+  else if (action === "resume" && t) { t.ends_at = nowTs() + (t.left || 0); t.left = null; t.done = null; }
+  else if (action === "cancel") delete timers[sid];
+  if (action === "start" || action === "resume") unlockAudio();
+  render();
+  await op(async () => { r.session = await api("api/recipes/timer", body); render(); });
+}
+// A timer ending while the page is shown: a beep (once unlocked by a tap) and a vibration, besides the push
+let audio = null;
+const rang = new Set();
+function unlockAudio() {
+  try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch {}
+}
+function ring() {
+  navigator.vibrate?.([250, 120, 250, 120, 250]);
+  if (!audio) return;
+  const t0 = audio.currentTime;
+  for (let i = 0; i < 3; i++) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = t0 + i * .35;
+    o.frequency.value = 880;
+    o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(.3, t + .02);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .25);
+    o.start(t); o.stop(t + .3);
+  }
+}
+setInterval(() => {   // countdowns, every second
+  if (!state || document.hidden) return;
+  let ended = null;
+  for (const r of state.recipes) for (const [sid, t] of Object.entries(sessionOf(r).timers)) {
+    const key = `${r.id}:${sid}:${t.ends_at}`;
+    if (t.ends_at && t.ends_at <= nowTs() && nowTs() - t.ends_at < 60 && !rang.has(key)) {
+      rang.add(key);
+      ended = { r, n: r.steps.findIndex(s => s.id === sid) + 1 };
+    }
+  }
+  if (ended) { ring(); toast(`${avatar(ended.r.title).rest}: step ${ended.n} timer done`); render(); return; }
+  for (const el of document.querySelectorAll("[data-countdown]")) {
+    const [rid, sid] = el.dataset.countdown.split(":");
+    const t = state.recipes.find(r => r.id === rid)?.session?.timers[sid];
+    if (t) el.textContent = fmtLeft(leftOf(t));
+  }
+  if (view === "recipe") renderCookbar();
+}, 1000);
+// The screen stays on while cooking (where the browser can)
+let wake = null, waking = false;
+async function syncWake() {
+  const want = view === "recipe" && !document.hidden && active(recipe());
+  if (want && !wake && !waking && navigator.wakeLock) {
+    waking = true;
+    try { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } catch {}
+    waking = false;
+  } else if (!want && wake) { wake.release().catch(() => {}); wake = null; }
+}
+
+/* ---------- clicks ---------- */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-check],[data-edit],[data-list],[data-new-list],[data-open-settings],[data-close]");
+  const t = e.target.closest("[data-check],[data-edit],[data-list],[data-new-list],[data-open-settings],[data-close],[data-mode],[data-recipe],[data-edit-recipe],[data-serv],[data-serv-reset],[data-ing],[data-step],[data-timer],[data-shop],[data-finish],[data-cook-jump]");
   if (!t) return;
-  if (t.dataset.check) checkItem(t.dataset.check);
-  else if (t.dataset.edit) { const it = state.items.find(i => i.id === t.dataset.edit); if (it && !it._tmp) openEditor(it); }
-  else if (t.dataset.list) { pickList(t.dataset.list); render(); scrollTo(0, 0); }
+  const d = t.dataset;
+  if (d.check) checkItem(d.check);
+  else if (d.edit) { const it = state.items.find(i => i.id === d.edit); if (it && !it._tmp) openEditor(it); }
+  else if (d.list) { go("list", d.list); render(); scrollTo(0, 0); }
   else if (t.hasAttribute("data-new-list")) newList(prompt("Name of the new list"));
   else if (t.hasAttribute("data-open-settings")) { e.preventDefault(); openSettings(); }
   else if (t.hasAttribute("data-close")) t.closest("dialog").close();
+  else if (!state) return;
+  else if (d.mode) { go(d.mode); render(); scrollTo(0, 0); }
+  else if (d.recipe) { go("recipe", d.recipe); render(); scrollTo(0, 0); }
+  else if (t.hasAttribute("data-edit-recipe")) { e.preventDefault(); openRecipeEditor(recipe()); }
+  else if (d.serv) setServings(chosenOf(recipe()) + +d.serv);
+  else if (t.hasAttribute("data-serv-reset")) { e.preventDefault(); setServings(recipe().servings); }
+  else if (d.ing) toggle("ingredient", d.ing);
+  else if (d.step) toggle("step", d.step);
+  else if (d.timer) timer(d.timer, d.sid);
+  else if (t.hasAttribute("data-shop")) openShop(false);
+  else if (t.hasAttribute("data-finish")) openShop(true);
+  else if (t.hasAttribute("data-cook-jump") && d.sid) document.getElementById("step-" + d.sid)?.scrollIntoView({ behavior: "smooth", block: "center" });
 });
 async function newList(name) {
   if (!name || !name.trim()) return;
   await op(async () => {
     const l = await api("api/lists", { name });
-    state.lists.push(l); pickList(l.id); render();
+    state.lists.push(l); go("list", l.id); render();
   });
 }
+$("search").addEventListener("input", () => render());
 
-/* ---------- add bar ---------- */
+/* ---------- add bar (an item; in Recipes: a new recipe's name, which opens the editor) ---------- */
 $("add").addEventListener("submit", async e => {
   e.preventDefault();
   const text = $("add-text").value.trim();
-  if (!text) return;
+  if (!text || !state) return;
+  if (view === "recipes") return openRecipeEditor(null, text);
   $("add-text").value = "";            // the keyboard stays up: type the next one
   const tmp = { id: "tmp-" + Math.random().toString(36).slice(2), list: current, text, due: null, life: null, remind: false, _tmp: true };
   state.items.push(tmp); render();
@@ -488,7 +936,7 @@ $("edit-form").addEventListener("submit", async e => {
       state.items.push(await api("api/items", p));
       if ($("add-text").value.trim() === text) $("add-text").value = "";
     }
-    if (!editing && p.list !== current) pickList(p.list);   // a new item: show the list it went to
+    if (!editing && p.list !== current) go("list", p.list);   // a new item: show the list it went to
     $("editor").close();
     render();
   } catch (err) { toast(err.message); }
@@ -506,6 +954,174 @@ $("e-delete").addEventListener("click", async () => {
 for (const d of document.querySelectorAll("dialog"))   // a tap on the backdrop closes
   d.addEventListener("click", e => { if (e.target === d) d.close(); });
 
+/* ---------- recipe editor (a draft: ingredients' qty and steps' timers kept as typed until saved) ---------- */
+let draft = null;
+const rid = () => Math.random().toString(36).slice(2, 10);
+function openRecipeEditor(r, title) {
+  draft = r ? {
+    id: r.id, ingredients: r.ingredients.map(i => ({ id: i.id, name: i.name, unit: i.unit, qty: i.qty == null ? "" : String(i.qty) })),
+    steps: r.steps.map(s => ({ id: s.id, text: s.text, timer: s.timer_s == null ? "" : s.timer_s % 60 ? `${Math.floor(s.timer_s / 60)}:${pad(s.timer_s % 60)}` : String(s.timer_s / 60) })),
+  } : { id: null, ingredients: [{ id: rid(), name: "", unit: "", qty: "" }], steps: [{ id: rid(), text: "", timer: "" }] };
+  $("re-head").textContent = r ? "Edit recipe" : "New recipe";
+  $("re-title").value = r ? r.title : title || "";
+  $("re-servings").value = r ? r.servings : 2;
+  $("re-notes").value = r ? r.notes || "" : "";
+  $("re-delete").hidden = !r;
+  $("re-paste").hidden = true;
+  $("re-paste-text").value = "";
+  renderDraft();
+  $("recipe-editor").showModal();
+  if (!r && !title) $("re-title").focus();
+}
+const rowBtns = `<span class="row-btns"><button type="button" data-mv="-1" aria-label="Move up">↑</button><button type="button" data-mv="1" aria-label="Move down">↓</button><button type="button" data-rm aria-label="Remove">✕</button></span>`;
+function renderDraft() {
+  $("re-ings").innerHTML = draft.ingredients.map((x, i) => `<li class="ing-row" data-i="${i}">
+    <input data-f="qty" value="${esc(x.qty)}" inputmode="decimal" placeholder="Qty" aria-label="Quantity">
+    <input data-f="unit" value="${esc(x.unit)}" list="units" maxlength="20" placeholder="unit" aria-label="Unit" autocapitalize="off">
+    <input data-f="name" value="${esc(x.name)}" maxlength="100" placeholder="Ingredient" aria-label="Ingredient">${rowBtns}</li>`).join("");
+  $("re-steps").innerHTML = draft.steps.map((x, i) => `<li class="step-row" data-i="${i}"><span class="step-n">${i + 1}</span>
+    <textarea data-f="text" maxlength="500" rows="2" placeholder="What to do" aria-label="Step ${i + 1}">${esc(x.text)}</textarea>
+    <div class="sub">${ICON.timer}<input data-f="timer" value="${esc(x.timer)}" inputmode="decimal" placeholder="min" aria-label="Timer of step ${i + 1}, in minutes">
+      <span>min</span><span class="grow"></span>${rowBtns}</div></li>`).join("");
+}
+for (const ul of [$("re-ings"), $("re-steps")]) {
+  ul.addEventListener("input", e => {
+    const li = e.target.closest("[data-i]"), f = e.target.dataset.f;
+    if (li && f) draft[ul.dataset.kind][+li.dataset.i][f] = e.target.value;
+  });
+  ul.addEventListener("click", e => {
+    const b = e.target.closest("[data-mv],[data-rm]"), li = e.target.closest("[data-i]");
+    if (!b || !li) return;
+    const list = draft[ul.dataset.kind], i = +li.dataset.i;
+    if (b.hasAttribute("data-rm")) list.splice(i, 1);
+    else { const j = i + +b.dataset.mv; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; }
+    renderDraft();
+  });
+}
+// Enter in an ingredient's field: next ingredient (a new one after the last), not "Save"
+$("re-ings").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  const i = +e.target.closest("[data-i]").dataset.i;
+  if (i === draft.ingredients.length - 1) { draft.ingredients.push({ id: rid(), name: "", unit: "", qty: "" }); renderDraft(); }
+  $("re-ings").children[i + 1]?.querySelector("input")?.focus();
+});
+$("re-steps").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); });
+$("re-add-ing").addEventListener("click", () => {
+  draft.ingredients.push({ id: rid(), name: "", unit: "", qty: "" }); renderDraft();
+  $("re-ings").lastElementChild?.querySelector("input")?.focus();
+});
+$("re-add-step").addEventListener("click", () => {
+  draft.steps.push({ id: rid(), text: "", timer: "" }); renderDraft();
+  $("re-steps").lastElementChild?.querySelector("textarea")?.focus();
+});
+$("re-paste-toggle").addEventListener("click", () => { $("re-paste").hidden = !$("re-paste").hidden; if (!$("re-paste").hidden) $("re-paste-text").focus(); });
+$("re-paste-go").addEventListener("click", () => {
+  const lines = $("re-paste-text").value.split("\n").map(parseLine).filter(Boolean);
+  draft.ingredients = draft.ingredients.filter(x => x.name.trim() || x.qty.trim());   // drop the empty rows
+  draft.ingredients.push(...lines.map(x => ({ id: rid(), ...x })));
+  $("re-paste-text").value = ""; $("re-paste").hidden = true;
+  renderDraft();
+  toast(`${lines.length} ingredient${lines.length === 1 ? "" : "s"} added: check them`);
+});
+$("re-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const title = $("re-title").value.trim();
+  if (!title) return $("re-title").focus();
+  const ingredients = [], steps = [];
+  for (const x of draft.ingredients) {
+    if (!x.name.trim() && !x.qty.trim()) continue;
+    const qty = parseQty(x.qty);
+    if (!x.name.trim()) return toast("Name each ingredient");
+    if (Number.isNaN(qty) || qty === 0 || qty === Infinity) return toast(`${x.name}: bad quantity`);
+    ingredients.push({ id: x.id, name: x.name.trim(), unit: x.unit.trim(), qty });
+  }
+  for (const x of draft.steps) {
+    if (!x.text.trim()) continue;
+    const timer_s = parseTimer(x.timer);
+    if (Number.isNaN(timer_s)) return toast(`Step "${x.text.slice(0, 30)}": a timer in minutes (5, 1.5 or 5:30)`);
+    steps.push({ id: x.id, text: x.text.trim(), timer_s });
+  }
+  const p = { title, servings: parseInt($("re-servings").value, 10) || 0, ingredients, steps, notes: $("re-notes").value.trim() };
+  $("re-save").disabled = true;
+  try {
+    const r = await api(draft.id ? "api/recipes/update" : "api/recipes", draft.id ? { id: draft.id, ...p } : p);
+    const i = state.recipes.findIndex(x => x.id === r.id);
+    if (i >= 0) state.recipes[i] = r; else state.recipes.push(r);
+    if (!draft.id) $("add-text").value = "";
+    $("recipe-editor").close();
+    go("recipe", r.id); render();
+  } catch (err) { toast(err.message); }
+  finally { $("re-save").disabled = false; }
+});
+$("re-delete").addEventListener("click", async () => {
+  const r = state.recipes.find(x => x.id === draft.id);
+  if (!r || !confirm(`Delete the recipe "${r.title}"? This can't be undone.`)) return;
+  try {
+    await api("api/recipes/delete", { id: r.id });
+    state.recipes = state.recipes.filter(x => x !== r);
+    $("recipe-editor").close();
+    go("recipes"); render();
+  } catch (err) { toast(err.message); }
+});
+
+/* ---------- add ingredients to a list; "Finish" = the same sheet, then the recipe is reset ---------- */
+let shopFinish = false;
+function openShop(finish) {
+  const r = recipe(), chosen = chosenOf(r);
+  shopFinish = finish;
+  $("shop-title").textContent = finish ? "Finished?" : "Add to a list";
+  $("shop-intro").textContent = finish
+    ? "Anything to buy for next time? Tick it, then the recipe starts over (checks, timers, servings)."
+    : `Tick what to buy (quantities for ${chosen} serving${chosen === 1 ? "" : "s"}).`;
+  const def = localStorage.getItem("shop-list");
+  $("shop-list").innerHTML = state.lists.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("");
+  $("shop-list").value = state.lists.some(l => l.id === def) ? def
+    : (state.lists.find(l => /^shopping$/i.test(l.name)) || state.lists[0]).id;
+  $("shop-items").innerHTML = r.ingredients.map(i => {
+    const amount = amountText(scaleQty(i.qty, i.unit, chosen, r.servings), i.unit);
+    return `<li><label class="check-row"><input type="checkbox" value="${esc(i.id)}"><span class="grow">${
+      amount ? `<span class="qty">${esc(amount)}</span> ` : ""}${esc(i.name)}</span></label></li>`;
+  }).join("") || `<li class="muted">No ingredients.</li>`;
+  syncShop();
+  $("shop").showModal();
+}
+const shopPicked = () => [...$("shop-items").querySelectorAll("input:checked")].map(x => x.value);
+function syncShop() {
+  const n = shopPicked().length, total = recipe()?.ingredients.length || 0;
+  $("shop-count").textContent = `${n} of ${total} selected`;
+  $("shop-all").textContent = n === total && n ? "Select none" : "Select all";
+  $("shop-all").hidden = !total;
+  $("shop-go").textContent = shopFinish ? (n ? `Add ${n} & reset` : "Reset the recipe") : `Add ${n}`;
+  $("shop-go").disabled = !shopFinish && !n;
+}
+$("shop-items").addEventListener("change", syncShop);
+$("shop-all").addEventListener("click", () => {
+  const boxes = [...$("shop-items").querySelectorAll("input")], all = boxes.every(b => b.checked);
+  for (const b of boxes) b.checked = !all;
+  syncShop();
+});
+$("shop-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const r = recipe(), ids = shopPicked(), list = $("shop-list").value;
+  if (!r) return;
+  localStorage.setItem("shop-list", list);
+  $("shop-go").disabled = true;
+  try {
+    let msg = "";
+    if (ids.length) {
+      const res = await api("api/recipes/shop", { id: r.id, list, ingredients: ids, servings: chosenOf(r) });
+      msg = `${listName(list)}: ${res.added} added${res.merged ? `, ${res.merged} already there (amounts added up)` : ""}`;
+    }
+    if (shopFinish) { r.session = await api("api/recipes/reset", { id: r.id }); msg = msg ? `${msg} · recipe reset` : "Recipe reset"; }
+    $("shop").close();
+    if (msg) toast(msg);
+    if (shopFinish) scrollTo(0, 0);
+    await refresh(true);
+  } catch (err) { toast(err.message); }
+  finally { $("shop-go").disabled = false; }
+});
+
 /* ---------- settings (gear) ---------- */
 function openSettings() { renderSettings(true); renderDevice(); $("settings").showModal(); }
 $("gear").addEventListener("click", openSettings);
@@ -514,6 +1130,7 @@ function when2(at) {
   return `${n === 0 ? "Today" : n === -1 ? "Yesterday" : fmtDay(day)}, ${at.slice(11)}`;
 }
 function renderSettings(withLists) {
+  if (!state) return;
   // The lists' name fields are left alone while open (a refresh would wipe what is being typed)
   if (withLists || !$("list-admin").contains(document.activeElement)) {
     $("list-admin").innerHTML = state.lists.map((l, i) => {
@@ -570,9 +1187,12 @@ $("new-list").addEventListener("submit", async e => {
   catch (err) { toast(err.message); }
 });
 
-/* ---------- this device: service worker + Web Push ---------- */
+/* ---------- this device: service worker + Web Push ----------
+   Through the top window (TOP): in the home.local shell this page is a same-origin frame, and iOS only grants
+   notifications / push to the top-level document. Alone, TOP is this window. */
+const TOP = (() => { try { return window.top.navigator ? window.top : window; } catch { return window; } })();
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const standalone = TOP.navigator.standalone === true || TOP.matchMedia("(display-mode: standalone)").matches;
 function guessLabel() {
   const ua = navigator.userAgent;
   if (/iPad/.test(ua) || (isIOS && !/iPhone/.test(ua))) return "iPad";
@@ -583,24 +1203,24 @@ function guessLabel() {
   return "Device";
 }
 function blocker() {
-  if (location.protocol !== "https:" || !isSecureContext)
+  if (location.protocol !== "https:" || !TOP.isSecureContext)
     return `Notifications need <b>https://home.local</b>. <a href="/setup/">Set up this device</a> first.`;
   if (isIOS && !standalone)
     return `On iPhone and iPad, notifications only work in the Home Screen app: in Safari, tap Share → <b>Add to Home Screen</b>, then open it from the Home Screen and come back here. <a href="/setup/">Help</a>`;
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+  if (!("serviceWorker" in TOP.navigator) || !("PushManager" in TOP) || !("Notification" in TOP))
     return `This browser can't receive notifications. On iPhone, it needs iOS 16.4 or later.`;
   return null;
 }
 // What this device sees, to the Pi's journal (journalctl -u reminders | grep diag): debugging a phone remotely
 function diag(event, extra) {
-  const d = { event, proto: location.protocol, secure: isSecureContext, standalone, ios: isIOS,
-    sw: "serviceWorker" in navigator, push: "PushManager" in window, notif: "Notification" in window,
-    perm: "Notification" in window ? Notification.permission : "-", ua: navigator.userAgent, ...extra };
+  const d = { event, proto: location.protocol, secure: TOP.isSecureContext, standalone, ios: isIOS, framed: TOP !== window,
+    sw: "serviceWorker" in TOP.navigator, push: "PushManager" in TOP, notif: "Notification" in TOP,
+    perm: "Notification" in TOP ? TOP.Notification.permission : "-", ua: navigator.userAgent, ...extra };
   fetch("api/diag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).catch(() => {});
 }
 function hint(html) { $("dev-hint").innerHTML = html || ""; $("dev-hint").hidden = !html; }
 function deviceOn() {
-  return !!mySub && "Notification" in window && Notification.permission === "granted"
+  return !!mySub && "Notification" in TOP && TOP.Notification.permission === "granted"
     && !!state && state.devices.some(d => d.endpoint === mySub.endpoint);
 }
 function renderDevice() {
@@ -608,7 +1228,7 @@ function renderDevice() {
   if (block) { $("dev-status").textContent = "Notifications are not available here."; hint(block); return; }
   if (!reg) return;
   $("dev-controls").hidden = false;
-  const perm = Notification.permission;
+  const perm = TOP.Notification.permission;
   const on = deviceOn();
   $("dev-status").innerHTML = on ? `<span class="badge ok">On</span> This device gets the notifications.`
     : perm === "denied" ? `<span class="badge err">Blocked</span> Notifications are refused for this app.`
@@ -620,7 +1240,7 @@ function renderDevice() {
   $("dev-enable").disabled = perm === "denied";
   $("dev-disable").hidden = $("dev-test").hidden = !on;
 }
-const keyBytes = b64 => Uint8Array.from(atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(-b64.length & 3)), c => c.charCodeAt(0));
+const keyBytes = b64 => TOP.Uint8Array.from(atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(-b64.length & 3)), c => c.charCodeAt(0));
 async function sendSub(sub, label) {
   await api("api/subscribe", { subscription: sub.toJSON(), label });
 }
@@ -629,7 +1249,7 @@ $("dev-enable").addEventListener("click", async () => {
   btn.disabled = true;
   try {
     // Asked from the tap itself (iOS refuses a permission request without a user gesture)
-    const perm = await Notification.requestPermission();
+    const perm = await TOP.Notification.requestPermission();
     diag("asked", { result: perm });
     if (perm !== "granted") { toast("Notifications were not allowed"); return; }
     const key = keyBytes(state.vapid_public_key);
@@ -637,7 +1257,7 @@ $("dev-enable").addEventListener("click", async () => {
     if (sub) {
       // Subscribed with another key (the Pi's key was replaced): start over
       const old = sub.options?.applicationServerKey;
-      if (old && new Uint8Array(old).join() !== key.join()) { await sub.unsubscribe(); sub = null; }
+      if (old && new Uint8Array(old).join() !== Array.from(key).join()) { await sub.unsubscribe(); sub = null; }
     }
     sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     const label = $("dev-label").value.trim() || guessLabel();
@@ -673,10 +1293,11 @@ async function setupDevice() {
   try {
     if (blocker()) return;
     try {
-      reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      await navigator.serviceWorker.ready;
+      const sw = TOP.navigator.serviceWorker;
+      reg = await sw.register("/sw.js", { scope: "/" });
+      reg = await sw.ready;
       mySub = await reg.pushManager.getSubscription();
-      if (mySub && Notification.permission === "granted") {
+      if (mySub && TOP.Notification.permission === "granted") {
         // Keep the Pi's list in step (subscriptions can be renewed by the push service)
         await sendSub(mySub, localStorage.getItem("reminders-label") || "").catch(() => {});
       }
@@ -691,10 +1312,29 @@ async function setupDevice() {
   } finally { deviceChecked = true; render(); renderDevice(); }
 }
 
-current = fromHash() || localStorage.getItem("lists-current");
-refresh(true).then(setupDevice);
-setInterval(() => { if (!document.hidden) refresh(); }, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+// A notification tapped (sw.js posts "home-go" to the top window, normally the home.local shell). This page
+// alone at the top (no shell): handle it here
+if (TOP === window && "serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => {
+  if (e.data?.type !== "home-go") return;
+  const u = new URL(e.data.url, location.href);
+  if (u.pathname === location.pathname) location.hash = u.hash;
+  else location.href = u.href;
+});
+
+/* ---------- start ---------- */
+current = localStorage.getItem("lists-current");
+{
+  const h = readHash() || readHash(localStorage.getItem("notebook-view") || "");
+  if (h) { view = h.view; if (h.view === "list") current = h.id; if (h.view === "recipe") recipeId = h.id; }
+}
+refresh(true).then(() => { if (state) { go(view, view === "recipe" ? recipeId : current); render(); } }).then(setupDevice);
+// The Pi's state again every 30 s while shown (10 s while cooking: other devices' checks and timers)
+setInterval(() => {
+  if (document.hidden) return;
+  const fast = view === "recipe" && active(recipe());
+  if (Date.now() - lastRefresh > (fast ? 10000 : 30000)) refresh();
+}, 2000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); else syncWake(); });
 </script>
 </body>
 </html>

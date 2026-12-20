@@ -13,7 +13,7 @@
     ["/spotify/", "Spotify", '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'],
     ["/bluetooth/", "Bluetooth", '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>'],
     ["/vacuum/", "Vacuum", '<circle cx="12" cy="12" r="9"/><path d="M4.5 9h15"/><circle cx="12" cy="14.5" r="2"/>'],
-    ["/reminders/", "Reminders", '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/>'],
+    ["/reminders/", "Notebook", '<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M9 3v18"/><path d="M12 8h3"/><path d="M12 12h3"/>'],
     ["/pihole/", "Pi-hole", '<path d="M12 21.5s7.5-3.5 7.5-9.5V5.5L12 2.5l-7.5 3V12c0 6 7.5 9.5 7.5 9.5z"/><path d="m9 12 2 2 4-4"/>', true],   // Pi-hole's own UI: it can't load this bar
     ["/system/", "System", '<path d="M21.5 12h-4l-3 8.5-5-17-3 8.5h-4"/>'],
   ];

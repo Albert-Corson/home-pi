@@ -11,7 +11,7 @@ authority (set up once per device at **http://home.local/setup/**, see HTTPS bel
 | `/light/` | WiZ light | `:8080` |
 | `/bluetooth/` | Bluetooth receiver | `:8081` |
 | `/vacuum/` | Roborock vacuum | `:8082` |
-| `/reminders/` | Reminders, Web Push notifications (`services/reminders`) | `127.0.0.1:8087` |
+| `/reminders/` | Notebook: lists, recipes, Web Push notifications (`services/reminders`) | `127.0.0.1:8087` |
 | `/pihole/` | Pi-hole admin | `127.0.0.1:8084` (loopback only) |
 | `/spotify/` | Spotify page (Soloist's controls, `services/soloist/www`) | `/opt/soloist/www/` |
 | `/_soloist/ws` | Spotify Soloist's WebSocket API (now playing, play/pause/skip) | `127.0.0.1:8086` |
@@ -51,7 +51,7 @@ public domain, no Let's Encrypt; each device trusts our CA once.
   the CA uses its https web app, others stay on http. (A first version, 2026-12-20, redirected http to https.)
 - **Setup page** (`setup/index.html`): profile and `.crt` buttons, the exact iOS/macOS menu steps, and a live check
   (a `no-cors` fetch of `https://<host>/setup/ok` only succeeds once the device trusts the CA). No nav bar on it:
-  its links would lead to https. Linked from the System page and the Reminders page.
+  its links would lead to https. Linked from the System page and the Notebook page (⚙).
 - http and https are two **origins** for the browser: a web app added from http stays on http (no
   notifications), and storage/permissions don't carry over. To get notifications, re-add it from https.
 - Pages build the WebSocket URL from `location.protocol` (`wss:` on https); never hard-code `http://`/`ws://`.
@@ -85,11 +85,11 @@ Each app's `<head>` includes:
 (absolute paths on purpose: served at the root by the proxy, whatever the app's prefix).
 
 - **`nav.js`** draws the bar, `<header class="home-nav">`: Home `/`, Light `/light/`, Spotify `/spotify/`,
-  Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Reminders `/reminders/`, Pi-hole `/pihole/`, System `/system/`, the
+  Bluetooth `/bluetooth/`, Vacuum `/vacuum/`, Notebook `/reminders/`, Pi-hole `/pihole/`, System `/system/`, the
   current one marked `aria-current="page"`. It's drawn in the **shell** (below), not in the pages: in a frame of
   the shell this script draws nothing. Top bar of text pills on a wide screen; **under 700 px wide a tab bar fixed
   at the bottom** (thumb reach), icon over a short label, 7 equal items that fit a 375 px phone (~53 px each; 8
-  would cut "Reminders" and "Bluetooth" at 10 px): Pi-hole (`deskOnly` in `LINKS`) is left out there, and the
+  would cut "Bluetooth" and "Notebook" at 10 px): Pi-hole (`deskOnly` in `LINKS`) is left out there, and the
   System page links to it. Pi-hole is also `TOP`: never in a frame (its own UI has neither bar nor scripts), it
   takes the whole window. Apps don't draw a competing bar, and don't style bare `header`/`nav` elements.
 - **`swipe.js`** is the page's side of the shell, which is why it's in `<head>` **without `defer`, after

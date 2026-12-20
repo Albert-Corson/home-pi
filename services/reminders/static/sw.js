@@ -1,5 +1,5 @@
 // Service worker of the home.local web app, served by nginx at https://home.local/sw.js (scope "/": every page)
-// and registered by the Reminders page. It only handles Web Push: no caching, no fetch handler.
+// and registered by the Notebook page (/reminders/). It only handles Web Push: no caching, no fetch handler.
 // iOS requires every push to show a notification (no silent push), so "push" always shows one.
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -17,20 +17,26 @@ self.addEventListener("push", e => {
   }));
 });
 
+// A tap opens the notification's URL: a list (/reminders/#list=<id>), a recipe (/reminders/#recipe=<id>) or any
+// page (/api/notify). Pages live in same-origin frames of the home.local shell, and frames are clients too: only
+// top-level windows are used. The shell switches page on a {type: "home-go", url} message, without a reload;
+// a window not running the shell (/pihole/, /setup/) is navigated instead.
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const url = new URL(e.notification.data?.url || "/reminders/", self.location.origin).href;
   e.waitUntil((async () => {
-    // Top-level windows only (not pages in iframes); the URL may carry the list to show (#list=<id>)
     const wins = (await self.clients.matchAll({ type: "window", includeUncontrolled: true }))
       .filter(w => w.frameType !== "nested");
-    const same = wins.find(w => w.url === url) || wins[0];
-    if (same) {
-      await same.focus();
-      if (same.url !== url && "navigate" in same) await same.navigate(url).catch(() => {});
+    const win = wins.find(w => w.focused) || wins[0];
+    if (!win) { await self.clients.openWindow(url); return; }
+    await win.focus().catch(() => {});
+    const path = new URL(win.url).pathname;
+    if (/^\/(pihole|setup)\//.test(path)) {
+      if ("navigate" in win) await win.navigate(url).catch(() => self.clients.openWindow(url));
+      else await self.clients.openWindow(url);
       return;
     }
-    await self.clients.openWindow(url);
+    win.postMessage({ type: "home-go", url });
   })());
 });
 

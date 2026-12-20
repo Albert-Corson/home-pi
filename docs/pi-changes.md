@@ -4,6 +4,14 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## 2026-12-20 — Notebook: recipes (data.json version 3)
+
+`services/reminders` reinstalled (restart): recipes with scaled ingredients, steps and timers kept on the Pi
+(notification at the end). `/var/lib/reminders/data.json` migrated to version 3; the version 2 file is kept as
+`data.v2.json`. Tab renamed "Notebook" (nav.js, dashboard restarted). Revert: stop `reminders`, put `data.v2.json`
+back as `data.json`, reinstall `services/reminders`, `services/home`, `services/dashboard` from the commit before
+this entry (recipes made since are lost).
+
 ## 2026-12-20 — Shell: every page in an iframe, swipe without reload
 
 `/opt/home/shared/` gains `shell.html`, `shell.js`; nginx serves the shell at each bar page's URL to top-level

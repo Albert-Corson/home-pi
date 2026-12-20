@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Household lists (shopping, chores…) whose items can expire and send a Web Push notification to the
-devices that enabled them (https://home.local/reminders/, behind nginx; user doc and data model in README.md).
+"""The household's Notebook: lists (shopping, chores…) whose items can expire and send a Web Push notification to
+the devices that enabled them, and recipes (scaled ingredients, steps with timers that notify when they end)
+(https://home.local/reminders/, behind nginx; user doc and data model in README.md).
 
   GET  /                      the page (static/index.html)
   GET  /api/state             lists, items, notification history, subscribed devices, VAPID public key
@@ -13,6 +14,16 @@ devices that enabled them (https://home.local/reminders/, behind nginx; user doc
   POST /api/items/check       {"id"}  done: an item with a lifetime restarts it, any other item is removed
   POST /api/items/undo        {"id"}  undoes that item's last check/delete (kept 15 min, in memory)
   POST /api/items/delete      {"id"}
+  POST /api/recipes           {"title", "servings", "ingredients": [{"id"?, "name", "qty"?, "unit"?}],
+                               "steps": [{"id"?, "text", "timer_s"?}], "notes"?}      a new recipe
+  POST /api/recipes/update    {"id", same fields}   replaces them (ids kept: the cooking session follows)
+  POST /api/recipes/delete    {"id"}
+  POST /api/recipes/session   {"id", "servings"?: n|null, "ingredient"?: {"id", "done"}, "step"?: {"id", "done"}}
+  POST /api/recipes/timer     {"id", "step", "action": start|pause|resume|cancel, "seconds"?}  (start: seconds
+                               default to the step's timer_s; a running timer notifies every device when it ends)
+  POST /api/recipes/reset     {"id"}  ends the cooking session (checks, servings, timers)
+  POST /api/recipes/shop      {"id", "list", "ingredients": [ids], "servings"?}  scaled ingredients → items of
+                               that list, merged with an undated item of the same name (see shop_text())
   POST /api/subscribe         {"subscription": PushSubscription JSON, "label"?, "old_endpoint"?}
   POST /api/unsubscribe       {"endpoint"} or {"id"}
   POST /api/test              {"endpoint"?}  a test notification to that device (default: all)
@@ -25,7 +36,8 @@ Item fields: "life" {"n", "unit": d|w|m} = a lifetime counted in days from "sinc
 at "time" (HH:MM) on its last day; or "due" "YYYY-MM-DDTHH:MM" = a one-off date. "due" is always the effective
 expiry (computed for a lifetime). "remind" sends a notification at "due", once per expiry ("notified" = the
 "due" already handled). Times are wall-clock times in Europe/Paris. A notification due while the service was
-down is sent late if less than an hour late, else recorded as missed. Runs as the "reminders" system user;
+down is sent late if less than an hour late, else recorded as missed (recipe timers too).
+Recipe endpoints accept 64 KB bodies, the others 8 KB. Runs as the "reminders" system user;
 state in /var/lib/reminders (data.json, vapid.pem). Standard library plus Debian's python3-cryptography.
 """
 
@@ -33,9 +45,11 @@ import calendar
 import copy
 import json
 import logging
+import math
 import os
 import secrets
 import shutil
+import re
 import threading
 import time
 import urllib.parse
@@ -51,7 +65,7 @@ STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TZ = ZoneInfo(os.environ.get("REMINDERS_TZ", "Europe/Paris"))
 # VAPID "sub" claim: a contact for the push services. Apple rejects some values (403 BadJwtToken)
 SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:home-pi@example.com")
-VERSION = 2
+VERSION = 3
 LATE = timedelta(hours=1)          # due longer ago than this (service down): missed, not sent
 RETRY = 30                         # s before retrying when no device could be reached (network down)
 KEEP_HISTORY = 30                  # sent/missed notifications kept for the page
@@ -60,6 +74,14 @@ DEFAULT_TIME = "09:00"             # when a lifetime expires on its last day
 DEFAULT_LISTS = ("Shopping", "Chores")
 UNITS = {"d": 730, "w": 104, "m": 24}   # lifetime unit → largest count
 MAX_LISTS, MAX_ITEMS = 30, 1000
+MAX_RECIPES, MAX_INGREDIENTS, MAX_STEPS = 200, 60, 40
+MAX_TIMER = 24 * 3600              # s
+BODY_LIMIT, RECIPE_BODY_LIMIT = 8192, 65536
+# Quantity rounding when a recipe is scaled (see scale_qty); any other unit is a measure (g, ml, kg…)
+SPOON_UNITS = {"tsp", "tbsp", "cup", "cups", "teaspoon", "teaspoons", "tablespoon", "tablespoons"}
+COUNT_UNITS = {"", "pc", "pcs", "piece", "pieces", "pinch", "pinches", "clove", "cloves", "slice", "slices",
+               "can", "cans", "bunch", "sprig", "sprigs", "leaf", "leaves", "egg", "eggs"}
+FRACTIONS = {0: "", 0.25: "¼", 0.5: "½", 0.75: "¾"}
 # Push services a subscription may point to (the Pi POSTs to the endpoint: not to any host on the internet)
 PUSH_HOSTS = ("push.apple.com", "fcm.googleapis.com", "push.services.mozilla.com", "notify.windows.com")
 
@@ -133,13 +155,166 @@ def v_time(value):
         raise ValueError("Pick a time")
 
 
+# ---- recipe quantities (static/index.html has the same functions: keep them in step) ----
+def unit_kind(unit):
+    u = str(unit or "").strip().lower().rstrip(".")
+    return "spoon" if u in SPOON_UNITS else "count" if u in COUNT_UNITS else "measure"
+
+
+def scale_qty(qty, unit, chosen, base):
+    """qty for `chosen` servings of a recipe written for `base`, rounded to what a cook can measure:
+    spoons to ¼, counts (pieces, pinches, no unit) to ½, measures (g, ml…) to 5 from 100, to 1 from 10, else
+    to 0.1 (0.01 under 1). None (to taste) stays None; the recipe's own servings give its qty unchanged.
+    floor(x + 0.5), not round(): the page computes the same in JS (Math.round), Python's round() is banker's."""
+    if qty is None or chosen == base:
+        return qty
+    v = qty * chosen / base
+    kind = unit_kind(unit)
+    if kind == "spoon":
+        return max(0.25, math.floor(v * 4 + 0.5) / 4)
+    if kind == "count":
+        return max(0.5, math.floor(v * 2 + 0.5) / 2)
+    if v >= 100:
+        return math.floor(v / 5 + 0.5) * 5
+    if v >= 10:
+        return math.floor(v + 0.5)
+    if v >= 1:
+        return math.floor(v * 10 + 0.5) / 10
+    return max(0.01, math.floor(v * 100 + 0.5) / 100)
+
+
+def fmt_qty(v, unit=""):
+    """1.5 tbsp → "1½", 200.0 g → "200", 0.25 kg → "0.25"."""
+    if unit_kind(unit) != "measure":
+        whole = math.floor(v)
+        frac = FRACTIONS.get(round(v - whole, 2))
+        if frac is not None and (whole or frac):
+            return (str(whole) if whole else "") + frac
+    if v == int(v):
+        return str(int(v))
+    return f"{v:.2f}".rstrip("0").rstrip(".")
+
+
+def amount_text(qty, unit):
+    return f"{fmt_qty(qty, unit)} {unit}".strip() if qty is not None else ""
+
+
+def parse_amount(text):
+    """"1½ tbsp" → (1.5, "tbsp"); None if it isn't an amount."""
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)?([¼½¾])?(?:\s+(.+))?", text.strip())
+    if not m or not (m.group(1) or m.group(2)):
+        return None
+    v = float(m.group(1) or 0) + {"¼": 0.25, "½": 0.5, "¾": 0.75}.get(m.group(2), 0)
+    return v, (m.group(3) or "").strip()
+
+
+def shop_text(existing, name, qty, unit):
+    """An item text "<name> — <amount>" merged into an existing item's text with the same name: the same unit
+    adds up ("flour — 200 g" + 100 g = "flour — 300 g"), another unit is appended ("… — 200 g + 1 cup"), and an
+    item without an amount ("Flour") already covers it: unchanged. Returns the new text."""
+    head, _, tail = existing.partition(" — ")
+    if qty is None or not tail:
+        return existing
+    parts = tail.split(" + ")
+    for i, part in enumerate(parts):
+        a = parse_amount(part)
+        if a and a[1].lower() == unit.lower():
+            parts[i] = amount_text(a[0] + qty, a[1] or unit)
+            break
+    else:
+        parts.append(amount_text(qty, unit))
+    return f"{head} — {' + '.join(parts)}"
+
+
+def v_id(value, used):
+    """Keep a client's id for an ingredient/step (so the cooking session follows an edit), if sane and unused."""
+    v = str(value or "")
+    return v if re.fullmatch(r"[0-9a-z-]{1,16}", v) and v not in used else new_id()
+
+
+def v_recipe(data):
+    """The editable fields of a recipe from what the page sends. Raises ValueError."""
+    title = v_text(data.get("title"), "Name the recipe", 100)
+    try:
+        servings = int(data.get("servings") or 0)
+    except (TypeError, ValueError):
+        servings = 0
+    if not 1 <= servings <= 100:
+        raise ValueError("Servings: 1 to 100")
+    ings, steps = data.get("ingredients") or [], data.get("steps") or []
+    if not isinstance(ings, list) or not isinstance(steps, list):
+        raise ValueError("Bad recipe")
+    if len(ings) > MAX_INGREDIENTS or len(steps) > MAX_STEPS:
+        raise ValueError(f"{MAX_INGREDIENTS} ingredients and {MAX_STEPS} steps at most")
+    used, out_ings, out_steps = set(), [], []
+    for x in ings:
+        if not isinstance(x, dict):
+            raise ValueError("Bad ingredient")
+        name = v_text(x.get("name"), "Name each ingredient", 100)
+        unit = str(x.get("unit") or "").strip()
+        if len(unit) > 20:
+            raise ValueError(f"{name}: unit too long (20 characters at most)")
+        qty = x.get("qty")
+        if qty in (None, ""):
+            qty = None
+        else:
+            try:
+                qty = float(str(qty).replace(",", "."))
+            except ValueError:
+                raise ValueError(f"{name}: bad quantity")
+            if not (0 < qty <= 100000):
+                raise ValueError(f"{name}: bad quantity")
+            qty = int(qty) if qty == int(qty) else round(qty, 3)
+        iid = v_id(x.get("id"), used)
+        used.add(iid)
+        out_ings.append({"id": iid, "name": name, "qty": qty, "unit": unit})
+    for x in steps:
+        if not isinstance(x, dict):
+            raise ValueError("Bad step")
+        text = v_text(x.get("text"), "Write each step", 500)
+        timer = x.get("timer_s")
+        if timer in (None, "", 0):
+            timer = None
+        else:
+            try:
+                timer = int(timer)
+            except (TypeError, ValueError):
+                timer = 0
+            if not 1 <= timer <= MAX_TIMER:
+                raise ValueError("A step's timer: 24 h at most")
+        sid = v_id(x.get("id"), used)
+        used.add(sid)
+        out_steps.append({"id": sid, "text": text, "timer_s": timer})
+    notes = str(data.get("notes") or "").strip()
+    if len(notes) > 2000:
+        raise ValueError("Notes: 2000 characters at most")
+    return {"title": title, "servings": servings, "ingredients": out_ings, "steps": out_steps, "notes": notes}
+
+
+def new_session():
+    """A recipe's cooking session: servings chosen (None = the recipe's), checked ingredients and steps, timers
+    by step id: {"duration", "ends_at": epoch s (running) | None, "left": s (paused) | None,
+    "done": None | "sent" | "missed" (notification handled), "delivered"}."""
+    return {"servings": None, "ingredients": [], "steps": [], "timers": {}}
+
+
 def migrate(data, now):
-    """Any older data.json → the current version. v1 = {"reminders": [...], "subscriptions": [...]}:
-    one-off reminders still to come → dated items, daily/weekly ones → lifetime items of 1 d / 1 w (same time of
-    day), all with a notification, in a "Reminders" list; sent/missed ones → history."""
+    """Any older data.json → the current version, one version at a time."""
     if data.get("version") == VERSION:
         return data
-    out = {"version": VERSION, "lists": [], "items": [], "history": [],
+    if data.get("version", 1) == 1:
+        data = migrate_v1(data, now)
+    if data["version"] == 2:
+        # v3 (2026-12-20): recipes
+        data = {**data, "version": 3, "recipes": []}
+    return data
+
+
+def migrate_v1(data, now):
+    """v1 = {"reminders": [...], "subscriptions": [...]} → v2:
+    one-off reminders still to come → dated items, daily/weekly ones → lifetime items of 1 d / 1 w (same time of
+    day), all with a notification, in a "Reminders" list; sent/missed ones → history."""
+    out = {"version": 2, "lists": [], "items": [], "history": [],
            "subscriptions": data.get("subscriptions", [])}
     for name in DEFAULT_LISTS:
         out["lists"].append({"id": new_id(), "name": name, "kind": "list", "created": fmt_local(now)})
@@ -185,7 +360,7 @@ class Store:
                 shutil.copyfile(path, f"{path[:-5]}.v{data.get('version', 1)}.json")
             data = migrate(data, datetime.now(TZ))
             log.info("data.json migrated to version %d", VERSION)
-        for key in ("lists", "items", "history", "subscriptions"):
+        for key in ("lists", "items", "history", "subscriptions", "recipes"):
             data.setdefault(key, [])
         if not data["lists"]:
             data["lists"] = [{"id": new_id(), "name": n, "kind": "list", "created": fmt_local(datetime.now(TZ))}
@@ -211,6 +386,16 @@ class Store:
     @property
     def subscriptions(self):
         return self.data["subscriptions"]
+
+    @property
+    def recipes(self):
+        return self.data["recipes"]
+
+    def get_recipe(self, rid):
+        recipe = next((x for x in self.recipes if x["id"] == rid), None)
+        if not recipe:
+            raise LookupError("No such recipe (deleted on another device?)")
+        return recipe
 
     def get_list(self, lid):
         lst = next((x for x in self.lists if x["id"] == lid), None)
@@ -314,6 +499,56 @@ class Reminders:
                              "state": outcome, "delivered": delivered})
                 del hist[:-KEEP_HISTORY]
                 self.store.save()
+        return min(wait, self.tick_timers())
+
+    def tick_timers(self):
+        """Recipe timers that ended: one notification each (same late rule as items)."""
+        ts = time.time()
+        wait = 60
+        with self.store.lock:
+            ended = []
+            for r in self.store.recipes:
+                steps = [s["id"] for s in r["steps"]]
+                for sid, t in r.get("session", {}).get("timers", {}).items():
+                    if t.get("ends_at") and not t.get("done"):
+                        n = steps.index(sid) + 1 if sid in steps else 0
+                        text = r["steps"][n - 1]["text"] if n else ""
+                        ended.append((r["id"], r["title"], sid, n, text, dict(t)))
+        for rid, title, sid, n, text, t in ended:
+            if t["ends_at"] > ts:
+                wait = min(wait, t["ends_at"] - ts)
+                continue
+            late = ts - t["ends_at"]
+            mins = t["duration"] // 60
+            dur = f"{mins} min" if t["duration"] % 60 == 0 else f"{mins}:{t['duration'] % 60:02d}" if mins else f"{t['duration']} s"
+            if late > LATE.total_seconds():
+                outcome, delivered = "missed", 0
+                log.info("timer missed (%d s late): %s step %d", late, title, n)
+            else:
+                short = text if len(text) <= 80 else text[:79] + "…"
+                body = f"Step {n} done ({dur} timer)" + (f" — {short}" if short else "")
+                if late > 120:
+                    body += f" (sent {int(late // 60)} min late)"
+                results = self.push({"title": title, "body": body, "tag": f"timer-{rid}-{sid}",
+                                     "url": f"/reminders/#recipe={rid}"})
+                delivered = sum(1 for x in results if 200 <= x["status"] < 300)
+                if results and all(x["status"] == 0 for x in results):
+                    wait = min(wait, RETRY)
+                    continue
+                outcome = "sent"
+                log.info("timer sent to %d/%d device(s): %s step %d", delivered, len(results), title, n)
+            with self.store.lock:
+                live = next((x for x in self.store.recipes if x["id"] == rid), None)
+                live = live and live.get("session", {}).get("timers", {}).get(sid)
+                if not live or live.get("ends_at") != t["ends_at"]:
+                    continue                          # cancelled, paused or restarted meanwhile
+                live["done"], live["delivered"] = outcome, delivered
+                hist = self.store.data["history"]
+                hist.append({"at": fmt_local(datetime.fromtimestamp(t["ends_at"], TZ)),
+                             "text": f"{title} · step {n} ({dur})", "list": "Recipes",
+                             "state": outcome, "delivered": delivered})
+                del hist[:-KEEP_HISTORY]
+                self.store.save()
         return wait
 
     # ---- API: lists ----
@@ -321,8 +556,10 @@ class Reminders:
         with self.store.lock:
             return {
                 "now": fmt_local(datetime.now(TZ)),
+                "ts": time.time(),              # the page corrects its clock with it (recipe timers)
                 "lists": self.store.lists,
                 "items": self.store.items,
+                "recipes": self.store.recipes,
                 "history": list(reversed(self.store.data["history"])),
                 "devices": [{k: s.get(k) for k in ("id", "label", "created", "endpoint", "last_ok", "last_error")}
                             for s in self.store.subscriptions],
@@ -481,6 +718,151 @@ class Reminders:
         self.wake.set()
         return before
 
+    # ---- API: recipes ----
+    def add_recipe(self, data):
+        fields = v_recipe(data)
+        now = fmt_local(datetime.now(TZ))
+        with self.store.lock:
+            if len(self.store.recipes) >= MAX_RECIPES:
+                raise ValueError("Too many recipes")
+            recipe = {"id": new_id(), **fields, "created": now, "updated": now, "session": new_session()}
+            self.store.recipes.append(recipe)
+            self.store.save()
+        return recipe
+
+    def update_recipe(self, data):
+        fields = v_recipe(data)
+        with self.store.lock:
+            recipe = self.store.get_recipe(data.get("id"))
+            recipe.update(fields, updated=fmt_local(datetime.now(TZ)))
+            # The session keeps what still exists
+            sess = recipe.setdefault("session", new_session())
+            ings, steps = {x["id"] for x in fields["ingredients"]}, {x["id"] for x in fields["steps"]}
+            sess["ingredients"] = [i for i in sess["ingredients"] if i in ings]
+            sess["steps"] = [i for i in sess["steps"] if i in steps]
+            sess["timers"] = {k: v for k, v in sess["timers"].items() if k in steps}
+            self.store.save()
+        self.wake.set()
+        return recipe
+
+    def delete_recipe(self, data):
+        with self.store.lock:
+            recipe = self.store.get_recipe(data.get("id"))
+            self.store.recipes.remove(recipe)
+            self.store.save()
+        return {"ok": True}
+
+    def recipe_session(self, data):
+        """Servings chosen and checkboxes of the cooking session (shared by every device)."""
+        with self.store.lock:
+            recipe = self.store.get_recipe(data.get("id"))
+            sess = recipe.setdefault("session", new_session())
+            if "servings" in data:
+                n = data["servings"]
+                if n is not None:
+                    try:
+                        n = int(n)
+                    except (TypeError, ValueError):
+                        n = 0
+                    if not 1 <= n <= 100:
+                        raise ValueError("Servings: 1 to 100")
+                sess["servings"] = None if n == recipe["servings"] else n
+            for kind, key in (("ingredient", "ingredients"), ("step", "steps")):
+                check = data.get(kind)
+                if check is None:
+                    continue
+                if not isinstance(check, dict) or not any(x["id"] == check.get("id") for x in recipe[key]):
+                    raise LookupError(f"No such {kind} (recipe changed on another device?)")
+                ids = [i for i in sess[key] if i != check["id"]]
+                if check.get("done"):
+                    ids.append(check["id"])
+                sess[key] = ids
+            self.store.save()
+            return copy.deepcopy(sess)
+
+    def recipe_timer(self, data):
+        ts = time.time()
+        with self.store.lock:
+            recipe = self.store.get_recipe(data.get("id"))
+            step = next((x for x in recipe["steps"] if x["id"] == data.get("step")), None)
+            if not step:
+                raise LookupError("No such step (recipe changed on another device?)")
+            timers = recipe.setdefault("session", new_session())["timers"]
+            t, action = timers.get(step["id"]), data.get("action")
+            if action == "start":
+                try:
+                    secs = int(data.get("seconds") or step["timer_s"] or 0)
+                except (TypeError, ValueError):
+                    secs = 0
+                if not 1 <= secs <= MAX_TIMER:
+                    raise ValueError("A timer: 1 s to 24 h")
+                timers[step["id"]] = {"duration": secs, "ends_at": ts + secs, "left": None, "done": None}
+            elif action == "pause":
+                if not t or not t.get("ends_at") or t["ends_at"] <= ts:
+                    raise ValueError("This timer isn't running")
+                t.update(left=t["ends_at"] - ts, ends_at=None)
+            elif action == "resume":
+                if not t or not t.get("left"):
+                    raise ValueError("This timer isn't paused")
+                t.update(ends_at=ts + t["left"], left=None, done=None)
+            elif action == "cancel":
+                timers.pop(step["id"], None)
+            else:
+                raise ValueError("Bad timer action")
+            self.store.save()
+            sess = copy.deepcopy(recipe["session"])
+        self.wake.set()
+        return sess
+
+    def reset_recipe(self, data):
+        with self.store.lock:
+            recipe = self.store.get_recipe(data.get("id"))
+            recipe["session"] = new_session()
+            self.store.save()
+            return recipe["session"]
+
+    def shop_recipe(self, data):
+        """Scaled ingredients → items of a list. Merged into an undated item of the same name (shop_text())."""
+        now = datetime.now(TZ)
+        with self.store.lock:
+            recipe = self.store.get_recipe(data.get("id"))
+            lst = self.store.get_list(data.get("list"))
+            chosen = data.get("servings") or recipe.get("session", {}).get("servings") or recipe["servings"]
+            try:
+                chosen = int(chosen)
+            except (TypeError, ValueError):
+                chosen = 0
+            if not 1 <= chosen <= 100:
+                raise ValueError("Servings: 1 to 100")
+            wanted = data.get("ingredients")
+            if not isinstance(wanted, list):
+                raise ValueError("Pick the ingredients")
+            added, merged = 0, 0
+            for ing in recipe["ingredients"]:
+                if ing["id"] not in wanted:
+                    continue
+                qty = scale_qty(ing["qty"], ing["unit"], chosen, recipe["servings"])
+                key = ing["name"].strip().casefold()
+                same = next((i for i in self.store.items if i["list"] == lst["id"] and not i.get("life")
+                             and not i.get("due") and i["text"].partition(" — ")[0].strip().casefold() == key),
+                            None)
+                if same:
+                    text = shop_text(same["text"], ing["name"], qty, ing["unit"])
+                    if len(text) <= 200:
+                        same["text"] = text
+                        merged += 1
+                        continue
+                if len(self.store.items) >= MAX_ITEMS:
+                    raise ValueError("Too many items")
+                amount = amount_text(qty, ing["unit"])
+                text = f"{ing['name']} — {amount}" if amount else ing["name"]
+                self.store.items.append({"id": new_id(), "list": lst["id"], "text": text[:200],
+                                         "created": fmt_local(now), "life": None, "due": None, "remind": False,
+                                         "notified": None})
+                added += 1
+            self.store.save()
+        return {"added": added, "merged": merged, "list": lst["id"]}
+
     # ---- API: devices ----
     def subscribe(self, data):
         sub = data.get("subscription") or {}
@@ -560,7 +942,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": "expected JSON"}, 415)
         try:
             length = int(self.headers.get("Content-Length") or 0)
-            data = json.loads(self.rfile.read(min(length, 8192)) or b"{}")
+            limit = RECIPE_BODY_LIMIT if self.path.startswith("/api/recipes") else BODY_LIMIT
+            if length > limit:
+                return self.send_json({"error": f"Too big ({limit // 1024} KB at most)"}, 413)
+            data = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(data, dict):
                 raise ValueError
         except ValueError:
@@ -571,7 +956,10 @@ class Handler(BaseHTTPRequestHandler):
             "/api/lists/delete": app.delete_list, "/api/items": app.add_item, "/api/items/update": app.update_item,
             "/api/items/check": app.check_item, "/api/items/undo": app.undo_item,
             "/api/items/delete": app.delete_item, "/api/subscribe": app.subscribe,
-            "/api/unsubscribe": app.unsubscribe,
+            "/api/unsubscribe": app.unsubscribe, "/api/recipes": app.add_recipe,
+            "/api/recipes/update": app.update_recipe, "/api/recipes/delete": app.delete_recipe,
+            "/api/recipes/session": app.recipe_session, "/api/recipes/timer": app.recipe_timer,
+            "/api/recipes/reset": app.reset_recipe, "/api/recipes/shop": app.shop_recipe,
         }
         try:
             if self.path in routes:
@@ -611,8 +999,8 @@ def main():
     # Loopback only: nginx is the way in (https://home.local/reminders/), and /api/notify trusts local callers
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     server.daemon_threads = True
-    log.info("listening on 127.0.0.1:%d, %d device(s), %d list(s), %d item(s)", PORT,
-             len(app.store.subscriptions), len(app.store.lists), len(app.store.items))
+    log.info("listening on 127.0.0.1:%d, %d device(s), %d list(s), %d item(s), %d recipe(s)", PORT,
+             len(app.store.subscriptions), len(app.store.lists), len(app.store.items), len(app.store.recipes))
     server.serve_forever()
 
 

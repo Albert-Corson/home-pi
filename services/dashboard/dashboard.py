@@ -95,10 +95,10 @@ GROUPS = [
         ],
     },
     {
-        "id": "reminders", "name": "Reminders",
-        "about": "Reminders and Web Push notifications to the devices",
+        "id": "reminders", "name": "Notebook",
+        "about": "Lists, recipes and their Web Push notifications to the devices",
         "units": [
-            ("reminders.service", R, "Reminders due during the restart are sent a few seconds late.", None),
+            ("reminders.service", R, "Notifications due during the restart (items, recipe timers) are sent a few seconds late.", None),
         ],
     },
     {

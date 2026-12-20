@@ -1,5 +1,5 @@
 [Unit]
-Description=Lists and reminders: household lists whose items notify the home.local web app (https://home.local/reminders/, port 8087)
+Description=Notebook: household lists and recipes; item reminders and recipe timers notify the home.local web app (https://home.local/reminders/, port 8087)
 Wants=network-online.target
 After=network-online.target
 
