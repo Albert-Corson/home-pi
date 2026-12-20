@@ -7,8 +7,8 @@ obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<
 ## 2026-12-20 — Web pages as a web app (phone and Mac)
 
 `/opt/home/shared/` gains `manifest.webmanifest`, `icon.svg`, `icon-180.png`, `icon-512.png`; nginx gets a
-`location = /_shared/manifest.webmanifest` (MIME type). Every page's HTML was recopied to its `/opt/<app>/` (read
-from disk per request: no service restart), nginx reloaded. Revert: reinstall the pages and `services/home` from
+`location = /_shared/manifest.webmanifest` (MIME type). Every page's HTML was recopied to its `/opt/<app>/`, nginx reloaded;
+only `wizlight` was restarted (it reads its page once at startup, the other apps on each request). Revert: reinstall the pages and `services/home` from
 commit `6590e5b`.
 
 ## 2026-12-20 — Recent playlists on the Spotify page (`soloist-history.service`)
