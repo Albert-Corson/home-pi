@@ -45,8 +45,9 @@ Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`
 `serial-getty@ttyS0`, `man-db.timer`; cloud-init is off (`/etc/cloud/cloud-init.disabled`). `/etc/systemd/system/pulseaudio.service` exists but is **disabled**
 (leftover; BlueALSA is used instead — don't enable it, it would fight over the audio card).
 
-**One name for every web app: https://home.local** (since 2026-12-19; HTTPS since 2026-12-20, with our own CA that
-each device trusts once from http://home.local/setup/). nginx on port 443 maps paths to apps
+**One name for every web app: home.local** (since 2026-12-19), over http for anyone and over https (since
+2026-12-20, our own CA that each device trusts once from http://home.local/setup/) for notifications. nginx on
+ports 80 and 443 maps paths to apps
 (`/` home page with each app's main controls, `/light/`, `/spotify/`, `/bluetooth/`, `/vacuum/`, `/reminders/`, `/pihole/`, `/system/` dashboard)
 and strips the prefix; details and the rules
 for apps behind it in `services/home/README.md`. The per-app names (`light.local`, `bluetooth.local`,
@@ -168,8 +169,8 @@ User docs and the contract for apps behind it in `services/home/README.md`.
 
 - **HTTPS with our own CA** (2026-12-20, for Web Push): "Home Pi CA" (`/etc/home-ca`, name-constrained to
   `home.local` and 192.168.1.200) signs home.local's certificate (800 days, renewed by `home-tls-renew.timer`
-  under 60 days left). Each device trusts the CA once from http://home.local/setup/ (port 80 serves only that page
-  and redirects the rest). The CA key is in `secrets.tar.age`: **restore it before reinstalling**, or every device
+  under 60 days left). Each device trusts the CA once from http://home.local/setup/ (both ports serve the whole web app:
+  guests use http, nothing to install). The CA key is in `secrets.tar.age`: **restore it before reinstalling**, or every device
   must trust a new CA. Details in `services/home/README.md`, HTTPS.
 
 ### reminders

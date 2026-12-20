@@ -9,17 +9,17 @@ obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<
 `swipe.js` and `home.css` replaced in `/opt/home/shared/` (static, no restart). Revert: reinstall them from the
 commit before this entry.
 
-## 2026-12-20 — HTTPS for home.local (own CA), setup page, reminders with Web Push (DRAFT: adjust after deploy)
+## 2026-12-20 — HTTPS for home.local (own CA), setup page, reminders with Web Push
 
 For notifications on the iPhones (iOS only delivers Web Push to a Home Screen web app from https). Free option:
 our own CA, trusted once per device from http://home.local/setup/.
 - `services/home/install.sh`: new `/usr/local/sbin/home-tls` (`tls.sh`), CA in `/etc/home-ca/` (EC P-256, 10 years,
   name-constrained to home.local / 192.168.1.200), certificate in `/etc/nginx/home-tls/` (800 days), units
   `home-tls-renew.service` + `.timer` (monthly), `/opt/home/setup/` (page, `home-pi-ca.crt`, `home-pi.mobileconfig`),
-  `/etc/nginx/snippets/home-setup.conf`; nginx site rewritten: everything on **443** (HTTP/2), port 80 keeps only
-  `/setup/` and `/_shared/`, sends `/` to `/setup/` and redirects the rest to https (302). Pages rebuild the
-  Soloist WebSocket URL from the page's scheme (`wss:`). Old http Home Screen/Dock shortcuts now land on the setup
-  page: each device re-adds its web app from https.
+  `/etc/nginx/snippets/home-setup.conf` and `home-apps.conf`; nginx site rewritten: **443** (HTTP/2) added, both
+  ports serve the whole web app. (First deployed with port 80 redirecting to https; the same day the user asked
+  for guests to keep plain http without installing anything: no redirect.) Pages rebuild the Soloist WebSocket
+  URL from the page's scheme (`wss:`). To get notifications, a device re-adds its web app from https.
 - New service `reminders` (`services/reminders/`): system user `reminders`, `/opt/reminders`, unit `reminders`
   (127.0.0.1:8087), state `/var/lib/reminders` (VAPID key, data); `python3-cryptography` (already installed);
   nginx `/reminders/` and `/sw.js`. nav.js gains Reminders; Pi-hole leaves the phone's tab bar (linked from the
@@ -27,9 +27,9 @@ our own CA, trusted once per device from http://home.local/setup/.
 - `system/backup.sh` now also saves `/etc/home-ca`, `/etc/nginx/home-tls`, `/var/lib/reminders` (rerun after deploy).
 
 Revert: `sudo systemctl disable --now reminders home-tls-renew.timer`, `sudo rm /etc/systemd/system/reminders.service
-/etc/systemd/system/home-tls-renew.* /usr/local/sbin/home-tls /etc/nginx/snippets/home-setup.conf`,
+/etc/systemd/system/home-tls-renew.* /usr/local/sbin/home-tls /etc/nginx/snippets/home-setup.conf /etc/nginx/snippets/home-apps.conf`,
 `sudo rm -r /opt/reminders /opt/home/setup /var/lib/reminders`, `sudo userdel reminders`, then reinstall
-`services/home` and `services/dashboard` from the commit before this entry (nginx back to plain HTTP on port 80).
+`services/home` and `services/dashboard` from the commit before this entry (nginx back to plain HTTP only).
 Keep `/etc/home-ca` unless the devices' trust is to be dropped too (then also remove the "Home Pi" profile on
 each iPhone and the certificate in each Mac's Keychain Access).
 

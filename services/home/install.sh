@@ -46,6 +46,7 @@ sudo install -d /opt/home/setup
 sudo install -m 644 setup/index.html /opt/home/setup/
 sudo install -m 644 home-tls-renew.service home-tls-renew.timer /etc/systemd/system/
 sudo install -m 644 home-setup.conf /etc/nginx/snippets/home-setup.conf
+sudo install -m 644 home-apps.conf /etc/nginx/snippets/home-apps.conf
 sudo install -m 644 nginx-home.conf /etc/nginx/sites-available/home
 sudo ln -sf ../sites-available/home /etc/nginx/sites-enabled/home
 sudo rm -f /etc/nginx/sites-enabled/default

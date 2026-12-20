@@ -1,7 +1,8 @@
 # home.local — the Pi's web entry point
 
-Every web app on the Pi is reached through one name, **https://home.local**, from any device on the LAN that
-trusts our certificate authority (set up once per device at **http://home.local/setup/**, see HTTPS below):
+Every web app on the Pi is reached through one name, **home.local**, from any device on the LAN: over plain
+**http://** for anyone (guests included, nothing to install), or **https://** on devices that trust our certificate
+authority (set up once per device at **http://home.local/setup/**, see HTTPS below), which notifications need:
 
 | Path | App | Behind it |
 |---|---|---|
@@ -44,14 +45,15 @@ public domain, no Let's Encrypt; each device trusts our CA once.
   it "Not Verified": expected) into `/opt/home/setup/`.
 - **The CA is state**: in `secrets.tar.age`, restored before `install.sh` on a rebuild. A new CA = every
   device must go through the setup page again (and re-add its web app).
-- **Port 80** serves only `/setup/` and `/_shared/` (a device that doesn't trust the CA yet would get a warning on
-  https); `/` goes to `/setup/` (old http shortcuts land there, and it says what to do), everything else is
-  redirected to https (302, not 301: browsers don't remember it for good).
+- **Both ports serve the whole web app** (`home-apps.conf`, included by both servers): the user's choice, so a
+  guest can use the light & co. over http without installing anything. Only notifications need https (Web Push
+  needs a secure context). Port 443 adds `/setup/ok` (the trust check). No redirect to https: a device that trusts
+  the CA uses its https web app, others stay on http. (A first version, 2026-12-20, redirected http to https.)
 - **Setup page** (`setup/index.html`): profile and `.crt` buttons, the exact iOS/macOS menu steps, and a live check
   (a `no-cors` fetch of `https://<host>/setup/ok` only succeeds once the device trusts the CA). No nav bar on it:
   its links would lead to https. Linked from the System page and the Reminders page.
-- Moving from http to https changes the web app's **origin**: shortcuts made from http keep opening the old
-  address (they land on the setup page), and storage/permissions don't carry over. Re-add them from https.
+- http and https are two **origins** for the browser: a web app added from http stays on http (no
+  notifications), and storage/permissions don't carry over. To get notifications, re-add it from https.
 - Pages build the WebSocket URL from `location.protocol` (`wss:` on https); never hard-code `http://`/`ws://`.
 
 ## Rules for an app behind the proxy

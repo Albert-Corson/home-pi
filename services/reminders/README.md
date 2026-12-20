@@ -6,7 +6,8 @@ notifications to every device that turned them on. Also the way for the Pi's ser
 
 ## Using it
 
-1. Once per device: **http://home.local/setup/** (trust the Home Pi CA, re-add the web app from https).
+1. Once per device: **http://home.local/setup/** (trust the Home Pi CA, re-add the web app from https). The rest
+   of the web app also works over plain http (guests), without notifications.
 2. On iPhone/iPad, open the **Home Screen app** (not a Safari tab), go to Reminders, set the device's name, tap
    **Enable notifications** and allow them. On the Mac, Safari (tab or Dock app) works.
 3. **Send a test** checks the whole chain for that device.

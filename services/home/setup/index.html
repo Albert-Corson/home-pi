@@ -11,8 +11,8 @@
 <link rel="stylesheet" href="/_shared/home.css">
 <!-- http://home.local/setup/ (services/home/setup): makes a device trust the Home Pi CA, so it can open
      https://home.local (needed for notifications). Served over plain HTTP too (port 80), since a device that
-     doesn't trust the CA yet gets a warning on https. No nav bar or swipe on purpose: their links go to https,
-     which an untrusted device can't open. No manifest either: don't make a web app from this http page.
+     doesn't trust the CA yet gets a warning on https. No nav bar or swipe on purpose: a page of its own,
+     reached from the System and Reminders pages. No manifest either: don't make a web app from this http page.
      The CA files next to it are written by tls.sh. -->
 <style>
   main { max-width: 640px; margin: 0 auto; padding: 16px; }
