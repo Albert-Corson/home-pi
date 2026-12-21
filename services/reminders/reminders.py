@@ -9,7 +9,7 @@ the devices that enabled them, and recipes (scaled ingredients, steps with timer
   POST /api/lists/update      {"id", "name"}                 rename
   POST /api/lists/move        {"id", "dir": -1|1}            reorder
   POST /api/lists/delete      {"id"}                         the list and its items (not the last list)
-  POST /api/items             {"list", "text", "life"?, "due"?, "time"?, "since"?, "remind"?}
+  POST /api/items             {"list", "text", "life"?, "due"?, "time"?, "since"?, "remind"?, "now"?}
   POST /api/items/update      {"id", any field of /api/items}   a field present replaces (null clears)
   POST /api/items/check       {"id"}  done: an item with a lifetime restarts it, any other item is removed
   POST /api/items/undo        {"id"}  undoes that item's last check/delete (kept 15 min, in memory)
@@ -35,7 +35,8 @@ the devices that enabled them, and recipes (scaled ingredients, steps with timer
 Item fields: "life" {"n", "unit": d|w|m} = a lifetime counted in days from "since" (its last check), expiring
 at "time" (HH:MM) on its last day; or "due" "YYYY-MM-DDTHH:MM" = a one-off date. "due" is always the effective
 expiry (computed for a lifetime). "remind" sends a notification at "due", once per expiry ("notified" = the
-"due" already handled). Times are wall-clock times in Europe/Paris. A notification due while the service was
+"due" already handled). "now" (optional, true) shows an item that isn't due yet with what needs doing now
+(dragged out of "Later"); checking the item or giving it another date clears it. Times are wall-clock times in Europe/Paris. A notification due while the service was
 down is sent late if less than an hour late, else recorded as missed (recipe timers too).
 Recipe endpoints accept 64 KB bodies, the others 8 KB. Runs as the "reminders" system user;
 state in /var/lib/reminders (data.json, vapid.pem). Standard library plus Debian's python3-cryptography.
@@ -615,6 +616,8 @@ class Reminders:
             item["text"] = v_text(data["text"])
         if "remind" in data:
             item["remind"] = bool(data["remind"])
+        if "now" in data:
+            item["now"] = bool(data["now"])
         if "life" in data:
             item["life"] = v_life(data["life"])
         if item.get("life"):
@@ -635,6 +638,10 @@ class Reminders:
             item["due"] = due
             item["notified"] = None
             item.pop("last", None)
+            if "now" not in data:
+                item.pop("now", None)       # another date: it goes where that date puts it
+        if not item.get("now"):
+            item.pop("now", None)
         # Already past when set (an old start date, a past date, the bell turned on late): shown as overdue,
         # never notified
         if due and (changed or item.get("remind") and not had_remind) and parse_local(due) <= now - timedelta(minutes=1):
@@ -684,6 +691,7 @@ class Reminders:
                 item["due"] = life_due(item)
                 item["notified"] = None
                 item.pop("last", None)
+                item.pop("now", None)
                 removed = False
             else:
                 self.store.items.remove(item)

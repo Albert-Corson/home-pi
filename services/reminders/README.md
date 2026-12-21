@@ -24,6 +24,13 @@ label (8 characters); "Lists" or "Kitchen" would each leave half of it out.
   the undo 15 min, in memory).
 - Order: what needs doing on top (expired/overdue and due today, oldest first), then the undated items in the
   order they were added, then **Later**: items due after today (lifetimes still running), soonest first.
+- **Later → now**: an item due after today has a grip (≡) on its right: drag it to the top (or tap it) to do it
+  now without changing its date (milk to buy before it runs out); drag or tap it again to send it back. Checking
+  it, or giving it another date, ends that (a lifetime restarts and goes back to Later). Undated or due-today items
+  have no grip: they are on top already.
+- **Reminders** (🔔 chip, first of the list switcher, `#reminders`): every list's items that notify, by due date,
+  each with its list's name. Its add field opens the editor on Date with the notification on (list: the last one
+  shown).
 - **Recipes**: cards sorted by name (a search field shows from 9 recipes); type a name in the bottom field and
   **Add** to open the editor. A title starting with an emoji uses it as the card's picture, else its initial.
   - **Editor** (✎ in a recipe): name, the servings the quantities are for, ingredients (quantity, unit, name; ↑ ↓ ✕),
@@ -70,7 +77,8 @@ recipe (`/reminders/#recipe=<id>`). The page's views are in its hash: `#list=<id
  "items": [{"id", "list", "text", "created",
             "life": {"n", "unit": "d|w|m"} | null,  "since", "time",   lifetime: since = last check
             "due": "YYYY-MM-DDTHH:MM" | null,       the expiry: the one-off date, or computed for a lifetime
-            "remind": bool, "notified": <due already handled> | null, "last": {"at", "state", "delivered"}}],
+            "remind": bool, "notified": <due already handled> | null, "last": {"at", "state", "delivered"},
+            "now": true (optional: shown on top though due later; cleared by a check or another due)}],
  "recipes": [{"id", "title", "servings": base, "notes", "created", "updated",
               "ingredients": [{"id", "name", "qty": number | null (to taste), "unit": free text}],
               "steps": [{"id", "text", "timer_s": int | null}],
@@ -97,7 +105,8 @@ recipe (`/reminders/#recipe=<id>`). The page's views are in its hash: `#list=<id
   recipe keeps the ingredient/step ids it sends, so the session keeps what still exists.
 - Versions are migrated one step at a time when the service starts, the old file kept as `data.v<n>.json`: **to
   roll the code back, put the matching one back as `data.json`** (changes made since are lost). v2 → v3
-  (2026-12-20): `"recipes": []` added, nothing else changes.
+  (2026-12-20): `"recipes": []` added, nothing else changes. Items' optional `"now"` (2026-12-21) needed no new
+  version: older code ignores it.
 - Version 1 (until 2026-12-20: `{"reminders", "subscriptions"}`) is migrated when the service starts: devices
   kept, upcoming one-off reminders → dated items, daily/weekly ones → lifetime items of 1 d / 7 d (same time of
   day), all notifying, in a "Reminders" list; sent/missed ones → history. The old file is kept as
@@ -149,5 +158,6 @@ and the service rejects any request carrying `X-Forwarded-For`). No service uses
 - iOS shows nothing for a push that doesn't display a notification and may revoke the subscription: `sw.js`
   always shows one.
 - Nothing on the page scrolls or drags sideways: a horizontal swipe changes page (`swipe.js`). The dialogs are
-  `data-no-swipe`.
+  `data-no-swipe`, and so is the items' grip, which has `touch-action: none` so that a drag on it moves the item
+  instead of scrolling the page (pointer events, not HTML drag and drop, which iOS barely supports).
 - No password, like every app here: anyone on the Wi-Fi can edit the lists or register a device.

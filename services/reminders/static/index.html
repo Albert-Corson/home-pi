@@ -67,6 +67,18 @@
   .item-body .text { font-size: 16px; overflow-wrap: anywhere; }
   .item-body .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--text-muted); }
   .item-body .meta .icon { width: 14px; height: 14px; }
+  .grip {
+    width: 46px; align-self: stretch; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text-muted); flex: none;
+    display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .grip .icon { width: 20px; height: 20px; }
+  .item.dragging { opacity: .3; }
+  .drag-ghost {
+    position: fixed; z-index: 70; margin: 0; pointer-events: none; list-style: none; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 28px rgba(0, 0, 0, .25);
+  }
+  .drop-target { outline: 2px dashed color-mix(in srgb, var(--accent) 65%, transparent); outline-offset: 3px; }
+  .chip .icon { width: 16px; height: 16px; }
   .later-head { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 18px 4px 6px; }
   .later .text { color: var(--text-muted); }
   .empty { color: var(--text-muted); text-align: center; padding: 28px 12px; font-size: 14px; }
@@ -380,9 +392,10 @@ const ICON = {
   check: `<svg class="icon" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
   bell: `<svg class="icon" viewBox="0 0 24 24" aria-label="notifies"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>`,
   timer: `<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>`,
+  grip: `<svg class="icon" viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>`,
   pencil: `<svg class="icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>`,
 };
-// view: "list" (a list, `current`), "recipes" (all recipes) or "recipe" (one, `recipeId`); in the URL's hash
+// view: "list" (a list, `current`), "reminders" (the items of every list that notify), "recipes" (all recipes) or "recipe" (one, `recipeId`); in the URL's hash
 let state = null, current = null, view = "list", recipeId = null, mySub = null, reg = null, deviceChecked = false,
     pending = 0, editing = null, skew = 0, lastRefresh = 0;
 
@@ -442,13 +455,15 @@ function dueLabel(it) {
   if (n === 1) return { cls: "", text: it.life ? "tomorrow" : `tomorrow ${t}` };
   return { cls: "", text: it.life ? inText(n) : `${fmtDay(day)} ${t}` };
 }
-/* Order: what needs doing now on top (expired/overdue and due today, oldest first), then the undated items in
-   the order they were added, then "Later": items due after today (lifetimes still running), soonest first. */
+/* Order: what needs doing now on top (expired/overdue and due today, oldest first, and the items dragged out of
+   "Later"), then the undated items in the order they were added, then "Later": items due after today (lifetimes
+   still running), soonest first. */
+const dueLater = i => !!i.due && i.due.slice(0, 10) > nowLocal().slice(0, 10);   // by its date, "Later"
 function groups(items) {
-  const today = nowLocal().slice(0, 10), byDue = (a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
-  const now = items.filter(i => !i.due || i.due.slice(0, 10) <= today);
+  const byDue = (a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+  const now = items.filter(i => !dueLater(i) || i.now);
   return [now.filter(i => i.due).sort(byDue).concat(now.filter(i => !i.due)),
-          items.filter(i => i.due && i.due.slice(0, 10) > today).sort(byDue)];
+          items.filter(i => dueLater(i) && !i.now).sort(byDue)];
 }
 
 /* ---------- recipe quantities: same functions as the server's (reminders.py), keep them in step ---------- */
@@ -546,6 +561,7 @@ function readHash(hash) {
   const p = new URLSearchParams((hash ?? location.hash).replace(/^#/, ""));
   if (p.get("recipe")) return { view: "recipe", id: p.get("recipe") };
   if (p.has("recipes")) return { view: "recipes" };
+  if (p.has("reminders")) return { view: "reminders" };
   if (p.get("list")) return { view: "list", id: p.get("list") };
   return null;
 }
@@ -554,12 +570,12 @@ function pickList(id) {
   current = id;
   localStorage.setItem("lists-current", id);
 }
-function go(v, id) {   // show a view (no reload: the URL's hash only)
+function go(v, id) {   // show a view (no reload: the URL's hash only); v: list, reminders, recipes, recipe
   if (v === "recipe" && !state.recipes.some(r => r.id === id)) v = "recipes";
   view = v;
-  if (v === "list") pickList(id ?? current);
+  if (v === "list" || v === "reminders") pickList(v === "list" ? id ?? current : current);   // reminders: a new one's list
   recipeId = v === "recipe" ? id : null;
-  const hash = v === "list" ? "#list=" + current : v === "recipes" ? "#recipes" : "#recipe=" + id;
+  const hash = v === "list" ? "#list=" + current : v === "recipe" ? "#recipe=" + id : "#" + v;
   history.replaceState(null, "", hash);
   localStorage.setItem("notebook-view", hash);
 }
@@ -569,27 +585,35 @@ addEventListener("hashchange", () => {   // e.g. a notification opened on this p
 });
 
 /* ---------- main view ---------- */
-function row(it) {
+function row(it, withList) {
   const d = dueLabel(it);
-  const meta = [d ? `<span class="badge ${d.cls}">${esc(d.text)}</span>` : "", it.life ? `<span>${lifeText(it.life)}</span>` : "",
-                it.remind ? ICON.bell : ""].join("");
+  const meta = [withList ? `<span>${esc(listName(it.list))}</span>` : "", d ? `<span class="badge ${d.cls}">${esc(d.text)}</span>` : "",
+                it.life ? `<span>${lifeText(it.life)}</span>` : "", it.remind ? ICON.bell : ""].join("");
+  // The grip: an item due after today goes between "Later" and the top (drag it, or tap it)
+  const grip = dueLater(it) && !it._tmp ? `<button class="grip" data-grip="${esc(it.id)}" data-no-swipe aria-label="${
+    it.now ? "Back to Later" : "To do now"}: ${esc(it.text)}" title="${it.now ? "Back to Later" : "To do now"} (drag or tap)">${ICON.grip}</button>` : "";
   return `<li class="item${it._tmp ? " tmp" : ""}" data-id="${esc(it.id)}">
     <button class="tick" data-check="${esc(it.id)}" aria-label="Done: ${esc(it.text)}"><span>${ICON.check}</span></button>
-    <button class="item-body" data-edit="${esc(it.id)}"><span class="text">${esc(it.text)}</span>${meta ? `<span class="meta">${meta}</span>` : ""}</button></li>`;
+    <button class="item-body" data-edit="${esc(it.id)}"><span class="text">${esc(it.text)}</span>${meta ? `<span class="meta">${meta}</span>` : ""}</button>${grip}</li>`;
+}
+const reminderItems = () => state.items.filter(i => i.remind && i.due);
+function chip(attrs, selected, label, items) {   // a list (or "Reminders") and how many of its items need doing now
+  const now = nowLocal(), [top] = groups(items), late = top.filter(i => i.due && i.due <= now).length;
+  return `<button class="chip" role="tab" aria-selected="${selected}" ${attrs}>${label}${
+    top.length ? `<span class="count${late ? " err" : ""}">${top.length}</span>` : ""}</button>`;
 }
 function renderList() {
-  const now = nowLocal();
-  $("lists").innerHTML = state.lists.map(l => {
-    const [top] = groups(state.items.filter(i => i.list === l.id));
-    const late = top.filter(i => i.due && i.due <= now).length;
-    return `<button class="chip" role="tab" aria-selected="${l.id === current}" data-list="${esc(l.id)}">${esc(l.name)}${
-      top.length ? `<span class="count${late ? " err" : ""}">${top.length}</span>` : ""}</button>`;
-  }).join("") + `<button class="chip add" data-new-list aria-label="New list" title="New list">+</button>`;
-  const [top, later] = groups(state.items.filter(i => i.list === current));
-  $("content").innerHTML = (top.length ? `<ul class="items">${top.map(i => row(i)).join("")}</ul>`
-      : `<div class="items empty">${later.length ? "Nothing to do right now." : `Nothing in ${esc(listName(current))} yet. Add something below.`}</div>`)
-    + (later.length ? `<h2 class="later-head">Later</h2><ul class="items later">${later.map(i => row(i)).join("")}</ul>` : "");
-  $("add-text").placeholder = `Add to ${listName(current)}`;
+  const all = view === "reminders";
+  $("lists").innerHTML = chip(`data-reminders`, all, `${ICON.bell.replace('aria-label="notifies"', 'aria-hidden="true"')}Reminders`, reminderItems())
+    + state.lists.map(l => chip(`data-list="${esc(l.id)}"`, !all && l.id === current, esc(l.name), state.items.filter(i => i.list === l.id))).join("")
+    + `<button class="chip add" data-new-list aria-label="New list" title="New list">+</button>`;
+  const [top, later] = groups(all ? reminderItems() : state.items.filter(i => i.list === current));
+  const empty = all ? (later.length ? "No reminder due right now." : "No item notifies. Turn on Notify in an item to see it here.")
+    : later.length ? "Nothing to do right now." : `Nothing in ${esc(listName(current))} yet. Add something below.`;
+  $("content").innerHTML = (top.length ? `<ul class="items" data-zone="now">${top.map(i => row(i, all)).join("")}</ul>`
+      : `<div class="items empty" data-zone="now">${empty}</div>`)
+    + (later.length ? `<h2 class="later-head">Later</h2><ul class="items later" data-zone="later">${later.map(i => row(i, all)).join("")}</ul>` : "");
+  $("add-text").placeholder = all ? "Add a reminder" : `Add to ${listName(current)}`;
 }
 const sortKey = r => avatar(r.title).rest.toLocaleLowerCase();
 function renderRecipes() {
@@ -667,21 +691,22 @@ function renderCookbar() {
 function render() {
   if (!state) return;
   for (const b of document.querySelectorAll("[data-mode][role=tab]"))
-    b.setAttribute("aria-selected", String(b.dataset.mode === (view === "list" ? "list" : "recipes")));
-  $("lists").hidden = view !== "list";
+    b.setAttribute("aria-selected", String(b.dataset.mode === (view === "list" || view === "reminders" ? "list" : "recipes")));
+  const lists = view === "list" || view === "reminders";
+  $("lists").hidden = !lists;
   if (view !== "recipes") $("search").hidden = true;
   $("addbar").hidden = view === "recipe";
   $("cookbar").hidden = view !== "recipe";
-  $("add-more").hidden = view !== "list";
-  $("add-text").setAttribute("aria-label", view === "list" ? "New item" : "New recipe");
-  if (view === "list") renderList(); else if (view === "recipes") renderRecipes(); else renderRecipe();
+  $("add-more").hidden = !lists;
+  $("add-text").setAttribute("aria-label", view === "list" ? "New item" : view === "reminders" ? "New reminder" : "New recipe");
+  if (lists) renderList(); else if (view === "recipes") renderRecipes(); else renderRecipe();
   const wantsPush = state.items.some(i => i.remind && i.due) || state.recipes.some(r => Object.keys(sessionOf(r).timers).length);
   $("notif-hint").hidden = !(deviceChecked && wantsPush && !deviceOn());
   if ($("settings").open) renderSettings(false);
   syncWake();
 }
 async function refresh(force) {
-  if (pending && !force) return;           // an optimistic change is on its way: don't flash the old state
+  if ((pending || drag) && !force) return;   // an optimistic change on its way, or a drag: don't redraw now
   lastRefresh = Date.now();
   try {
     const t0 = Date.now(), s = await api("api/state");
@@ -705,7 +730,7 @@ async function checkItem(id) {
   if (!it || it._tmp) return;
   const li = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
   if (it.life) {
-    it.since = nowLocal(); it.due = lifeDue(it); it.notified = null;
+    it.since = nowLocal(); it.due = lifeDue(it); it.notified = null; delete it.now;
     render();
     const nli = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
     nli?.classList.add("flash");
@@ -812,11 +837,13 @@ async function syncWake() {
 
 /* ---------- clicks ---------- */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-check],[data-edit],[data-list],[data-new-list],[data-open-settings],[data-close],[data-mode],[data-recipe],[data-edit-recipe],[data-serv],[data-serv-reset],[data-ing],[data-step],[data-timer],[data-shop],[data-finish],[data-cook-jump]");
+  const t = e.target.closest("[data-check],[data-edit],[data-grip],[data-reminders],[data-list],[data-new-list],[data-open-settings],[data-close],[data-mode],[data-recipe],[data-edit-recipe],[data-serv],[data-serv-reset],[data-ing],[data-step],[data-timer],[data-shop],[data-finish],[data-cook-jump]");
   if (!t) return;
   const d = t.dataset;
   if (d.check) checkItem(d.check);
   else if (d.edit) { const it = state.items.find(i => i.id === d.edit); if (it && !it._tmp) openEditor(it); }
+  else if (d.grip) { if (Date.now() - dragEnded > 500) moveItem(d.grip, null); }   // a tap (a drag ends in its own click)
+  else if (t.hasAttribute("data-reminders")) { go("reminders"); render(); scrollTo(0, 0); }
   else if (d.list) { go("list", d.list); render(); scrollTo(0, 0); }
   else if (t.hasAttribute("data-new-list")) newList(prompt("Name of the new list"));
   else if (t.hasAttribute("data-open-settings")) { e.preventDefault(); openSettings(); }
@@ -849,6 +876,7 @@ $("add").addEventListener("submit", async e => {
   const text = $("add-text").value.trim();
   if (!text || !state) return;
   if (view === "recipes") return openRecipeEditor(null, text);
+  if (view === "reminders") return openEditor(null, text, "date");
   $("add-text").value = "";            // the keyboard stays up: type the next one
   const tmp = { id: "tmp-" + Math.random().toString(36).slice(2), list: current, text, due: null, life: null, remind: false, _tmp: true };
   state.items.push(tmp); render();
@@ -858,7 +886,7 @@ $("add").addEventListener("submit", async e => {
     render();
   });
 });
-$("add-more").addEventListener("click", () => openEditor(null, $("add-text").value.trim()));
+$("add-more").addEventListener("click", () => openEditor(null, $("add-text").value.trim(), view === "reminders" ? "date" : null));
 // iOS: a fixed bar stays behind the keyboard; lift it to the visible area's bottom while the keyboard is up
 if (window.visualViewport) {
   const lift = () => {
@@ -868,6 +896,91 @@ if (window.visualViewport) {
   visualViewport.addEventListener("resize", lift);
   visualViewport.addEventListener("scroll", lift);
 }
+
+/* ---------- "Later" ⇄ to do now: an item due after today dragged by its grip (or the grip tapped) ----------
+   Pointer events on the grip (touch-action: none, so the page doesn't scroll under the finger; data-no-swipe, so
+   the shell doesn't change page). Kept on the Pi as the item's "now" flag; checking it or a new date clears it. */
+function replaceItem(id, fresh) {   // the Pi's copy of an item (a field it dropped, like "now", goes too)
+  const i = state.items.findIndex(x => x.id === id);
+  if (i >= 0) state.items[i] = fresh;
+}
+async function moveItem(id, zone) {   // zone: "now" | "later" | null (the other one)
+  const it = state.items.find(i => i.id === id);
+  if (!it || it._tmp || !dueLater(it)) return;
+  const now = zone ? zone === "now" : !it.now;
+  if (!!it.now === now) return;
+  if (now) it.now = true; else delete it.now;
+  render();
+  const li = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+  li?.classList.add("flash");
+  setTimeout(() => li?.classList.remove("flash"), 700);
+  toast(now ? `${it.text}: to do now` : `${it.text}: back to Later`);
+  await op(async () => { replaceItem(id, await api("api/items/update", { id, now })); render(); });
+}
+let drag = null, dragEnded = 0;
+function dragZone(y) {   // the drop zone nearest to the finger
+  let best = null, dist = Infinity;
+  for (const z of document.querySelectorAll("#content [data-zone]")) {
+    const r = z.getBoundingClientRect(), d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+    if (d < dist) { dist = d; best = z; }
+  }
+  return best;
+}
+function dragEnd(drop) {
+  if (!drag) return;
+  const { id, ghost, li, target, moved, from } = drag;
+  drag = null;
+  cancelAnimationFrame(dragScroll.raf);
+  if (!moved) return;   // a tap: the click that follows handles it
+  dragEnded = Date.now();
+  ghost.remove();
+  li.classList.remove("dragging");
+  target?.classList.remove("drop-target");
+  const zone = target?.dataset.zone;
+  if (drop && zone && zone !== from) moveItem(id, zone); else render();
+}
+function dragScroll() {   // near the screen's top or bottom: scroll while the finger stays there
+  if (!drag?.moved) return;
+  const edge = 70, y = drag.y, h = innerHeight - (parseFloat(getComputedStyle($("addbar")).height) || 0);
+  const v = y < edge ? -(edge - y) / 5 : y > h - edge ? (y - (h - edge)) / 5 : 0;
+  if (v) { scrollBy(0, v); dragPlace(); }
+  dragScroll.raf = requestAnimationFrame(dragScroll);
+}
+function dragPlace() {
+  drag.ghost.style.top = drag.top + drag.y - drag.y0 + "px";
+  const z = dragZone(drag.y);
+  if (z !== drag.target) { drag.target?.classList.remove("drop-target"); z?.classList.add("drop-target"); drag.target = z; }
+}
+document.addEventListener("pointerdown", e => {
+  const g = e.target.closest("[data-grip]");
+  if (!g || e.button || !state) return;
+  const li = g.closest(".item");
+  drag = { id: g.dataset.grip, li, from: li.closest("[data-zone]")?.dataset.zone, y0: e.clientY, y: e.clientY, moved: false };
+  g.setPointerCapture?.(e.pointerId);
+});
+document.addEventListener("pointermove", e => {
+  if (!drag) return;
+  drag.y = e.clientY;
+  if (!drag.moved) {
+    if (Math.abs(e.clientY - drag.y0) < 6) return;
+    drag.moved = true;
+    const r = drag.li.getBoundingClientRect();
+    drag.top = r.top;
+    drag.ghost = drag.li.cloneNode(true);
+    drag.ghost.className = "item drag-ghost";
+    Object.assign(drag.ghost.style, { left: r.left + "px", width: r.width + "px", top: r.top + "px" });
+    document.body.append(drag.ghost);
+    drag.li.classList.add("dragging");
+    // Nowhere to drop it (the other section is missing): an empty one, for the length of the drag
+    if (!document.querySelector('#content [data-zone="later"]'))
+      $("content").insertAdjacentHTML("beforeend", `<h2 class="later-head">Later</h2><div class="items empty" data-zone="later">Drop here: back to Later</div>`);
+    dragScroll();
+  }
+  e.preventDefault();
+  dragPlace();
+});
+document.addEventListener("pointerup", () => dragEnd(true));
+document.addEventListener("pointercancel", () => dragEnd(false));
 
 /* ---------- item editor ---------- */
 const when = () => document.querySelector('input[name="e-when"]:checked')?.value || "none";
@@ -894,7 +1007,7 @@ function syncEditor() {
   $("e-preview").textContent = preview;
   $("e-preview").hidden = !preview;
 }
-function openEditor(it, text) {
+function openEditor(it, text, mode) {   // mode: a new item's expiry (none, life, date)
   editing = it ? it.id : null;
   const tomorrow = ymd(new Date(Date.now() + 864e5));
   $("edit-title").textContent = it ? "Edit item" : "New item";
@@ -909,7 +1022,7 @@ function openEditor(it, text) {
   $("e-rtime").value = it?.time || "09:00";
   $("e-remind").checked = it ? !!it.remind : true;
   $("e-delete").hidden = !it;
-  setWhen(it?.life ? "life" : it?.due ? "date" : "none");
+  setWhen(it?.life ? "life" : it?.due ? "date" : mode || "none");
   $("editor").showModal();
   if (!it && !text) $("e-text").focus();
 }
@@ -930,13 +1043,12 @@ $("edit-form").addEventListener("submit", async e => {
   $("e-save").disabled = true;
   try {
     if (editing) {
-      const r = await api("api/items/update", { id: editing, ...p });
-      Object.assign(state.items.find(i => i.id === editing) || {}, r);
+      replaceItem(editing, await api("api/items/update", { id: editing, ...p }));
     } else {
       state.items.push(await api("api/items", p));
       if ($("add-text").value.trim() === text) $("add-text").value = "";
     }
-    if (!editing && p.list !== current) go("list", p.list);   // a new item: show the list it went to
+    if (!editing && view === "list" && p.list !== current) go("list", p.list);   // a new item: show the list it went to
     $("editor").close();
     render();
   } catch (err) { toast(err.message); }
