@@ -28,7 +28,7 @@ label (8 characters); "Lists" or "Kitchen" would each leave half of it out.
   now without changing its date (milk to buy before it runs out); drag or tap it again to send it back. Checking
   it, or giving it another date, ends that (a lifetime restarts and goes back to Later). Undated or due-today items
   have no grip: they are on top already.
-- **Reminders** (🔔 chip, first of the list switcher, `#reminders`): every list's items that notify, by due date,
+- **Reminders** (the 🔔 chip, icon only, first of the list switcher, `#reminders`): every list's items that notify, by due date,
   each with its list's name. Its add field opens the editor on Date with the notification on (list: the last one
   shown).
 - **Recipes**: cards sorted by name (a search field shows from 9 recipes); type a name in the bottom field and
