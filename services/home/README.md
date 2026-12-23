@@ -56,6 +56,9 @@ public domain, no Let's Encrypt; each device trusts our CA once.
   notifications), and storage/permissions don't carry over. To get notifications, re-add it from https.
 - Pages build the WebSocket URL from `location.protocol` (`wss:` on https); never hard-code `http://`/`ws://`.
 
+- **https://192.168.1.200** is the same web app with the same certificate, and the address the iPhones use, at home and
+  away (`services/remote`): pages must never hard-code `home.local` in a URL.
+
 ## Rules for an app behind the proxy
 
 nginx strips the prefix: the app at `/light/` receives `/` and `/api/x`. So in its pages:

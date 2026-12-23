@@ -109,6 +109,7 @@ GROUPS = [
             ("nginx.service", R, "Every page on home.local goes away for a few seconds.", None),
             ("dashboard.service", R, "This page goes away for a few seconds.", None),
             ("home-mdns.service", R, None, None),
+            ("wg-quick@wg0.service", R, "Phones away from home lose this page for a few seconds.", None),
             ("home-tls-renew.timer", None, None, ["-u", "home-tls-renew.service"]),
             ("pi-check.timer", None, None, ["-u", "pi-check.service"]),
             ("avahi-daemon.service", R, "The .local names disappear for a few seconds on Apple devices.", None),

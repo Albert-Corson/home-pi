@@ -24,5 +24,5 @@ Deploying a change the user asked for needs no approval (CLAUDE.md); anything el
    itself, by its effect: `curl` the page or API it changed, read the unit's journal for its startup lines. A
    problem → diagnose and fix before reporting, never report "deployed" on a red check.
 6. **Backup** if the change touched what `secrets.tar.age` holds (Wi-Fi, pairings, tokens, Pi-hole settings,
-   CA, reminders): `./system/backup.sh`, commit `secrets.tar.age`, push.
+   CA, reminders, WireGuard phones): `./system/backup.sh`, commit `secrets.tar.age`, push.
 7. **Report** in a line or two: what changed, what restarted (and for how long it was down), the check result.

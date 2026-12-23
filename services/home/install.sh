@@ -80,7 +80,7 @@ if command -v pihole-FTL > /dev/null; then
     echo "✓ Pi-hole admin behind /pihole/"
 
     # home.local for devices that ask Pi-hole (Apple devices use mDNS, above); old names out
-    PI_IP="$(hostname -I | cut -d' ' -f1)"
+    PI_IP="$(hostname -I | grep -Eo '192[.]168[.][0-9.]+' | head -1)"
     HOSTS="$(sudo python3 - "$PI_IP $HOST_NAME" "$HOST_NAME" $OLD_NAMES <<'PY'
 import json, sys, tomllib
 entry, names = sys.argv[1], sys.argv[2:]

@@ -8,7 +8,7 @@
 # What "healthy" means is the list below: add a service's units and page here when you add the service.
 
 UNITS="pihole-FTL bluetooth bluealsa bluealsa-aplay dispotify-bt-chime btstatus wizlight robovac nginx home-mdns
-       avahi-daemon reminders soloist soloist-pulse soloist-history dashboard dispotify NetworkManager
+       avahi-daemon wg-quick@wg0 reminders soloist soloist-pulse soloist-history dashboard dispotify NetworkManager
        dispotify-bt-watchdog.timer home-tls-renew.timer soloist-update.timer pi-check.timer"
 PAGES="/ /light/ /spotify/ /bluetooth/ /vacuum/ /reminders/ /system/ /setup/ /pihole/"
 OFF_DIR=/var/lib/dashboard/off              # units switched off from the dashboard: not a problem
@@ -44,6 +44,15 @@ openssl x509 -in "$CERT" -noout -checkend $((30 * 86400)) > /dev/null 2>&1 ||
 # DNS through Pi-hole (also tells whether the Pi has internet)
 [ -n "$(dig +short +time=3 +tries=2 @127.0.0.1 example.com A 2> /dev/null)" ] ||
     add "Pi-hole does not resolve example.com"
+
+# Remote access: the phones hold the house's public IPv4 (services/remote). No answer: skipped, the check above
+# already covers a dead internet connection
+home_ip=$(sed -n 's/^ENDPOINT=\(.*\):.*/\1/p' /etc/home-remote.conf 2> /dev/null)
+if [ -n "$home_ip" ]; then
+    now_ip=$(dig -4 +short +time=3 +tries=2 ch txt whoami.cloudflare @1.1.1.1 2> /dev/null | tr -d '"')
+    [[ ! $now_ip =~ ^[0-9]+(\.[0-9]+){3}$ ]] || [ "$now_ip" = "$home_ip" ] ||
+        add "The house's public IP is now $now_ip: put it in the WireGuard app (was $home_ip)"
+fi
 
 # Resources
 avail=$(awk '/^MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)

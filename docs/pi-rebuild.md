@@ -106,6 +106,9 @@ curl -sSL https://install.pi-hole.net | bash   # interactive: interface wlan0, u
 # With a backup from 2026-12-20 or later: the CA and home.local's certificate first (the installer reuses them)
 sudo tar xzf ~/pi-files.tgz -C / etc/home-ca etc/nginx/home-tls
 ./services/home/install.sh                 # nginx: https://home.local (+ /light/ /bluetooth/ /vacuum/ /pihole/ …), http://home.local/setup/
+# Remote access: the tunnel's key and the phones first, else every phone has to scan a new code
+sudo tar xzf ~/pi-files.tgz -C / etc/wireguard etc/home-remote.conf
+./services/remote/install.sh               # WireGuard on UDP 51820; the B-box must forward its port here (services/remote/README.md)
 ./services/reminders/install.sh            # port 8087, https://home.local/reminders/
 ./services/healthcheck/install.sh          # pi-check + its 5-min timer (notifies through reminders)
 ```
@@ -155,6 +158,7 @@ Without a backup:
 - **HTTPS / reminders**: a new CA was made: on each iPhone and Mac, remove the old "Home Pi" profile
   (Settings → General → VPN & Device Management) or certificate (Keychain Access), go through
   http://home.local/setup/ again, then enable notifications again on the Reminders page.
+- **Remote access**: B-box port, `home-remote endpoint`, then a new code per phone (`services/remote/README.md`).
 - **Discord**: token from the Discord developer portal (`services/dispotify/setup_discord_bot.md`) into
   `services/dispotify/.env` (template `.env.example`).
 

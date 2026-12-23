@@ -4,6 +4,17 @@ Log of system changes on `pihole.local` (files in `/etc`, packages, units, state
 revert. What an installer does is in the installer itself: entries here record why, when, and what isn't
 obvious from the code. Files replaced by hand are kept as `/var/tmp/<name>.bak-<date>`.
 
+## DATE-OF-DEPLOY — Remote access for the iPhones (WireGuard)
+
+Why and how: `services/remote/README.md`. New `services/remote/install.sh`: packages `wireguard-tools`, `nftables`
+(its service stays disabled), `qrencode`; `/etc/wireguard/`, `/etc/home-remote.conf`, `/usr/local/sbin/home-remote`, unit
+`wg-quick@wg0`. `home-mdns` now publishes only the LAN address (with wg0 it could have picked the tunnel's).
+Outside the Pi: a UDP port forwarded on the B-box. `pi-check` watches the tunnel and the house's public IP.
+
+Revert: remove the B-box rule, `sudo systemctl disable --now wg-quick@wg0`, `sudo rm -r /etc/wireguard
+/etc/home-remote.conf /usr/local/sbin/home-remote`, `sudo apt-get purge wireguard-tools qrencode`; reinstall the dashboard and
+healthcheck from the commit before this entry.
+
 ## 2026-12-20 — Notebook: recipes (data.json version 3)
 
 `services/reminders` reinstalled (restart): recipes with scaled ingredients, steps and timers kept on the Pi

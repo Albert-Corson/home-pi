@@ -1,0 +1,19 @@
+# What a phone may reach through the tunnel: home.local's web pages on the Pi, nothing else (not SSH, not the apps'
+# own ports, not the rest of the house). Installed as /etc/wireguard/wg0.nft, loaded and removed with wg0 (wg0.conf).
+# Only touches traffic of wg0. The first two lines make a reload replace the table.
+table inet home_remote
+delete table inet home_remote
+table inet home_remote {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        iifname != "wg0" accept
+        ip daddr 192.168.1.200 tcp dport { 80, 443 } accept
+        ip daddr 192.168.1.200 icmp type echo-request accept
+        drop
+    }
+    chain forward {
+        type filter hook forward priority filter; policy accept;
+        iifname "wg0" drop
+        oifname "wg0" drop
+    }
+}

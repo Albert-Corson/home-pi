@@ -7,7 +7,9 @@ Requires=avahi-daemon.service
 [Service]
 # iPhones and Macs resolve .local names with mDNS, never with Pi-hole.
 # -R: no reverse record, the Pi's address already maps back to its own hostname.
-ExecStart=/bin/sh -c 'exec avahi-publish -a -R home.local "$(hostname -I | cut -d" " -f1)"'
+# Only the LAN address: before the Wi-Fi is up, the WireGuard one (services/remote) can be the only one there.
+# None yet: avahi-publish fails and is retried.
+ExecStart=/bin/sh -c 'exec avahi-publish -a -R home.local "$(hostname -I | grep -Eo "192[.]168[.][0-9.]+" | head -1)"'
 Restart=always
 RestartSec=10
 # A real system user (DynamicUser can't reach the system D-Bus, which avahi-publish needs).

@@ -39,6 +39,7 @@ before adding anything, and set `MemoryMax=` on every new unit.
 | **reminders** | "Notebook": household lists (shopping, chores…) whose items have an optional lifetime or due date, and recipes (scaled ingredients, steps, timers run on the Pi); Web Push notification at expiry or timer end to the devices that enabled them; `/api/notify` for the Pi's services | `reminders` | **8087** (127.0.0.1), `home.local/reminders/`, service worker `/sw.js` | `services/reminders/` → `/opt/reminders`, state `/var/lib/reminders` (`data.json`, VAPID key `vapid.pem`) | `reminders` (system user) | ~25 MB, ≤50 MB |
 | **Soloist** | Spotify Connect receiver "Raspotify" (Spotify Soloist, the official client; replaced Raspotify/librespot on 2026-12-20) | `soloist`, `soloist-pulse` (private PulseAudio → `multi_output`), `soloist-history` (last 10 playlists for the page), `soloist-update.timer` | WebSocket **8086** (127.0.0.1), page `home.local/spotify/` | `services/soloist/` → `/usr/local/bin/soloist` (downloaded from Spotify, expires after 90 days: `soloist-update.timer` refreshes it weekly), `/opt/soloist/pulse.pa`, state `/var/lib/soloist`, `/var/lib/soloist-history` | `soloist` (system user, group `audio`) | pulse ~5 MB, soloist ~26 MB, history ~12 MB; ~25 % CPU while playing |
 | **dashboard** | System page: Pi health, every service's state/CPU/RAM/logs, restart buttons | `dashboard` | **8083**, `home.local/system/` | `services/dashboard/` → `/opt/dashboard`, polkit rule `/etc/polkit-1/rules.d/50-dashboard.rules` | `dashboard` (system user, groups `systemd-journal`, `video`) | ~20 MB, ≤40 MB |
+| **remote** | home.local away from home for the iPhones: WireGuard tunnel limited to nginx, `home-remote` command (add/remove phones) | `wg-quick@wg0` | **51820/udp** (forwarded by the B-box), `https://192.168.1.200` | `services/remote/` → `/etc/wireguard`, `/usr/local/sbin/home-remote`; endpoint `/etc/home-remote.conf` | kernel | ~0 |
 | **healthcheck** | `pi-check`: one health check (units, every home.local page over http and https, DNS, RAM, disk, power); every 5 min, Web Push to the household when a problem lasts 5 min | `pi-check.timer` / `.service` | — | `services/healthcheck/check.sh` → `/usr/local/sbin/pi-check`, state `/var/lib/pi-check` | `pi-check` (system user, group `video`) | — |
 
 Other enabled system services: `avahi-daemon` (mDNS, used by `home-mdns`), `ssh`, `NetworkManager`,
@@ -175,6 +176,11 @@ User docs and the contract for apps behind it in `services/home/README.md`.
   guests use http, nothing to install). The CA key is in `secrets.tar.age`: **restore it before reinstalling**, or every device
   must trust a new CA. Details in `services/home/README.md`, HTTPS.
 
+### remote
+Choice, first deployment and gotchas in `services/remote/README.md`.
+- The Pi has a second address, 10.66.66.1 (`wg0`): never take the first of `hostname -I` for the LAN address.
+- The nftables table `inet home_remote` exists only for wg0; the Pi still has no general firewall.
+
 ### reminders
 User docs and gotchas in `services/reminders/README.md`.
 - Web Push by hand (VAPID + RFC 8291 encryption with `python3-cryptography`; Debian has no `pywebpush`). The
@@ -233,15 +239,14 @@ Follow the wizlight/robovac pattern:
   and forget devices, runs as root;
   the dashboard can restart the services listed in its polkit rule, including Pi-hole).
 - SSH: `PasswordAuthentication yes`, `PermitRootLogin without-password`. Recommended (not done): password login off, root login `no`.
-- nginx (home.local, ports 80 and 443) listens on IPv4 only on purpose. Other services listen on IPv6 too and the Pi has a public IPv6; there is no firewall on the Pi (no ufw/nftables).
+- nginx (home.local, ports 80 and 443) listens on IPv4 only on purpose. Other services listen on IPv6 too and the Pi has a public IPv6; there is no general firewall on the Pi (nftables only filters the WireGuard tunnel).
   Only the B-box IPv6 firewall protects them, and it hasn't been checked.
 - Our CA is trusted by the household's devices: whoever gets its key (`/etc/home-ca/ca.key`, root-only, and the
   backup) could impersonate home.local to them. Its name constraints keep it from vouching for any other site
   (enforced by Apple's trust evaluation, checked with `security verify-cert` on 2026-12-20).
 - Reminders' `/api/notify` trusts any local process (loopback, no `X-Forwarded-For`).
-- Remote access: **nothing deployed yet**. Decided 2026-12-23 (iPhones only): WireGuard on the Pi, which replaces the
-  earlier Tailscale plan. Ready on the branch `remote-access`, to deploy from home: follow "First deployment" in its
-  `services/remote/README.md`.
+- Remote access (`services/remote`): one UDP port of the B-box leads to WireGuard on the Pi, which only answers known
+  phones and only lets them reach nginx. A phone in the wrong hands, unlocked, controls the apps: `home-remote remove`.
 - User wish: a self-built, VPN-only web page to drive the Pi through the Claude API with per-command approval
   (Claude Code itself is too heavy for the Pi's RAM). Not started.
 
