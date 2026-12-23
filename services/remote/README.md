@@ -26,7 +26,8 @@ access from it is out of scope, and not to be worked around.
 | Forwarding 443 to nginx | Never: the apps have no password |
 
 **The house's address**: the user wants a fixed public IPv4 (2026-12-23), so the phones hold the address itself, no dynamic
-DNS. As nothing proves the box's address never changes (step 2 below), `pi-check` compares it every 5 minutes with the
+DNS. The box has Bouygues' "Adresse IP Dédiée" option: not shared, but whether it is guaranteed never to change
+is not confirmed, so `pi-check` compares it every 5 minutes with the
 current one (asked to Cloudflare's DNS); on a change, the household gets the new address as a notification, to type into the
 WireGuard app. If that happens more than once or twice a year, add a dynamic DNS name instead.
 
@@ -39,22 +40,17 @@ the installer have never run. Replace this section with what was found once it's
    the CA is already trusted, else http://192.168.1.200/setup/), Share → Add to Home Screen, open it, Notebook → ⚙ →
    Enable notifications → Send a test. Web Push from an IP address is **not confirmed on iOS**. If it fails: keep the
    https://home.local app for notifications (they arrive everywhere, only the tap needs home) and use this one away.
-2. **Fixed public IPv4**, before the port and the phones, since it can change the address and restart the box:
-   - The user, in the Bouygues account: Mon offre → Ajouter des options → Pratique → **"Adresse IP Dédiée"**. Path and name
-     come from customers' forum posts of 2022, and the June 2026 price guide doesn't mention any IP option: it may be gone,
-     or only shown to customers whose IPv4 is shared. Not there: ask support (1064) for a "dedicated, fixed IPv4, all ports",
-     and whether it is guaranteed not to change ("dédiée" = not shared, which isn't the same as fixed).
-   - Then compare the public IPv4 shown by the box (mabbox.bytel.fr) with the one the internet sees:
-     `ssh pihole.local dig -4 +short ch txt whoami.cloudflare @1.1.1.1` (must print an IP: `pi-check` uses the same query
-     and skips its check when it gets no answer; not yet tried from the Pi, it failed on the Mac's filtered DNS).
-   - Own IPv4: public port 51820. Still shared (MAP-T: the customer only gets a range of ports, 57345–65535 for one):
-     a public port inside the range. Neither works: plan B.
-   - Write here what Bouygues answered (fixed or not, price).
+2. **Public IPv4**: the Bouygues option "Adresse IP Dédiée" is already on (the user, 2026-12-23), so the address isn't shared
+   and every port is usable: public port **51820**. Confirm it: the public IPv4 shown by the box (mabbox.bytel.fr) must be
+   the one the internet sees, `ssh pihole.local dig -4 +short ch txt whoami.cloudflare @1.1.1.1` (must print an IP:
+   `pi-check` uses the same query and skips its check when it gets no answer; not yet tried from the Pi, it failed on the
+   Mac's filtered DNS). If the box still shows a range of ports, the option isn't effective: restart the box (cuts the
+   house's internet, ask first), then support (1064).
 3. **Deploy**: put today's date in `docs/pi-changes.md` (DATE-OF-DEPLOY), merge the branch `remote-access` into `master` and
    delete it, then `/deploy` in this order: `services/home` (its mDNS fix must precede wg0; nginx restarts), `services/remote`,
    `services/dashboard`, `services/healthcheck`.
-4. **B-box**: port forwarding (NAT/PAT), protocol **UDP**, public port from step 2 → 192.168.1.200, port **51820**.
-5. `ssh pihole.local sudo home-remote endpoint <public IP>:<public port>`
+4. **B-box**: port forwarding (NAT/PAT), protocol **UDP**, public port 51820 → 192.168.1.200, port **51820**.
+5. `ssh pihole.local sudo home-remote endpoint <public IP>:51820`
 6. **Each iPhone**: install the "WireGuard" app (App Store). The user runs this in their own terminal, since the code is a
    secret (never through Claude): `ssh -t pihole.local sudo home-remote add albert-iphone`. In the app: + → Create from QR code.
    Then edit the tunnel, **On-Demand Activation**: Cellular on, Wi-Fi on, SSIDs → *Except these SSIDs* → the home
