@@ -25,9 +25,10 @@ access from it is out of scope, and not to be worked around.
 | Cloudflare Tunnel + Access | No VPN app, but a domain to pay for, a public login page in front of the light and the vacuum, and Cloudflare sees the traffic in clear |
 | Forwarding 443 to nginx | Never: the apps have no password |
 
-No dynamic DNS: the phones hold the house's IPv4, and `pi-check` compares it with the current one (asked to Cloudflare's
-DNS) every 5 minutes. When it changes, the household gets the new address as a notification, to type into the WireGuard app. If that
-happens more than once or twice a year, add a dynamic DNS name instead.
+**The house's address**: the user wants a fixed public IPv4 (2026-12-23), so the phones hold the address itself, no dynamic
+DNS. As nothing proves the box's address never changes (step 2 below), `pi-check` compares it every 5 minutes with the
+current one (asked to Cloudflare's DNS); on a change, the household gets the new address as a notification, to type into the
+WireGuard app. If that happens more than once or twice a year, add a dynamic DNS name instead.
 
 ## First deployment (at home)
 
@@ -38,14 +39,17 @@ the installer have never run. Replace this section with what was found once it's
    the CA is already trusted, else http://192.168.1.200/setup/), Share → Add to Home Screen, open it, Notebook → ⚙ →
    Enable notifications → Send a test. Web Push from an IP address is **not confirmed on iOS**. If it fails: keep the
    https://home.local app for notifications (they arrive everywhere, only the tap needs home) and use this one away.
-2. **B-box** (mabbox.bytel.fr): read its public IPv4 and compare with the one the internet sees:
-   `ssh pihole.local dig -4 +short ch txt whoami.cloudflare @1.1.1.1`
-   (must print an IP: `pi-check` uses the same query and skips its check when it gets no answer; not yet tried from the Pi,
-   it failed on the Mac's filtered DNS). Bouygues shares an IPv4 between some customers
-   (MAP-T): each then only gets a range of ports (57345–65535 was reported by one), shown in the box or given by support.
-   - Own IPv4: public port 51820.
-   - Shared: pick a public port inside the range.
-   - Neither works: the "Adresse IP Dédiée" option in the Bouygues account (check its price), or plan B.
+2. **Fixed public IPv4**, before the port and the phones, since it can change the address and restart the box:
+   - The user, in the Bouygues account: Mon offre → Ajouter des options → Pratique → **"Adresse IP Dédiée"**. Path and name
+     come from customers' forum posts of 2022, and the June 2026 price guide doesn't mention any IP option: it may be gone,
+     or only shown to customers whose IPv4 is shared. Not there: ask support (1064) for a "dedicated, fixed IPv4, all ports",
+     and whether it is guaranteed not to change ("dédiée" = not shared, which isn't the same as fixed).
+   - Then compare the public IPv4 shown by the box (mabbox.bytel.fr) with the one the internet sees:
+     `ssh pihole.local dig -4 +short ch txt whoami.cloudflare @1.1.1.1` (must print an IP: `pi-check` uses the same query
+     and skips its check when it gets no answer; not yet tried from the Pi, it failed on the Mac's filtered DNS).
+   - Own IPv4: public port 51820. Still shared (MAP-T: the customer only gets a range of ports, 57345–65535 for one):
+     a public port inside the range. Neither works: plan B.
+   - Write here what Bouygues answered (fixed or not, price).
 3. **Deploy**: put today's date in `docs/pi-changes.md` (DATE-OF-DEPLOY), merge the branch `remote-access` into `master` and
    delete it, then `/deploy` in this order: `services/home` (its mDNS fix must precede wg0; nginx restarts), `services/remote`,
    `services/dashboard`, `services/healthcheck`.
