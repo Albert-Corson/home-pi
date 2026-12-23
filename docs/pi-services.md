@@ -239,10 +239,10 @@ Follow the wizlight/robovac pattern:
   backup) could impersonate home.local to them. Its name constraints keep it from vouching for any other site
   (enforced by Apple's trust evaluation, checked with `security verify-cert` on 2026-12-20).
 - Reminders' `/api/notify` trusts any local process (loopback, no `X-Forwarded-For`).
-- Remote access: a Tailscale setup was discussed, **nothing deployed**. Plan if done: no port opened on the B-box,
-  `*.home.arpa` names in Pi-hole with Tailscale split DNS (`.local` doesn't work over Tailscale),
-  `--advertise-routes=192.168.1.200/32`, ACL limited to the phone, `tailscale serve` only (never `funnel`).
-  User wish: a self-built, VPN-only web page to drive the Pi through the Claude API with per-command approval
+- Remote access: **nothing deployed yet**. Decided 2026-12-23 (iPhones only): WireGuard on the Pi, which replaces the
+  earlier Tailscale plan. Ready on the branch `remote-access`, to deploy from home: follow "First deployment" in its
+  `services/remote/README.md`.
+- User wish: a self-built, VPN-only web page to drive the Pi through the Claude API with per-command approval
   (Claude Code itself is too heavy for the Pi's RAM). Not started.
 
 ## Deployed copies vs. this repo
